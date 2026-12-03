@@ -1,0 +1,18 @@
+record Point(i32 x, i32 y);
+
+i32 main() {
+    var (a, b) = (10, 20)
+    print(a, b)
+
+    var p = Point(3, 4)
+    var (px, py) = p
+    print(px, py)
+
+    var (_, second) = (99, 77)
+    print(second)
+
+    dyn i32[] arr = [5, 6, 7]
+    var [f, s, _] = arr
+    print(f, s)
+    return 0
+}

@@ -1,0 +1,12 @@
+class Node {
+    i32 v
+}
+
+i32 main() {
+    Node n = new Node()
+    n.v = 99
+    weak Node w = n
+    Node t = w.target()
+    print(t.v)
+    return 0
+}

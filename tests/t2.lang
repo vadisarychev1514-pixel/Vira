@@ -1,0 +1,33 @@
+# факториал + цикл + память + структура
+raw struct Pair { i32 a; i32 b; }
+
+i32 fact(i32 n) {
+    if (n <= 1) {
+        return 1
+    }
+    return n * fact(n - 1)
+}
+
+int main() {
+    print(fact(5))
+
+    i32 s = 0
+    for i in (i32 i = 0; i < 5; i++) {
+        s += i
+    }
+    print(s)
+
+    heap i32* p = mall(i32, 4)
+    p[0] = 10
+    p[1] = 20
+    print(p[0] + p[1])
+    clear(p)
+
+    Pair pr = [3, 4]
+    print(pr.a + pr.b)
+
+    i32 a = 1
+    i32 b = 2
+    also if (a < b) { print(a) } if (b > a) { print(b) }
+    return 0
+}

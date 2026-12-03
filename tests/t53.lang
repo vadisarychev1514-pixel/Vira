@@ -1,0 +1,15 @@
+i64 operator "" _K(i64 v) {
+    return v * 1000
+}
+
+double operator "" _m(double v) {
+    return v * 100.0
+}
+
+i32 main() {
+    i64 a = 100_K
+    double b = 1.5_m
+    print(a)
+    print(i64(b))
+    return 0
+}

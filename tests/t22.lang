@@ -1,0 +1,19 @@
+# Тест препроцессора #define / #if / #ifdef / #else / #endif
+
+#define MUL_TEN 10
+#define ENABLED
+
+int main() {
+    i32 res = 4 * MUL_TEN
+#ifdef ENABLED
+    res += 2
+#else
+    res += 999
+#endif
+#if 0
+    res = 0
+#endif
+    print(res)
+    if (res != 42) { return 1 }
+    return 0
+}

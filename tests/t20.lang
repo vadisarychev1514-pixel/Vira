@@ -1,0 +1,23 @@
+# Тест Nullable T?, ?., ??
+
+class Box {
+    i32 val;
+    Box(i32 v) { val = v }
+    i32 get() { return val }
+}
+
+int main() {
+    i32? a = null
+    i32? b = 77
+    i32 r1 = a ?? 10
+    i32 r2 = b ?? 10
+
+    Box? nb = null
+    Box? xb = Box(55)
+    i32 v1 = nb?.get() ?? 9
+    i32 v2 = xb?.get() ?? 9
+
+    print(r1, r2, v1, v2)
+    if (r1 != 10 || r2 != 77 || v1 != 9 || v2 != 55) { return 1 }
+    return 0
+}

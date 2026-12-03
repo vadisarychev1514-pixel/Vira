@@ -1,0 +1,22 @@
+# Тест строковой библиотеки
+
+int main() {
+    str raw = "  Hello, LANG, World  "
+    str tr = str_trim(raw)
+    dyn str[] parts = str_split(tr, ", ")
+    str joined = str_join(parts, "-")
+    str up = str_to_upper(joined)
+    str lo = str_to_lower(up)
+    str rep = str_replace(tr, "LANG", "CT")
+    i64 pos = str_find(rep, "CT")
+
+    print(joined)
+    print(up)
+    print(lo)
+    print(rep, pos)
+
+    if (len(parts) != 3 || pos != 7) { return 1 }
+    if (up != "HELLO-LANG-WORLD") { return 1 }
+    if (lo != "hello-lang-world") { return 1 }
+    return 0
+}

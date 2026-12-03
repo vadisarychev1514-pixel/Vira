@@ -1,0 +1,16 @@
+# Тест ref-локалей и ref-возврата
+
+ref i32 get_at(i32* p, i32 i) {
+    return ref p[i]
+}
+
+int main() {
+    fix i32[3] arr = [10, 20, 30]
+    ref i32 r = ref arr[1]
+    r = 99
+    i32* p = get_at(&arr[0], 2);
+    *p = 77
+    print(arr[0], arr[1], arr[2])
+    if (arr[1] != 99 || arr[2] != 77) { return 1 }
+    return 0
+}

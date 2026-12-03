@@ -1,0 +1,26 @@
+# === langc.lang — Self-hosted компилятор LANG CONC -> LLVM IR -> exe ===
+# Сборка bootstrap:  ./lang build langc.lang --fast
+# Self-compile:      ./langc langc.lang --fast
+#
+# Исходник разбит на части в compiler/ (подключаются текстуально):
+#   compiler/00_state.lang    — глобальное состояние и утилиты
+#   compiler/01_lexer.lang    — лексер и препроцессор
+#   compiler/02_types.lang    — система типов
+#   compiler/03_expr.lang     — первичные выражения и builtins
+#   compiler/04_ops.lang      — операции и gen_expr
+#   compiler/05_stmt.lang     — инструкции (if/циклы/switch)
+#   compiler/06_generics.lang — дженерики
+#   compiler/07_parser.lang   — парсер программы
+#   compiler/08_driver.lang   — драйвер, CLI, LSP
+#   compiler/09_strlib.lang   — строковый рантайм
+
+import "compiler/00_state.lang"
+import "compiler/01_lexer.lang"
+import "compiler/02_types.lang"
+import "compiler/03_expr.lang"
+import "compiler/04_ops.lang"
+import "compiler/05_stmt.lang"
+import "compiler/06_generics.lang"
+import "compiler/07_parser.lang"
+import "compiler/08_driver.lang"
+import "compiler/09_strlib.lang"

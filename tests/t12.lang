@@ -1,0 +1,31 @@
+# Тест интерфейсов и множественного наследования
+
+interface IShape {
+    i32 area();
+    void show();
+}
+
+class Rect : IShape {
+    i32 w;
+    i32 h;
+
+    Rect(i32 aw, i32 ah) {
+        w = aw
+        h = ah
+    }
+
+    i32 area() {
+        return w * h
+    }
+
+    void show() {
+        print(w, h, area())
+    }
+}
+
+int main() {
+    Rect r = Rect(5, 6)
+    r.show()
+    if (r.area() != 30) { return 1 }
+    return 0
+}

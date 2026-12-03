@@ -1,0 +1,14 @@
+# Тест default литерала
+
+class Data {
+    i32 a;
+    i32 b;
+}
+
+int main() {
+    i32 x = default
+    Data d = default
+    print(x, d.a, d.b)
+    if (x != 0 || d.a != 0 || d.b != 0) { return 1 }
+    return 0
+}

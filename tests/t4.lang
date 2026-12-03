@@ -1,0 +1,59 @@
+# t4: dyn-арифметика, compound assign (*= /=), ++/--, возврат &T, сравнение dyn
+
+&i32 make() {
+    heap i32* v = mall(i32, 1)   # на куче -> возврат &T корректен
+    v[0] = 42
+    return v
+}
+
+int main() {
+    # dyn: += *= /= ++ --
+    dyn d = 10
+    d += 5
+    print(d)          # 15
+    d *= 2
+    print(d)          # 30
+    d /= 4
+    print(d)          # 7
+    d++
+    print(d)          # 8
+    d--
+    d--
+    print(d)          # 6
+
+    # var_dyn_type
+    var_dyn_type vd = 3
+    vd *= 4
+    print(vd)         # 12
+
+    # сравнение dyn (через @__dyn_cmp)
+    if (d < vd) { print(1) } else { print(0) }   # 6 < 12 -> 1
+
+    # обычные int: ++ и *=
+    i32 x = 5
+    x++
+    x *= 3
+    print(x)          # 18
+
+    # возврат ссылки &T
+    &i32 p = make()
+    print(*p)         # 42
+    clear(p)
+
+    # float: += *=
+    double f = 1.5
+    f += 2.0
+    print(f)          # 3.500000
+    f *= 2.0
+    print(f)          # 7.000000
+
+    # foreach-сахар (нулевой оверхед: обычный индексный цикл)
+    dyn i32[] arr = [1, 2, 3, 4]
+    i32 sum = 0
+    for v in arr {
+        sum += v
+    }
+    print(sum)        # 10
+
+    return 0
+}

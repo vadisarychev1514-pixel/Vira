@@ -1,0 +1,13 @@
+threadlocal i32 tls_x = 11
+
+void worker() {
+    tls_x = 99
+}
+
+i32 main() {
+    Thread t = Thread(worker)
+    t.start()
+    t.join()
+    print(tls_x)
+    return 0
+}

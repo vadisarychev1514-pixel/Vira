@@ -1,0 +1,13 @@
+class Locker {
+    i32 x
+}
+
+i32 main() {
+    Locker obj = new Locker()
+    i32 sum = 0
+    lock (obj) {
+        sum = 42
+    }
+    print(sum)
+    return 0
+}

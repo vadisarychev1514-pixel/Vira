@@ -1,0 +1,12 @@
+class Cfg {
+    readonly i32 port
+    Cfg(i32 p) {
+        this.port = p
+    }
+}
+
+i32 main() {
+    Cfg c = new Cfg(8080)
+    print(c.port)
+    return 0
+}

@@ -1,0 +1,525 @@
+# === compiler/00_state.lang — Глобальное состояние компилятора и базовые утилиты. ===
+
+global dyn i32[] tk_kind = []
+
+global dyn str[] tk_val = []
+
+global dyn i32[] tk_line = []
+
+global i32 cur_lex_line = 1
+
+global i32 tk_pos = 0
+
+global i32 parse_depth = 0
+
+global dyn str[] imp_seen = []
+
+global dyn str[] pkg_names = []
+
+global dyn str[] pkg_dirs = []
+
+global str cur_src_dir = ""
+
+# Состояние кодогенератора
+
+global dyn str[] ir = []
+
+global dyn str[] strs = []
+
+global dyn str[] var_names = []
+
+global dyn str[] var_regs = []
+
+global dyn str[] var_tys = []
+
+global dyn i32[] var_is_dyn = []
+
+global dyn str[] var_elem_tys = []
+
+global dyn i32[] var_is_2d = []
+
+global dyn str[] scope_frees = []
+
+global dyn i32[] scope_depths = []
+
+global dyn i32[] defer_pos = []
+
+global dyn i32[] defer_depths = []
+
+global dyn str[] mod_names = []
+
+global dyn str[] pub_members = []
+
+global str cur_mod = ""
+
+global i32 lam_id = 0
+
+global dyn str[] lam_ir = []
+
+global dyn str[] gen_cls_names = []
+
+global dyn str[] gen_cls_params = []
+
+global dyn i32[] gen_cls_start = []
+
+global dyn str[] gen_cls_where = []
+
+global dyn str[] gen_fn_names = []
+
+global dyn str[] gen_fn_params = []
+
+global dyn i32[] gen_fn_start = []
+
+global dyn str[] gen_fn_where = []
+
+global dyn str[] gen_sub_k = []
+
+global dyn str[] gen_sub_v = []
+
+global dyn str[] gen_ir = []
+
+global i32 in_gen_inst = 0
+
+global dyn str[] g_names = []
+
+global dyn str[] g_tys = []
+
+global dyn i32[] g_is_dyn = []
+
+global dyn str[] g_elem_tys = []
+
+global dyn i32[] g_init_pos = []
+
+global dyn str[] fn_names = []
+
+global dyn str[] fn_rets = []
+
+global dyn str[] st_names = []
+
+global dyn i32[] st_raw = []
+
+global dyn str[] st_llvm = []
+
+global dyn str[] st_base = []
+
+global dyn str[] en_names = []
+
+global dyn i32[] en_vals = []
+
+global dyn str[] cls_if_cls = []
+
+global dyn str[] cls_if_nm = []
+
+global dyn str[] iface_names = []
+
+global dyn str[] iface_m_if = []
+
+global dyn str[] iface_m_nm = []
+
+global dyn str[] uns_vars = []
+
+global dyn str[] g_uns_vars = []
+
+global dyn str[] uns_fns = []
+
+global dyn str[] uns_vals = []
+
+global i32 last_ty_uns = 0
+
+global dyn str[] extern_decls = []
+
+global dyn str[] extern_fn_names = []
+
+global dyn str[] adt_names = []
+
+global dyn str[] adt_var_enum = []
+
+global dyn str[] adt_var_name = []
+
+global dyn i32[] adt_var_tag = []
+
+global dyn str[] adt_var_tys = []
+
+global dyn str[] fn_p_fn = []
+
+global dyn str[] fn_p_nm = []
+
+global dyn str[] fn_p_ty = []
+
+global dyn str[] fn_p_ety = []
+
+global dyn i32[] fn_p_def = []
+
+global dyn i32[] fn_p_ref = []
+
+global dyn i32[] fn_p_par = []
+
+global str yield_reg = ""
+
+global dyn str[] del_names = []
+
+global dyn str[] del_rets = []
+
+global dyn str[] cls_attr_cls = []
+
+global dyn str[] cls_attr_val = []
+
+global str last_attr = ""
+
+global dyn str[] enum_type_names = []
+
+global dyn str[] sealed_cls = []
+
+global dyn str[] abs_cls = []
+
+global dyn str[] union_names = []
+
+global dyn str[] union_f_st = []
+
+global dyn str[] union_f_nm = []
+
+global dyn str[] union_f_ty = []
+
+global i32 anon_id = 0
+
+global i32 in_checked = 0
+
+global dyn str[] const_names = []
+
+global dyn i64[] const_vals = []
+
+global dyn str[] static_ctors = []
+
+global dyn str[] init_only_fields = []
+
+global dyn str[] rec_names = []
+
+global dyn str[] volatile_vars = []
+
+global dyn str[] in_ro_params = []
+
+global dyn i32[] g_is_tls = []
+
+global dyn str[] priv_members = []
+
+global dyn str[] fld_st = []
+
+global dyn str[] fld_nm = []
+
+global dyn str[] fld_ty = []
+
+global dyn i32[] fld_idx = []
+
+global dyn str[] cls_methods = []
+
+global i32 tmp_id = 0
+
+global i32 lbl_id = 0
+
+global str cur_ret_ty = "i32"
+
+global str cur_class = ""
+
+global dyn str[] brk_lbls = []
+
+global dyn str[] cnt_lbls = []
+
+global dyn i32[] loop_depths = []
+
+global i32 blk_term = 0
+
+global i32 cur_depth = 0
+
+global i32 try_depth = 0
+
+global i32 g_opt_lvl = 0
+
+global i32 g_emit_obj = 0
+
+global dyn str[] memo_fns = []
+
+global str g_argv0 = ""
+
+global dyn str[] pp_names = []
+
+global dyn str[] pp_vals = []
+
+global i32 parse_errs = 0
+
+str find_del_ret(str nm) {
+    i32 i = 0
+    while (i < len(del_names)) {
+        if (del_names[i] == nm) { return del_rets[i] }
+        i++
+    }
+    return ""
+}
+
+i32 is_in_list(dyn str[] arr, str val) {
+    i32 i = 0
+    while (i < len(arr)) {
+        if (arr[i] == val) { return 1 }
+        i++
+    }
+    return 0
+}
+
+str find_union_field_ty(str un, str fnm) {
+    i32 i = 0
+    while (i < len(union_f_st)) {
+        if (union_f_st[i] == un && union_f_nm[i] == fnm) { return union_f_ty[i] }
+        i++
+    }
+    return "i32"
+}
+
+str clean_ty(str t) {
+    if (len(t) > 0 && t[0] == 37) { t = str_sub(t, 1, len(t)) }
+    if (len(t) > 0 && t[len(t) - 1] == 42) { t = str_sub(t, 0, len(t) - 1) }
+    return t
+}
+
+i32 find_const_idx(str nm) {
+    i32 i = len(const_names) - 1
+    while (i >= 0) {
+        if (const_names[i] == nm) { return i }
+        i--
+    }
+    return -1
+}
+
+i64 eval_const_prim() {
+    if (accept("(") == 1) {
+        i64 v = eval_const_add()
+        expect(")")
+        return v
+    }
+    if (accept("-") == 1) { return 0 - eval_const_prim() }
+    if (pk_kind(0) == 1) {
+        str vs = pk_val(0); tk_pos++
+        i64 r = 0; i64 i = 0
+        while (i < len(vs)) { r = r * 10 + (vs[i] - 48); i++ }
+        return r
+    }
+    if (pk_kind(0) == 3) {
+        i32 ci = find_const_idx(pk_val(0)); tk_pos++
+        if (ci >= 0) { return const_vals[ci] }
+    }
+    return 0
+}
+
+i64 eval_const_mul() {
+    i64 v = eval_const_prim()
+    while (at("*") == 1 || at("/") == 1 || at("%") == 1) {
+        str op = pk_val(0); tk_pos++
+        i64 r = eval_const_prim()
+        if (op == "*") { v = v * r }
+        elif (op == "/" && r != 0) { v = v / r }
+        elif (op == "%" && r != 0) { v = v % r }
+    }
+    return v
+}
+
+i64 eval_const_add() {
+    i64 v = eval_const_mul()
+    while (at("+") == 1 || at("-") == 1) {
+        str op = pk_val(0); tk_pos++
+        i64 r = eval_const_mul()
+        if (op == "+") { v = v + r } else { v = v - r }
+    }
+    return v
+}
+
+i32 is_iface(str name) {
+    i32 i = 0
+    while (i < len(iface_names)) {
+        if (iface_names[i] == name) { return 1 }
+        i++
+    }
+    return 0
+}
+
+i32 find_fn_exists(str name) {
+    i32 i = 0
+    while (i < len(fn_names)) {
+        if (fn_names[i] == name) { return 1 }
+        i++
+    }
+    return 0
+}
+
+str op_tag(str op) {
+    if (op == "+") { return "add" }
+    if (op == "-") { return "sub" }
+    if (op == "*") { return "mul" }
+    if (op == "/") { return "div" }
+    if (op == "%") { return "mod" }
+    if (op == "==") { return "eq" }
+    if (op == "!=") { return "ne" }
+    if (op == "<") { return "lt" }
+    if (op == ">") { return "gt" }
+    if (op == "<=") { return "le" }
+    if (op == ">=") { return "ge" }
+    return "op"
+}
+
+i32 is_priv_member(str cname, str mname) {
+    str key = cname + "__" + mname
+    i32 i = 0
+    while (i < len(priv_members)) {
+        if (priv_members[i] == key) { return 1 }
+        i++
+    }
+    return 0
+}
+
+str fresh_tmp() {
+    tmp_id++
+    return "t" + str_from_i64(tmp_id)
+}
+
+str fresh_lbl(str p) {
+    lbl_id++
+    return p + str_from_i64(lbl_id)
+}
+
+void emit(str s) {
+    if (in_gen_inst == 1) { push(gen_ir, s) } else { push(ir, s) }
+}
+
+str ch_to_str(i8 c) {
+    i8* p = mall(i8, 2)
+    p[0] = c
+    p[1] = 0
+    return p
+}
+
+str hex_byte(i8 c) {
+    i32 v = c
+    if (v < 0) { v += 256 }
+    str digits = "0123456789ABCDEF"
+    i32 hi = v / 16
+    i32 lo = v % 16
+    return "\\" + ch_to_str(digits[hi]) + ch_to_str(digits[lo])
+}
+
+str llvm_escape(str s) {
+    i64 n = len(s)
+    i8* buf = mall(i8, n * 3 + 4)
+    i64 out_i = 0
+    i64 i = 0
+    while (i < n) {
+        i8 c = s[i]
+        i32 code = c
+        if (code >= 32 && code < 127 && code != 34 && code != 92) {
+            buf[out_i] = c
+            out_i++
+        } else {
+            str hx = hex_byte(c)
+            buf[out_i] = hx[0]
+            buf[out_i + 1] = hx[1]
+            buf[out_i + 2] = hx[2]
+            out_i += 3
+        }
+        i++
+    }
+    buf[out_i] = 0
+    return buf
+}
+
+i32 is_space(i8 c) {
+    if (c == 32 || c == 9 || c == 13 || c == 10) { return 1 }
+    return 0
+}
+
+i32 is_digit(i8 c) {
+    if (c >= 48 && c <= 57) { return 1 }
+    return 0
+}
+
+i32 is_alpha(i8 c) {
+    if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95) { return 1 }
+    return 0
+}
+
+i32 is_alnum(i8 c) {
+    if (is_alpha(c) == 1 || is_digit(c) == 1) { return 1 }
+    return 0
+}
+
+i32 pp_find(str nm) {
+    i32 i = len(pp_names) - 1
+    while (i >= 0) {
+        if (pp_names[i] == nm) { return i }
+        i--
+    }
+    return -1
+}
+
+i64 str_from_i64_to_num(str v) {
+    i64 r = 0
+    i64 i = 0
+    while (i < len(v)) { r = r * 10 + (v[i] - 48); i++ }
+    return r
+}
+
+str get_base(str path) {
+    i64 i = len(path) - 1
+    i64 slash = -1
+    i64 dot = len(path)
+    while (i >= 0) {
+        if (path[i] == 47 && slash < 0) { slash = i }
+        if (path[i] == 46 && dot == len(path) && slash < 0) { dot = i }
+        i--
+    }
+    return str_sub(path, slash + 1, dot)
+}
+
+str get_dir(str path) {
+    i64 i = len(path) - 1
+    while (i >= 0) {
+        if (path[i] == 47) { return str_sub(path, 0, i + 1) }
+        i--
+    }
+    return ""
+}
+
+i32 str_ends(str s, str suf) {
+    i64 ls = len(s)
+    i64 lf = len(suf)
+    if (ls < lf) { return 0 }
+    if (str_sub(s, ls - lf, ls) == suf) { return 1 }
+    return 0
+}
+
+str read_rt(str name) {
+    str r = file_read(name)
+    if (len(r) > 0) { return r }
+    r = file_read("runtime/" + name)
+    if (len(r) > 0) { return r }
+    str bdir = get_dir(g_argv0)
+    if (len(bdir) > 0) {
+        r = file_read(bdir + name)
+        if (len(r) > 0) { return r }
+        r = file_read(bdir + "runtime/" + name)
+        if (len(r) > 0) { return r }
+        r = file_read(bdir + "share/vira/" + name)
+        if (len(r) > 0) { return r }
+    }
+    r = file_read("/usr/local/share/vira/" + name)
+    if (len(r) > 0) { return r }
+    return file_read("/usr/local/share/ct/" + name)
+}
+
+str str_hash64_hex(str s) {
+    i64 h = -3750763034362895579
+    i64 i = 0
+    i64 n = len(s)
+    while (i < n) {
+        h = h ^ s[i]
+        h = h * 1099511628211
+        i++
+    }
+    if (h < 0) { h = -h }
+    return str_from_i64(h)
+}

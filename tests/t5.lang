@@ -1,0 +1,46 @@
+class Vec2 {
+    i32 x;
+    i32 y;
+    void add(i32 a, i32 b) {
+        x += a
+        y += b
+    }
+    i32 dot() {
+        return x * x + y * y
+    }
+}
+
+&i32 make() {
+    i32 v = 7
+    return &v
+}
+
+int main() {
+    Vec2 v = [3, 4]
+    v.add(1, 2)
+    print(v.dot())
+
+    &i32 p = make()
+    print(*p)
+    clear(p)
+
+    i32 k = 2
+    switch (k) {
+        case 1: print(1) b;
+        case 2: print(2) b;
+        else: print(0)
+    }
+
+    dyn i32[] a = [1, 2, 3]
+    for x in a {
+        print(x)
+    }
+    for r in range(2) {
+        print(r)
+    }
+
+    fix i32[3] b = [4, 5, 6]
+    print(len(b))
+
+    return 0
+}

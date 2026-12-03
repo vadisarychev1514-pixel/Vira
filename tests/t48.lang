@@ -1,0 +1,8 @@
+class MathCfg {
+    static readonly i32 max_n = 128
+}
+
+i32 main() {
+    print(MathCfg.max_n)
+    return 0
+}

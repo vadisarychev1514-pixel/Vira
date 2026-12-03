@@ -1,0 +1,16 @@
+extern "C" i32 puts(str s);
+
+extern "C" {
+    usize strlen(str s);
+    i32 atoi(str s);
+    i32 abs(i32 x);
+}
+
+i32 main() {
+    puts("hello from libc puts");
+    usize n = strlen("vira-ffi");
+    i32 v = atoi("42");
+    i32 av = abs(-99);
+    print(n, v, av);
+    return 0;
+}

@@ -1,0 +1,22 @@
+i32 main() {
+    i32 sum1 = 0
+    for i in 0..4 {
+        sum1 = sum1 + i
+    }
+    i32 sum2 = 0
+    for j in 1..=3 {
+        sum2 = sum2 + j
+    }
+    print(sum1, sum2)
+
+    str s = "abcdef"
+    print(s[1..4])
+    print(s[..3])
+    print(s[3..])
+    print(s[1..=3])
+
+    dyn i32[] arr = [10, 20, 30, 40, 50]
+    dyn i32[] sub = arr[1..4]
+    print(len(sub), sub[0], sub[2])
+    return 0
+}

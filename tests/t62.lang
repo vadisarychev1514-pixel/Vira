@@ -1,0 +1,43 @@
+u64 poly_hash(str s) {
+    u64 h = u64(0);
+    u64 p = u64(1315423911);
+    i64 i = 0;
+    i64 n = len(s);
+    while (i < n) {
+        h = h * p + u64(s[i]);
+        i++;
+    }
+    return h;
+}
+
+i32 main() {
+    u8 a = u8(250);
+    u16 b = u16(65000);
+    u32 c = u32(4000000000);
+    u64 d = u64(18446744073709551615);
+    usize sz = usize(123456);
+    isize isz = isize(-42);
+
+    print(a, b, c, d, sz, isz);
+
+    # Unsigned comparison & division
+    u32 neg_u = u32(-1);
+    print(neg_u > u32(1), neg_u / u32(2));
+
+    # Unsigned right shift (>> on unsigned, >>> on any int)
+    u64 top = u64(1) << 63;
+    print(top >> 63);
+    i32 neg_s = -1;
+    print(neg_s >>> 1);
+
+    # u128 arithmetic & print
+    u128 big = u128(d) + u128(1);
+    print(big);
+
+    # Polynomial hash mod 2^64
+    u64 h1 = poly_hash("vira");
+    u64 h2 = poly_hash("vira");
+    u64 h3 = poly_hash("rust");
+    print(h1 == h2, h1 != h3);
+    return 0;
+}

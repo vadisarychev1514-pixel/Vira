@@ -1,0 +1,11 @@
+i32 main() {
+    object a = 42
+    any b = "hello"
+    print(a)
+    print(b)
+    i32 n = a
+    str s = b
+    print(n)
+    print(s)
+    return 0
+}

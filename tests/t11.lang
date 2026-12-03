@@ -1,0 +1,30 @@
+# Тест string, char и модификаторов доступа public/private
+
+class SecretBox {
+    private i32 secret;
+    public i32 pub_val;
+
+    SecretBox(i32 s, i32 p) {
+        secret = s
+        pub_val = p
+    }
+
+    public i32 get_secret() {
+        return secret
+    }
+}
+
+int main() {
+    char c = 'A'
+    char nl = '\n'
+    char z = '\0'
+    string s = "hi"
+    print(c, s, nl, z)
+
+    SecretBox b = SecretBox(42, 7)
+    print(b.pub_val, b.get_secret())
+
+    if (c != 65 || nl != 10 || z != 0 || s != "hi") { return 1 }
+    if (b.pub_val != 7 || b.get_secret() != 42) { return 1 }
+    return 0
+}

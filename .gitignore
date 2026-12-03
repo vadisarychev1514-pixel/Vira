@@ -1,25 +1,24 @@
 # Скомпилированные бинарники и объектные файлы
 lang
+langc
 lang_new
 lang19_static
 ct
-batch
-bf
-d
-e
-h
-q
-s
-t
-t_pre
-tempCodeRunnerFile
-tempCodeRunnerFile.lang
-a.lang
-fstr
 bin/
+build/
 *.o
 *.out
 
-# Сгенерированный LLVM IR (кроме рантаймов *_runtime.ll)
+# Сгенерированный LLVM IR (кроме рантаймов в runtime/)
 *.ll
-!*_runtime.ll
+!runtime/*.ll
+
+# Кэш сборки
+.vira_cache/
+tests/.vira_cache/
+
+# Служебные файлы редакторов
+tempCodeRunnerFile*
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json

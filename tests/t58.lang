@@ -1,0 +1,18 @@
+i32 test_defer() {
+    defer print("d1")
+    defer {
+        print("d2")
+    }
+    print("body")
+    return 7
+}
+
+i32 main() {
+    i32 r = test_defer()
+    print(r)
+
+    var sq = x => x * x
+    var add = (a, b) => a + b
+    print(sq(5), add(3, 4))
+    return 0
+}

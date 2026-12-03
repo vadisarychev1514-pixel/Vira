@@ -1,0 +1,18 @@
+interface IDisposable {
+    void Dispose()
+}
+
+class Res implements IDisposable {
+    i32 id
+    void Dispose() {
+        print(999)
+    }
+}
+
+i32 main() {
+    using (Res r = new Res()) {
+        r.id = 5
+        print(r.id)
+    }
+    return 0
+}

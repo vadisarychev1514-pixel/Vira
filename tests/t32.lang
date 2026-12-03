@@ -1,0 +1,10 @@
+# Тест compile-time const выражений
+
+const i32 N = 3 * 4
+
+int main() {
+    fix i32[N] arr = [1, 2, 3]
+    print(N, len(arr), arr[2])
+    if (N != 12 || len(arr) != 12 || arr[2] != 3) { return 1 }
+    return 0
+}

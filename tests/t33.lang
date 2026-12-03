@@ -1,0 +1,14 @@
+# Тест static-конструктора
+
+class Config {
+    static i32 port = 0;
+    static Config() {
+        port = 8080
+    }
+}
+
+int main() {
+    print(Config.port)
+    if (Config.port != 8080) { return 1 }
+    return 0
+}

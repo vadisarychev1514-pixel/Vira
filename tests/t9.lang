@@ -1,0 +1,24 @@
+# Тест коллекций list и dict + foreach по ним
+
+int main() {
+    list xs = [10, 20, 30]
+    push(xs, 40)
+    i64 lsum = 0
+    for x in xs {
+        lsum += x
+    }
+
+    dict d = dict_new()
+    d["alpha"] = 100
+    d["beta"] = 200
+    d["alpha"] = 150
+    i64 dsum = 0
+    for k, v in d {
+        print(k, v)
+        dsum += v
+    }
+
+    print(lsum, dsum, len(d), dict_has(d, "beta"), d["alpha"])
+    if (lsum != 100 || dsum != 350 || len(d) != 2 || d["alpha"] != 150) { return 1 }
+    return 0
+}

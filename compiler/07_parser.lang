@@ -1,0 +1,1340 @@
+# === compiler/07_parser.lang — Парсер программы: двухпроходный обход (сигнатуры -> тела). ===
+
+i32 is_fn_def() {
+    i32 sv0 = tk_pos
+    if (accept("implicit") == 1 || accept("explicit") == 1) {
+        if (accept("operator") == 1) {
+            dyn str[] d2 = []
+            parse_ty_str(d2)
+            i32 ok2 = at("(")
+            tk_pos = sv0
+            return ok2
+        }
+    }
+    accept("async")
+    accept("static")
+    accept("ref")
+    if (pk_val(0) == "&") { tk_pos++ }   # возврат ссылки &T
+    if (pk_val(0) != "(") {
+        if (pk_kind(0) == 3 && pk_kind(1) == 3 && pk_val(2) == "<") { tk_pos = sv0; return 1 }
+        if (pk_kind(0) != 3) { tk_pos = sv0; return 0 }
+        if (is_type_kw(pk_val(0)) == 0 && find_struct(pk_val(0)) < 0) { tk_pos = sv0; return 0 }
+    } else {
+        if (is_type_kw(pk_val(1)) == 0) { tk_pos = sv0; return 0 }
+        i32 ti = 1
+        i32 td = 1
+        while (td > 0 && pk_kind(ti) != 0) {
+            str tv = pk_val(ti)
+            if (tv == "(") { td++ }
+            elif (tv == ")") { td-- }
+            elif (tv == ";" || tv == "=") { tk_pos = sv0; return 0 }
+            ti++
+        }
+        if (pk_kind(ti) != 3 || pk_val(ti + 1) != "(") { tk_pos = sv0; return 0 }
+    }
+    i32 sv = tk_pos
+    dyn str[] dummy = []
+    parse_ty_str(dummy)
+    i32 ok = 0
+    if (pk_val(0) == "operator" && (pk_val(2) == "(" || (pk_kind(1) == 2 && pk_val(3) == "("))) { ok = 1 }
+    if (pk_kind(0) == 3) {
+        if (pk_val(1) == "(" || pk_val(1) == "<") { ok = 1 }
+    }
+    tk_pos = sv0
+    return ok
+}
+
+void compile_prog() {
+    # 1-й проход: структуры, классы, глобалы и сигнатуры функций
+    i32 saved = tk_pos
+    while (pk_kind(0) != 0) {
+        while (at("[") == 1) { tk_pos++; while (at("]") == 0 && pk_kind(0) != 0) { tk_pos++ } accept("]") }
+        if (accept("import") == 1) {
+            str mod = pk_val(0); tk_pos++; accept(";")
+            if (mod == "slow") {
+                i32 ln = 1
+                if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
+                parse_errs++
+                print("Error: don't even dream — Vira compiles in 10 ms and runs native! at line", ln)
+            } elif (mod == "future" || mod == "__future__") {
+                i32 ln = 1
+                if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
+                parse_errs++
+                print("Error: leave it for Python — Vira is the future now! at line", ln)
+            } elif (mod == "gc") {
+                i32 ln = 1
+                if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
+                parse_errs++
+                print("Error: no stop-the-world pauses here — Vira uses stack, scope & RAII! at line", ln)
+            } elif (mod == "hyprland") {
+                i32 ln = 1
+                if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
+                parse_errs++
+                print("Error: tiling at 144Hz? Vira compiles in 10ms — smooth enough! at line", ln)
+            } elif (mod == "pep8") {
+                i32 ln = 1
+                if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
+                parse_errs++
+                print("Error: no 79-char limit or whitespace police here — use braces {} and enjoy life! at line", ln)
+            }
+            cont
+        }
+        if (accept("extern") == 1) {
+            if (pk_kind(0) == 2 && pk_val(0) == "C") { tk_pos++ }
+            i32 is_blk = accept("{")
+            while (pk_kind(0) != 0) {
+                if (is_blk == 1 && at("}") == 1) { break }
+                dyn str[] eel = []
+                str erty = parse_ty_str(eel)
+                i32 euns = last_ty_uns
+                str efn = pk_val(0); tk_pos++
+                expect("(")
+                str eplist = ""
+                i32 efirst = 1
+                while (at(")") == 0 && pk_kind(0) != 0) {
+                    if (at("...") == 1 || (at(".") == 1 && pk_val(1) == "." && pk_val(2) == ".")) {
+                        if (efirst == 0) { eplist = eplist + ", " }
+                        eplist = eplist + "..."
+                        while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                        break
+                    }
+                    dyn str[] epel = []
+                    str ept = parse_ty_str(epel)
+                    if (ept == "i8*") { ept = "ptr" }
+                    if (pk_kind(0) == 3 && pk_val(0) != "," && pk_val(0) != ")") {
+                        str epn = pk_val(0); tk_pos++
+                        push(fn_p_fn, efn); push(fn_p_nm, epn); push(fn_p_ty, ept); push(fn_p_ety, epel[0])
+                        push(fn_p_def, -1); push(fn_p_ref, 0); push(fn_p_par, 0)
+                    }
+                    if (efirst == 0) { eplist = eplist + ", " }
+                    eplist = eplist + ept
+                    efirst = 0
+                    if (accept(",") == 0) { break }
+                }
+                expect(")")
+                accept(";")
+                str ll_erty = erty
+                if (ll_erty == "i8*") { ll_erty = "ptr" }
+                push(fn_rets, erty); push(fn_names, efn)
+                if (euns == 1) { push(uns_fns, efn) }
+                push(extern_fn_names, efn)
+                push(extern_decls, "declare " + ll_erty + " @" + efn + "(" + eplist + ")")
+                if (is_blk == 0) { break }
+            }
+            if (is_blk == 1) { expect("}"); accept(";") }
+            cont
+        }
+        if (accept("module") == 1) {
+            str mname = pk_val(0); tk_pos++
+            push(mod_names, mname)
+            expect("{")
+            while (at("}") == 0 && pk_kind(0) != 0) {
+                i32 is_pub = accept("pub")
+                dyn str[] mel = []
+                str mrty = parse_ty_str(mel)
+                str mfn = pk_val(0); tk_pos++
+                expect("(")
+                i32 pd = 1
+                while (pd > 0 && pk_kind(0) != 0) {
+                    if (at("(") == 1) { pd++ }
+                    if (at(")") == 1) { pd-- }
+                    tk_pos++
+                }
+                expect("{")
+                i32 bd = 1
+                while (bd > 0 && pk_kind(0) != 0) {
+                    if (at("{") == 1) { bd++ }
+                    if (at("}") == 1) { bd-- }
+                    tk_pos++
+                }
+                str qfn = mname + "__" + mfn
+                push(fn_rets, mrty); push(fn_names, qfn)
+                if (is_pub == 1) { push(pub_members, qfn) }
+            }
+            expect("}"); accept(";")
+            cont
+        }
+        if (accept("delegate") == 1) {
+            dyn str[] del_el = []
+            str drty = parse_ty_str(del_el)
+            str dnm = pk_val(0); tk_pos++
+            expect("(")
+            while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+            expect(")")
+            accept(";")
+            push(del_names, dnm); push(del_rets, drty)
+        } elif (accept("interface") == 1) {
+            str iname = pk_val(0); tk_pos++
+            push(iface_names, iname)
+            expect("{")
+            while (at("}") == 0 && pk_kind(0) != 0) {
+                dyn str[] iel = []
+                parse_ty_str(iel)
+                str mnm = pk_val(0); tk_pos++
+                push(iface_m_if, iname)
+                push(iface_m_nm, mnm)
+                expect("(")
+                while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                expect(")")
+                accept(";")
+            }
+            expect("}"); accept(";")
+        } elif (at("raw") == 1 || at("struct") == 1 || at("class") == 1 || at("union") == 1 || at("record") == 1 || at("partial") == 1 || at("abstract") == 1 || at("sealed") == 1) {
+            i32 is_abs = accept("abstract")
+            i32 is_seal = accept("sealed")
+            i32 is_part = accept("partial")
+            i32 is_raw = accept("raw")
+            i32 is_uni = at("union")
+            i32 is_rec = at("record")
+            i32 is_cls = accept("class"); if (accept("union") == 1) { is_cls = 0 } if (accept("record") == 1) { is_cls = 1 }
+            if (is_cls == 0 && at("struct") == 1) { expect("struct") } else { is_raw = 1 }
+            str sname = pk_val(0); tk_pos++
+            if (is_rec == 0 && accept("<") == 1) {
+                str gp = ""
+                while (pk_val(0) != ">" && pk_kind(0) != 0) {
+                    if (len(gp) > 0) { gp = gp + "," }
+                    gp = gp + pk_val(0); tk_pos++
+                    if (accept(",") == 0) { break }
+                }
+                expect(">")
+                str wc = ""
+                if (accept("where") == 1) {
+                    while (at("{") == 0 && pk_kind(0) != 0) {
+                        str wt = pk_val(0); tk_pos++
+                        expect(":")
+                        str wi = pk_val(0); tk_pos++
+                        if (len(wc) > 0) { wc = wc + "," }
+                        wc = wc + wt + ":" + wi
+                        while (accept("+") == 1) {
+                            str wi2 = pk_val(0); tk_pos++
+                            wc = wc + "," + wt + ":" + wi2
+                        }
+                        if (accept(",") == 0) { break }
+                    }
+                }
+                push(gen_cls_names, sname); push(gen_cls_params, gp); push(gen_cls_start, tk_pos); push(gen_cls_where, wc)
+                expect("{")
+                i32 bd = 1
+                while (bd > 0 && pk_kind(0) != 0) {
+                    if (at("{") == 1) { bd++ }
+                    if (at("}") == 1) { bd-- }
+                    tk_pos++
+                }
+                accept(";")
+                cont
+            }
+            if (is_rec == 1 && accept("(") == 1) {
+                str rfl = ""
+                i32 rfi = 0
+                while (at(")") == 0 && pk_kind(0) != 0) {
+                    dyn str[] rfel = []
+                    str rft = parse_ty_str(rfel)
+                    str rfn = pk_val(0); tk_pos++
+                    push(fld_st, sname); push(fld_nm, rfn); push(fld_ty, rft); push(fld_idx, rfi)
+                    if (rfi > 0) { rfl = rfl + ", " }
+                    rfl = rfl + rft
+                    rfi++
+                    if (accept(",") == 0) { break }
+                }
+                expect(")"); accept(";")
+                push(st_names, sname); push(st_raw, 1); push(st_base, "")
+                push(st_llvm, "{ " + rfl + " }")
+                push(fn_rets, "%" + sname); push(fn_names, sname + "__ctor")
+                push(fn_rets, "i1"); push(fn_names, sname + "__op_eq")
+                push(fn_rets, "i8*"); push(fn_names, sname + "__ToString")
+                cont
+            }
+            if (is_abs == 1) { push(abs_cls, sname) }
+            if (is_seal == 1) { push(sealed_cls, sname) }
+            if (is_uni == 1) { push(union_names, sname) }
+            str base = ""
+            if (accept(":") == 1 || accept("implements") == 1) {
+                while (at("{") == 0 && pk_kind(0) != 0) {
+                    str bnm = pk_val(0); tk_pos++
+                    if (is_iface(bnm) == 1) {
+                        push(cls_if_cls, sname); push(cls_if_nm, bnm)
+                    } else {
+                        if (is_in_list(sealed_cls, bnm) == 1) {
+                            parse_errs++
+                            print("Error: cannot inherit from sealed class", bnm)
+                        }
+                        base = bnm
+                    }
+                    if (accept(",") == 0) { break }
+                }
+            }
+            expect("{")
+            str flist = ""
+            i32 fidx = 0
+            i32 first_f = 1
+            i32 existing_st = find_struct(sname)
+            if (existing_st >= 0) {
+                i32 k = 0
+                while (k < len(fld_st)) {
+                    if (fld_st[k] == sname) {
+                        if (first_f == 0) { flist = flist + ", " }
+                        flist = flist + fld_ty[k]
+                        first_f = 0
+                        fidx++
+                    }
+                    k++
+                }
+            }
+            if (base != "") {
+                i32 k = 0
+                while (k < len(fld_st)) {
+                    if (fld_st[k] == base && fld_idx[k] == fidx) {
+                        push(fld_st, sname); push(fld_nm, fld_nm[k]); push(fld_ty, fld_ty[k]); push(fld_idx, fidx)
+                        if (first_f == 0) { flist = flist + ", " }
+                        flist = flist + fld_ty[k]
+                        first_f = 0
+                        fidx++
+                    }
+                    k++
+                }
+            }
+            while (at("}") == 0 && pk_kind(0) != 0) {
+                i32 is_priv = 0
+                if (accept("public") == 1 || accept("protected") == 1) { accept(":") }
+                elif (accept("private") == 1) { is_priv = 1; accept(":") }
+                if (at("~") == 1) {
+                    tk_pos += 2
+                    expect("("); expect(")")
+                    push(fn_rets, "void"); push(fn_names, sname + "__dtor")
+                    if (at("{") == 1) { i32 d = 1; tk_pos++; while (d > 0 && pk_kind(0) != 0) { if (at("{")==1){d++} if (at("}")==1){d--} tk_pos++ } }
+                    cont
+                }
+                if (pk_val(0) == sname && pk_val(1) == "(") {
+                    tk_pos += 2
+                    i32 c_argc = 0
+                    if (at(")") == 0) {
+                        c_argc = 1
+                        i32 pd = 0
+                        while ((at(")") == 0 || pd > 0) && pk_kind(0) != 0) {
+                            if (at("(") == 1) { pd++ }
+                            elif (at(")") == 1) { pd-- }
+                            elif (pd == 0 && at(",") == 1) { c_argc++ }
+                            tk_pos++
+                        }
+                    }
+                    expect(")")
+                    push(fn_rets, "%" + sname)
+                    push(fn_names, sname + "__ctor_" + str_from_i64(c_argc))
+                    if (at("{") == 1) {
+                        i32 d = 1; tk_pos++
+                        while (d > 0 && pk_kind(0) != 0) {
+                            if (at("{") == 1) { d++ }
+                            if (at("}") == 1) { d-- }
+                            tk_pos++
+                        }
+                    }
+                    cont
+                }
+                if (at("static") == 1 && pk_val(1) == sname && pk_val(2) == "(") {
+                    tk_pos += 3
+                    expect(")")
+                    push(fn_rets, "void"); push(fn_names, sname + "__cctor")
+                    push(static_ctors, sname + "__cctor")
+                    if (at("{") == 1) { i32 d = 1; tk_pos++; while (d > 0 && pk_kind(0) != 0) { if (at("{")==1){d++} if (at("}")==1){d--} tk_pos++ } }
+                    cont
+                }
+                i32 is_st = accept("static")
+                i32 is_ro = accept("readonly")
+                if (is_st == 0) { is_st = accept("static") }
+                dyn str[] fel = []
+                str fty = parse_ty_str(fel)
+                str fnm = pk_val(0); tk_pos++
+                if (is_priv == 1) { push(priv_members, sname + "__" + fnm) }
+                if (is_ro == 1) { push(init_only_fields, sname + "__" + fnm) }
+                if (fnm == "this" && (at("[") == 1 || at("(") == 1)) {
+                    str end_ch = ")"
+                    if (accept("[") == 1) { end_ch = "]" } else { expect("(") }
+                    push(fn_rets, fty)
+                    push(fn_names, sname + "__get_item")
+                    while (at(end_ch) == 0 && pk_kind(0) != 0) { tk_pos++ }
+                    expect(end_ch)
+                    if (at("{") == 1) {
+                        i32 d = 1; tk_pos++
+                        while (d > 0 && pk_kind(0) != 0) {
+                            if (at("{") == 1) { d++ }
+                            if (at("}") == 1) { d-- }
+                            tk_pos++
+                        }
+                    }
+                } elif (accept("(") == 1) {
+                    # Метод класса
+                    push(fn_rets, fty)
+                    push(fn_names, sname + "__" + fnm)
+                    while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                    expect(")")
+                    if (at("{") == 1) {
+                        i32 d = 1; tk_pos++
+                        while (d > 0 && pk_kind(0) != 0) {
+                            if (at("{") == 1) { d++ }
+                            if (at("}") == 1) { d-- }
+                            tk_pos++
+                        }
+                    }
+                } elif (is_st == 1) {
+                    i32 ipos = -1
+                    if (accept("=") == 1) {
+                        ipos = tk_pos
+                        tk_pos++
+                    }
+                    accept(";")
+                    push(g_names, sname + "__" + fnm); push(g_tys, fty); push(g_is_dyn, 0); push(g_elem_tys, ""); push(g_init_pos, ipos); push(g_is_tls, 0)
+                } else {
+                    if (accept("{") == 1) {
+                        while (at("}") == 0 && pk_kind(0) != 0) {
+                            if (at("init") == 1) { push(init_only_fields, sname + "__" + fnm) }
+                            tk_pos++
+                        }
+                        expect("}")
+                    }
+                    accept(";")
+                    if (is_uni == 1) {
+                        push(union_f_st, sname); push(union_f_nm, fnm); push(union_f_ty, fty)
+                    } else {
+                        push(fld_st, sname); push(fld_nm, fnm); push(fld_ty, fty); push(fld_idx, fidx)
+                        if (first_f == 0) { flist = flist + ", " }
+                        flist = flist + fty
+                        first_f = 0
+                        fidx++
+                    }
+                }
+            }
+            expect("}"); accept(";")
+            if (existing_st >= 0) {
+                if (is_raw == 1) { st_llvm[existing_st] = "{ " + flist + " }" } else { st_llvm[existing_st] = "<{ " + flist + " }>" }
+            } else {
+                push(st_names, sname); push(st_raw, is_raw); push(st_base, base)
+                if (is_uni == 1) { push(st_llvm, "[16 x i8]") }
+                elif (is_raw == 1) { push(st_llvm, "{ " + flist + " }") } else { push(st_llvm, "<{ " + flist + " }>") }
+            }
+            i32 ci = 0
+            while (ci < len(cls_if_cls)) {
+                if (cls_if_cls[ci] == sname) {
+                    str inm = cls_if_nm[ci]
+                    i32 mi = 0
+                    while (mi < len(iface_m_if)) {
+                        if (iface_m_if[mi] == inm) {
+                            if (find_fn_exists(sname + "__" + iface_m_nm[mi]) == 0) {
+                                parse_errs++
+                                print("Interface error: class", sname, "missing method", iface_m_nm[mi], "from", inm)
+                            }
+                        }
+                        mi++
+                    }
+                }
+                ci++
+            }
+        } elif (accept("import") == 1) {
+            tk_pos++; accept(";")
+        } elif (accept("enum") == 1) {
+            str ename = pk_val(0); tk_pos++
+            push(enum_type_names, ename)
+            expect("{")
+            i32 val = 0
+            i32 is_adt = 0
+            dyn str[] v_nms = []
+            dyn i32[] v_tgs = []
+            dyn str[] v_tys = []
+            while (at("}") == 0 && pk_kind(0) != 0) {
+                str m = pk_val(0); tk_pos++
+                str vtys = ""
+                if (accept("(") == 1) {
+                    is_adt = 1
+                    while (at(")") == 0 && pk_kind(0) != 0) {
+                        dyn str[] vel = []
+                        str vt = parse_ty_str(vel)
+                        if (vt == "dynarr") { vt = "ptr" }
+                        if (len(vtys) > 0) { vtys = vtys + "," }
+                        vtys = vtys + vt
+                        if (accept(",") == 0) { break }
+                    }
+                    expect(")")
+                } elif (accept("=") == 1) {
+                    if (pk_kind(0) == 1) {
+                        str vs = pk_val(0)
+                        i64 iv = 0
+                        i32 k = 0
+                        while (k < len(vs)) { iv = iv * 10 + (vs[k] - 48); k++ }
+                        val = iv
+                        tk_pos++
+                    }
+                }
+                push(v_nms, m); push(v_tgs, val); push(v_tys, vtys)
+                val++
+                if (accept(",") == 0) { break }
+            }
+            expect("}"); accept(";")
+            if (is_adt == 1) {
+                push(adt_names, ename)
+                push(st_names, ename); push(st_raw, 1); push(st_base, ""); push(st_llvm, "{ i32, i64, i64, i64, i64 }")
+                i32 ak = 0
+                while (ak < len(v_nms)) {
+                    push(adt_var_enum, ename); push(adt_var_name, v_nms[ak]); push(adt_var_tag, v_tgs[ak]); push(adt_var_tys, v_tys[ak])
+                    ak++
+                }
+            } else {
+                i32 ek = 0
+                while (ek < len(v_nms)) {
+                    push(en_names, ename + "::" + v_nms[ek])
+                    push(en_vals, v_tgs[ek])
+                    ek++
+                }
+            }
+        } elif (at("global") == 1 || at("const") == 1 || at("threadlocal") == 1) {
+            i32 is_c = accept("const")
+            i32 is_tls = accept("threadlocal")
+            if (is_c == 0 && is_tls == 0) { accept("global") }
+            dyn str[] el = []
+            str lty = parse_ty_str(el)
+            str ety = el[0]
+            str gname = pk_val(0)
+            tk_pos++
+            accept("=")
+            i32 ipos = tk_pos
+            if (lty == "dynarr") {
+                expect("["); expect("]")
+                push(g_names, gname); push(g_tys, "ptr"); push(g_is_dyn, 1); push(g_elem_tys, ety); push(g_init_pos, -1); push(g_is_tls, is_tls)
+            } elif (is_c == 1) {
+                i64 cv = eval_const_add()
+                push(const_names, gname); push(const_vals, cv)
+                push(g_names, gname); push(g_tys, lty); push(g_is_dyn, 0); push(g_elem_tys, ""); push(g_init_pos, ipos); push(g_is_tls, 0)
+            } else {
+                tk_pos++
+                push(g_names, gname); push(g_tys, lty); push(g_is_dyn, 0); push(g_elem_tys, ""); push(g_init_pos, ipos); push(g_is_tls, is_tls)
+            }
+            accept(";")
+        } elif (is_fn_def() == 1) {
+            if (accept("implicit") == 1 || accept("explicit") == 1) {
+                expect("operator")
+                dyn str[] cel = []
+                str crty = parse_ty_str(cel)
+                expect("(")
+                i32 sv_c = tk_pos
+                dyn str[] sel = []
+                str scty = parse_ty_str(sel)
+                tk_pos = sv_c
+                str cfn = "__conv_" + clean_ty(scty) + "_to_" + clean_ty(crty)
+                push(fn_rets, crty); push(fn_names, cfn)
+                while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                expect(")")
+                if (at("{") == 1) {
+                    i32 d = 1; tk_pos++
+                    while (d > 0 && pk_kind(0) != 0) { if (at("{")==1){d++} if (at("}")==1){d--} tk_pos++ }
+                }
+                cont
+            }
+            i32 fn_st_pos = tk_pos
+            i32 p1_async = accept("async")
+            accept("static")
+            i32 p1_ref = accept("ref")
+            dyn str[] ret_el = []
+            str rty = parse_ty_str(ret_el)
+            i32 r_uns = last_ty_uns
+            if (p1_ref == 1) { rty = rty + "*"; r_uns = 0 }
+            if (rty == "dynarr" || p1_async == 1) { rty = "ptr"; r_uns = 0 }
+            if (pk_kind(0) == 3 && pk_val(1) == "<") {
+                str gfn = pk_val(0); tk_pos += 2
+                str gp = ""
+                while (pk_val(0) != ">" && pk_kind(0) != 0) {
+                    if (len(gp) > 0) { gp = gp + "," }
+                    gp = gp + pk_val(0); tk_pos++
+                    if (accept(",") == 0) { break }
+                }
+                expect(">")
+                push(gen_fn_names, gfn); push(gen_fn_params, gp); push(gen_fn_start, fn_st_pos)
+                expect("(")
+                i32 pd = 1
+                while (pd > 0 && pk_kind(0) != 0) {
+                    if (at("(") == 1) { pd++ }
+                    if (at(")") == 1) { pd-- }
+                    tk_pos++
+                }
+                str fwc = ""
+                if (accept("where") == 1) {
+                    while (at("{") == 0 && pk_kind(0) != 0) {
+                        str wt = pk_val(0); tk_pos++
+                        expect(":")
+                        str wi = pk_val(0); tk_pos++
+                        if (len(fwc) > 0) { fwc = fwc + "," }
+                        fwc = fwc + wt + ":" + wi
+                        while (accept("+") == 1) {
+                            str wi2 = pk_val(0); tk_pos++
+                            fwc = fwc + "," + wt + ":" + wi2
+                        }
+                        if (accept(",") == 0) { break }
+                    }
+                }
+                push(gen_fn_where, fwc)
+                expect("{")
+                i32 bd = 1
+                while (bd > 0 && pk_kind(0) != 0) {
+                    if (at("{") == 1) { bd++ }
+                    if (at("}") == 1) { bd-- }
+                    tk_pos++
+                }
+                cont
+            }
+            push(fn_rets, rty)
+            str p1_fnm = pk_val(0)
+            if (accept("operator") == 1) {
+                if (pk_kind(0) == 2) {
+                    tk_pos++
+                    p1_fnm = "__lit" + pk_val(0)
+                    tk_pos++
+                    expect("(")
+                } else {
+                    str op_tok = pk_val(0); tk_pos++
+                    expect("(")
+                    p1_fnm = pk_val(0) + "__op_" + op_tag(op_tok)
+                }
+            } else {
+                tk_pos += 2
+            }
+            if (accept("this") == 1) {
+                p1_fnm = "ext__" + p1_fnm
+            }
+            push(fn_names, p1_fnm)
+            if (r_uns == 1) { push(uns_fns, p1_fnm) }
+            while (at(")") == 0 && pk_kind(0) != 0) {
+                i32 iref = 0
+                if (accept("out") == 1 || accept("ref") == 1 || accept("in") == 1) { iref = 1 }
+                i32 ipar = accept("params")
+                dyn str[] ppel = []
+                str ppt = parse_ty_str(ppel)
+                str ppn = pk_val(0); tk_pos++
+                str rppt = ppt
+                if (ppt == "dynarr") { rppt = "ptr" }
+                i32 dpos = -1
+                if (accept("=") == 1) {
+                    dpos = tk_pos
+                    while (at(",") == 0 && at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                }
+                push(fn_p_fn, p1_fnm); push(fn_p_nm, ppn); push(fn_p_ty, rppt); push(fn_p_ety, ppel[0])
+                push(fn_p_def, dpos); push(fn_p_ref, iref); push(fn_p_par, ipar)
+                if (accept(",") == 0) { break }
+            }
+            expect(")")
+            if (at("{") == 1) {
+                i32 depth = 1
+                tk_pos++
+                while (depth > 0 && pk_kind(0) != 0) {
+                    if (at("{") == 1) { depth++ }
+                    if (at("}") == 1) { depth-- }
+                    tk_pos++
+                }
+            }
+        } else {
+            tk_pos++
+        }
+    }
+    tk_pos = saved
+
+    # 2-й проход: функции и топ-стейты
+    i32 has_main = 0
+    while (pk_kind(0) != 0) {
+        while (at("[") == 1) { tk_pos++; while (at("]") == 0 && pk_kind(0) != 0) { tk_pos++ } accept("]") }
+        if (accept("import") == 1) {
+            str mod = pk_val(0); tk_pos++; accept(";")
+            if (mod == "slow") {
+                i32 ln = 1
+                if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
+                parse_errs++
+                print("Error: don't even dream — Vira compiles in 10 ms and runs native! at line", ln)
+            } elif (mod == "future" || mod == "__future__") {
+                i32 ln = 1
+                if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
+                parse_errs++
+                print("Error: leave it for Python — Vira is the future now! at line", ln)
+            } elif (mod == "gc") {
+                i32 ln = 1
+                if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
+                parse_errs++
+                print("Error: no stop-the-world pauses here — Vira uses stack, scope & RAII! at line", ln)
+            } elif (mod == "hyprland") {
+                i32 ln = 1
+                if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
+                parse_errs++
+                print("Error: tiling at 144Hz? Vira compiles in 10ms — smooth enough! at line", ln)
+            } elif (mod == "pep8") {
+                i32 ln = 1
+                if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
+                parse_errs++
+                print("Error: no 79-char limit or whitespace police here — use braces {} and enjoy life! at line", ln)
+            }
+            cont
+        }
+        if (accept("extern") == 1) {
+            if (pk_kind(0) == 2 && pk_val(0) == "C") { tk_pos++ }
+            if (accept("{") == 1) {
+                i32 ed = 1
+                while (ed > 0 && pk_kind(0) != 0) {
+                    if (at("{") == 1) { ed++ }
+                    if (at("}") == 1) { ed-- }
+                    tk_pos++
+                }
+                accept(";")
+            } else {
+                while (at(";") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                accept(";")
+            }
+            cont
+        }
+        if (accept("module") == 1) {
+            str mname = pk_val(0); tk_pos++
+            cur_mod = mname
+            expect("{")
+            while (at("}") == 0 && pk_kind(0) != 0) {
+                accept("pub")
+                dyn str[] mel = []
+                str mrty = parse_ty_str(mel)
+                str mfn = pk_val(0); tk_pos++
+                expect("(")
+                dyn str[] p_tys = []
+                dyn str[] p_nms = []
+                dyn str[] p_etys = []
+                str plist = ""
+                i32 first = 1
+                while (at(")") == 0 && pk_kind(0) != 0) {
+                    dyn str[] pel = []
+                    str pt = parse_ty_str(pel)
+                    str pn = pk_val(0); tk_pos++
+                    str rpt = pt
+                    if (pt == "dynarr") { rpt = "ptr" }
+                    push(p_tys, rpt); push(p_nms, pn); push(p_etys, pel[0])
+                    if (first == 0) { plist = plist + ", " }
+                    plist = plist + rpt + " %" + pn
+                    first = 0
+                    if (accept(",") == 0) { break }
+                }
+                expect(")")
+                emit("define dso_local " + mrty + " @" + mname + "__" + mfn + "(" + plist + ") {")
+                emit("entry:")
+                cur_ret_ty = mrty
+                blk_term = 0
+                yield_reg = ""
+                while (len(var_names) > 0) {
+                    pop(var_names); pop(var_regs); pop(var_tys); pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys)
+                }
+                i32 pi = 0
+                while (pi < len(p_nms)) {
+                    str pa = fresh_tmp()
+                    emit("  %" + pa + " = alloca " + p_tys[pi])
+                    emit("  store " + p_tys[pi] + " %" + p_nms[pi] + ", ptr %" + pa)
+                    push(var_names, p_nms[pi]); push(var_regs, pa); push(var_tys, p_tys[pi])
+                    if (p_etys[pi] != "") { push(var_is_2d, 0); push(var_is_dyn, 1) } else { push(var_is_2d, 0); push(var_is_dyn, 0) }
+                    push(var_elem_tys, p_etys[pi])
+                    pi++
+                }
+                gen_block()
+                if (blk_term == 0) {
+                    if (mrty == "void") { emit("  ret void") }
+                    elif (mrty == "ptr" || mrty == "i8*") { emit("  ret " + mrty + " null") }
+                    elif (mrty == "double" || mrty == "float") { emit("  ret " + mrty + " 0.0") }
+                    else { emit("  ret " + mrty + " 0") }
+                }
+                emit("}")
+                emit("")
+            }
+            expect("}"); accept(";")
+            cur_mod = ""
+            cont
+        }
+        if (accept("delegate") == 1) {
+            dyn str[] del_el = []
+            str drty = parse_ty_str(del_el)
+            str dnm = pk_val(0); tk_pos++
+            expect("(")
+            while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+            expect(")")
+            accept(";")
+            push(del_names, dnm); push(del_rets, drty)
+        } elif (accept("interface") == 1) {
+            tk_pos++
+            expect("{")
+            i32 idp = 1
+            while (idp > 0 && pk_kind(0) != 0) {
+                if (at("{") == 1) { idp++ }
+                if (at("}") == 1) { idp-- }
+                tk_pos++
+            }
+            accept(";")
+        } elif (at("raw") == 1 || at("struct") == 1 || at("class") == 1 || at("union") == 1 || at("record") == 1 || at("partial") == 1 || at("abstract") == 1 || at("sealed") == 1) {
+            accept("abstract"); accept("sealed"); accept("partial"); accept("raw")
+            i32 is_rec = at("record")
+            i32 is_cls = accept("class"); if (accept("union") == 1) { is_cls = 0 } if (accept("record") == 1) { is_cls = 1 }
+            if (is_cls == 0 && at("struct") == 1) { expect("struct") }
+            str cname = pk_val(0); tk_pos++
+            if (is_rec == 0 && accept("<") == 1) {
+                while (pk_val(0) != ">" && pk_kind(0) != 0) { tk_pos++ }
+                expect(">")
+                while (at("{") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                expect("{")
+                i32 bd = 1
+                while (bd > 0 && pk_kind(0) != 0) {
+                    if (at("{") == 1) { bd++ }
+                    if (at("}") == 1) { bd-- }
+                    tk_pos++
+                }
+                accept(";")
+                cont
+            }
+            if (is_rec == 1 && accept("(") == 1) {
+                dyn str[] rftys = []
+                dyn str[] rfnms = []
+                str rpl = ""
+                i32 rfi = 0
+                while (at(")") == 0 && pk_kind(0) != 0) {
+                    dyn str[] rfel = []
+                    str rft = parse_ty_str(rfel)
+                    str rfn = pk_val(0); tk_pos++
+                    push(rftys, rft); push(rfnms, rfn)
+                    if (rfi > 0) { rpl = rpl + ", " }
+                    rpl = rpl + rft + " %" + rfn
+                    rfi++
+                    if (accept(",") == 0) { break }
+                }
+                expect(")"); accept(";")
+                emit("define dso_local %" + cname + " @" + cname + "__ctor(" + rpl + ") {")
+                emit("entry:")
+                str ragg = "undef"
+                rfi = 0
+                while (rfi < len(rfnms)) {
+                    str rnx = fresh_tmp()
+                    emit("  %" + rnx + " = insertvalue %" + cname + " " + ragg + ", " + rftys[rfi] + " %" + rfnms[rfi] + ", " + str_from_i64(rfi))
+                    ragg = "%" + rnx
+                    rfi++
+                }
+                emit("  ret %" + cname + " " + ragg)
+                emit("}")
+                emit("define dso_local i1 @" + cname + "__op_eq(%" + cname + " %a, %" + cname + " %b) {")
+                emit("entry:")
+                str eqacc = "true"
+                rfi = 0
+                while (rfi < len(rftys)) {
+                    str fa = fresh_tmp(); emit("  %" + fa + " = extractvalue %" + cname + " %a, " + str_from_i64(rfi))
+                    str fb = fresh_tmp(); emit("  %" + fb + " = extractvalue %" + cname + " %b, " + str_from_i64(rfi))
+                    str fc = fresh_tmp()
+                    if (rftys[rfi] == "i8*") {
+                        str sc = fresh_tmp(); emit("  %" + sc + " = call i32 @strcmp(ptr %" + fa + ", ptr %" + fb + ")")
+                        emit("  %" + fc + " = icmp eq i32 %" + sc + ", 0")
+                    } else {
+                        emit("  %" + fc + " = icmp eq " + rftys[rfi] + " %" + fa + ", %" + fb)
+                    }
+                    str nacc = fresh_tmp(); emit("  %" + nacc + " = and i1 " + eqacc + ", %" + fc)
+                    eqacc = "%" + nacc
+                    rfi++
+                }
+                emit("  ret i1 " + eqacc)
+                emit("}")
+                i32 rsi = len(strs); push(strs, cname)
+                emit("define dso_local ptr @" + cname + "__ToString(ptr %this) {")
+                emit("entry:")
+                emit("  ret ptr @.str" + str_from_i64(rsi))
+                emit("}")
+                cont
+            }
+            if (accept(":") == 1 || accept("implements") == 1) {
+                while (at("{") == 0 && pk_kind(0) != 0) { tk_pos++ }
+            }
+            expect("{")
+            while (at("}") == 0 && pk_kind(0) != 0) {
+                if (accept("public") == 1 || accept("private") == 1 || accept("protected") == 1) { accept(":") }
+                if (pk_val(0) == cname && pk_val(1) == "(") {
+                    tk_pos += 2
+                    dyn str[] p_tys = []
+                    dyn str[] p_nms = []
+                    str plist = ""
+                    i32 first = 1
+                    while (at(")") == 0 && pk_kind(0) != 0) {
+                        dyn str[] pel = []
+                        str pt = parse_ty_str(pel); str pn = pk_val(0); tk_pos++
+                        push(p_tys, pt); push(p_nms, pn)
+                        if (first == 0) { plist = plist + ", " }
+                        plist = plist + pt + " %" + pn
+                        first = 0
+                        if (accept(",") == 0) { break }
+                    }
+                    expect(")")
+                    emit("define dso_local %" + cname + " @" + cname + "__ctor_" + str_from_i64(len(p_nms)) + "(" + plist + ") {")
+                    emit("entry:")
+                    emit("  %this = alloca %" + cname)
+                    cur_ret_ty = "%" + cname; cur_class = cname; blk_term = 0
+                    while (len(var_names) > 0) { pop(var_names); pop(var_regs); pop(var_tys); pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys) }
+                    str pa0 = fresh_tmp(); emit("  %" + pa0 + " = alloca ptr")
+                    emit("  store ptr %this, ptr %" + pa0)
+                    push(var_names, "this"); push(var_regs, pa0); push(var_tys, "ptr"); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+                    i32 pi = 0
+                    while (pi < len(p_nms)) {
+                        str pa = fresh_tmp(); emit("  %" + pa + " = alloca " + p_tys[pi])
+                        emit("  store " + p_tys[pi] + " %" + p_nms[pi] + ", ptr %" + pa)
+                        push(var_names, p_nms[pi]); push(var_regs, pa); push(var_tys, p_tys[pi]); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+                        pi++
+                    }
+                    if (accept(":") == 1) {
+                        str wh = pk_val(0); tk_pos++
+                        expect("(")
+                        str cargs = ""
+                        i32 cf = 1
+                        i32 cargc = 0
+                        while (at(")") == 0 && pk_kind(0) != 0) {
+                            str ae = gen_expr()
+                            if (cf == 0) { cargs = cargs + ", " }
+                            cargs = cargs + res_ty(ae) + " " + res_val(ae)
+                            cf = 0; cargc++
+                            if (accept(",") == 0) { break }
+                        }
+                        expect(")")
+                        str tcls = cname
+                        if (wh == "base") { tcls = find_base(cname) }
+                        str cfn = tcls + "__ctor_" + str_from_i64(cargc)
+                        if (find_fn_exists(cfn) == 0) { cfn = tcls + "__ctor" }
+                        str cres = fresh_tmp(); emit("  %" + cres + " = call %" + tcls + " @" + cfn + "(" + cargs + ")")
+                        emit("  store %" + tcls + " %" + cres + ", ptr %this")
+                    }
+                    gen_block()
+                    if (blk_term == 0) {
+                        str rval = fresh_tmp()
+                        emit("  %" + rval + " = load %" + cname + ", ptr %this")
+                        emit("  ret %" + cname + " %" + rval)
+                    }
+                    emit("}")
+                    cur_class = ""
+                    cont
+                }
+                if (at("~") == 1) {
+                    tk_pos += 2
+                    expect("("); expect(")")
+                    emit("define dso_local void @" + cname + "__dtor(ptr %this) {")
+                    emit("entry:")
+                    cur_ret_ty = "void"; cur_class = cname; blk_term = 0
+                    while (len(var_names) > 0) { pop(var_names); pop(var_regs); pop(var_tys); pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys) }
+                    push(var_names, "this"); push(var_regs, "this"); push(var_tys, "ptr"); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+                    gen_block()
+                    if (blk_term == 0) { emit("  ret void") }
+                    emit("}")
+                    cur_class = ""
+                    cont
+                }
+                if (at("static") == 1 && pk_val(1) == cname && pk_val(2) == "(") {
+                    tk_pos += 3
+                    expect(")")
+                    emit("define dso_local void @" + cname + "__cctor() {")
+                    emit("entry:")
+                    cur_ret_ty = "void"; cur_class = cname; blk_term = 0
+                    while (len(var_names) > 0) { pop(var_names); pop(var_regs); pop(var_tys); pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys) }
+                    gen_block()
+                    if (blk_term == 0) { emit("  ret void") }
+                    emit("}")
+                    cur_class = ""
+                    cont
+                }
+                i32 is_st = accept("static")
+                accept("readonly")
+                if (is_st == 0) { is_st = accept("static") }
+                dyn str[] fel = []
+                str rty = parse_ty_str(fel)
+                str mname = pk_val(0); tk_pos++
+                i32 is_idxr = 0
+                str idx_end = ")"
+                if (mname == "this" && (at("[") == 1 || at("(") == 1)) {
+                    is_idxr = 1
+                    mname = "get_item"
+                    if (accept("[") == 1) { idx_end = "]" } else { expect("(") }
+                }
+                if (is_idxr == 1 || accept("(") == 1) {
+                    dyn str[] p_tys = []
+                    dyn str[] p_nms = []
+                    str plist = ""
+                    i32 first = 1
+                    if (is_st == 0) {
+                        push(p_tys, "ptr"); push(p_nms, "this")
+                        plist = "ptr %this"
+                        first = 0
+                    }
+                    while (at(idx_end) == 0 && pk_kind(0) != 0) {
+                        dyn str[] pel = []
+                        str pt = parse_ty_str(pel); str pn = pk_val(0); tk_pos++
+                        push(p_tys, pt); push(p_nms, pn)
+                        if (first == 0) { plist = plist + ", " }
+                        plist = plist + pt + " %" + pn
+                        first = 0
+                        if (accept(",") == 0) { break }
+                    }
+                    expect(idx_end)
+                    emit("define dso_local " + rty + " @" + cname + "__" + mname + "(" + plist + ") {")
+                    emit("entry:")
+                    cur_ret_ty = rty; cur_class = cname; blk_term = 0
+                    while (len(var_names) > 0) { pop(var_names); pop(var_regs); pop(var_tys); pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys) }
+                    i32 pi = 0
+                    while (pi < len(p_nms)) {
+                        str pa = fresh_tmp(); emit("  %" + pa + " = alloca " + p_tys[pi])
+                        emit("  store " + p_tys[pi] + " %" + p_nms[pi] + ", ptr %" + pa)
+                        push(var_names, p_nms[pi]); push(var_regs, pa); push(var_tys, p_tys[pi]); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+                        pi++
+                    }
+                    gen_block()
+                    if (blk_term == 0) {
+                        if (rty == "void") { emit("  ret void") } else { emit("  ret " + rty + " 0") }
+                    }
+                    emit("}")
+                    cur_class = ""
+                } elif (is_st == 1) {
+                    if (accept("=") == 1) { tk_pos++ }
+                    accept(";")
+                } else {
+                    if (accept("{") == 1) {
+                        while (at("}") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                        expect("}")
+                    }
+                    accept(";")
+                }
+            }
+            expect("}"); accept(";")
+        } elif (accept("import") == 1) {
+            tk_pos++; accept(";")
+        } elif (accept("enum") == 1) {
+            tk_pos++
+            while (at("}") == 0 && pk_kind(0) != 0) { tk_pos++ }
+            expect("}"); accept(";")
+        } elif (accept("global") == 1 || accept("const") == 1 || accept("threadlocal") == 1) {
+            dyn str[] el = []
+            parse_ty_str(el)
+            tk_pos++
+            accept("=")
+            while (at(";") == 0 && pk_kind(0) != 0 && is_fn_def() == 0 && at("class") == 0 && at("struct") == 0 && at("enum") == 0) { tk_pos++ }
+            accept(";")
+        } elif (is_fn_def() == 1) {
+            i32 is_async = accept("async")
+            accept("static")
+            i32 is_ref_r = accept("ref")
+            i32 is_conv_op = 0
+            if (accept("implicit") == 1 || accept("explicit") == 1) {
+                expect("operator")
+                is_conv_op = 1
+            }
+            dyn str[] ret_el = []
+            str rty = parse_ty_str(ret_el)
+            if (is_ref_r == 1) { rty = rty + "*" }
+            if (rty == "dynarr") { rty = "ptr" }
+            if (is_conv_op == 1) {
+                expect("(")
+                dyn str[] cel = []
+                str src_ty = parse_ty_str(cel)
+                str pnm = pk_val(0); tk_pos++
+                expect(")")
+                str fname = "__conv_" + clean_ty(src_ty) + "_to_" + clean_ty(rty)
+                emit("define dso_local " + rty + " @" + fname + "(" + src_ty + " %" + pnm + ") {")
+                emit("entry:")
+                cur_ret_ty = rty; blk_term = 0
+                while (len(var_names) > 0) { pop(var_names); pop(var_regs); pop(var_tys); pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys) }
+                while (len(in_ro_params) > 0) { pop(in_ro_params) }
+                str pa = fresh_tmp(); emit("  %" + pa + " = alloca " + src_ty)
+                emit("  store " + src_ty + " %" + pnm + ", ptr %" + pa)
+                push(var_names, pnm); push(var_regs, pa); push(var_tys, src_ty); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+                gen_block()
+                if (blk_term == 0) {
+                    if (rty == "void") { emit("  ret void") }
+                    elif (rty[0] == 123 || rty[0] == 37) { emit("  ret " + rty + " zeroinitializer") }
+                    else { emit("  ret " + rty + " 0") }
+                }
+                emit("}")
+            } else {
+            str fname = pk_val(0)
+            if (accept("operator") == 1) {
+                if (pk_kind(0) == 2) {
+                    tk_pos++
+                    fname = "__lit" + pk_val(0)
+                    tk_pos++
+                    expect("(")
+                } else {
+                    str op_tok = pk_val(0); tk_pos++
+                    expect("(")
+                    fname = pk_val(0) + "__op_" + op_tag(op_tok)
+                }
+            } else {
+                if (fname == "main") { has_main = 1 }
+                if (pk_val(1) == "<") {
+                    tk_pos += 2
+                    while (pk_val(0) != ">" && pk_kind(0) != 0) { tk_pos++ }
+                    expect(">")
+                    expect("(")
+                    i32 pd = 1
+                    while (pd > 0 && pk_kind(0) != 0) {
+                        if (at("(") == 1) { pd++ }
+                        if (at(")") == 1) { pd-- }
+                        tk_pos++
+                    }
+                    while (at("{") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                    expect("{")
+                    i32 bd = 1
+                    while (bd > 0 && pk_kind(0) != 0) {
+                        if (at("{") == 1) { bd++ }
+                        if (at("}") == 1) { bd-- }
+                        tk_pos++
+                    }
+                    cont
+                }
+                tk_pos += 2
+            }
+            if (accept("this") == 1) {
+                fname = "ext__" + fname
+            }
+            dyn str[] p_tys = []
+            dyn str[] p_nms = []
+            dyn str[] p_etys = []
+            dyn i32[] p_refs = []
+            dyn i32[] p_ins = []
+            dyn i32[] p_uns = []
+            str plist = ""
+            i32 first = 1
+            while (at(")") == 0 && pk_kind(0) != 0) {
+                i32 iref = 0
+                i32 iin = 0
+                if (accept("out") == 1 || accept("ref") == 1) { iref = 1 }
+                elif (accept("in") == 1) { iref = 1; iin = 1 }
+                accept("params")
+                dyn str[] pel = []
+                str pt = parse_ty_str(pel)
+                i32 pun = last_ty_uns
+                str pn = pk_val(0)
+                tk_pos++
+                if (accept("=") == 1) {
+                    while (at(",") == 0 && at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                }
+                str rpt = pt
+                if (pt == "dynarr") { rpt = "ptr"; pun = 0 }
+                push(p_tys, rpt)
+                push(p_nms, pn)
+                push(p_etys, pel[0])
+                push(p_refs, iref)
+                push(p_ins, iin)
+                push(p_uns, pun)
+                if (first == 0) { plist = plist + ", " }
+                if (iref == 1) { plist = plist + "ptr %" + pn } else { plist = plist + rpt + " %" + pn }
+                first = 0
+                if (accept(",") == 0) { break }
+            }
+            expect(")")
+            i32 fn_ir_pos = len(ir)
+            if (is_async == 1) {
+                emit("define dso_local i64 @__async_body_" + fname + "(" + plist + ") {")
+                cur_ret_ty = "i64"
+            } else {
+                emit("define dso_local " + rty + " @" + fname + "(" + plist + ") {")
+                cur_ret_ty = rty
+            }
+            emit("entry:")
+            blk_term = 0
+            yield_reg = ""
+            if (fn_has_yield() == 1) {
+                str ya = fresh_tmp(); emit("  %" + ya + " = call ptr @__dynarr_new(i64 8, i64 8)")
+                str yr = fresh_tmp(); emit("  %" + yr + " = alloca ptr")
+                emit("  store ptr %" + ya + ", ptr %" + yr)
+                yield_reg = "%" + yr
+            }
+            while (len(var_names) > 0) {
+                pop(var_names); pop(var_regs); pop(var_tys); pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys)
+            }
+            while (len(in_ro_params) > 0) { pop(in_ro_params) }
+            while (len(uns_vars) > 0) { pop(uns_vars) }
+            while (len(uns_vals) > 0) { pop(uns_vals) }
+            i32 pi = 0
+            while (pi < len(p_nms)) {
+                set_var_uns(p_nms[pi], p_uns[pi])
+                if (p_ins[pi] == 1) { push(in_ro_params, p_nms[pi]) }
+                if (p_refs[pi] == 1) {
+                    push(var_names, p_nms[pi])
+                    push(var_regs, p_nms[pi])
+                    push(var_tys, p_tys[pi])
+                    push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+                } else {
+                    str pa = fresh_tmp()
+                    emit("  %" + pa + " = alloca " + p_tys[pi])
+                    emit("  store " + p_tys[pi] + " %" + p_nms[pi] + ", ptr %" + pa)
+                    push(var_names, p_nms[pi])
+                    push(var_regs, pa)
+                    push(var_tys, p_tys[pi])
+                    if (p_etys[pi] != "") { push(var_is_2d, 0); push(var_is_dyn, 1) } else { push(var_is_2d, 0); push(var_is_dyn, 0) }
+                    push(var_elem_tys, p_etys[pi])
+                }
+                pi++
+            }
+            if (fname == "main") {
+                i32 gi = 0
+                while (gi < len(g_names)) {
+                    if (g_is_dyn[gi] == 1) {
+                        str ety = g_elem_tys[gi]
+                        str szp = fresh_tmp()
+                        emit("  %" + szp + " = getelementptr inbounds " + ety + ", ptr null, i32 1")
+                        str szi = fresh_tmp()
+                        emit("  %" + szi + " = ptrtoint ptr %" + szp + " to i64")
+                        str hdr = fresh_tmp()
+                        emit("  %" + hdr + " = call ptr @__dynarr_new(i64 %" + szi + ", i64 4)")
+                        emit("  store ptr %" + hdr + ", ptr @" + g_names[gi])
+                    } elif (g_init_pos[gi] >= 0) {
+                        i32 sv = tk_pos
+                        tk_pos = g_init_pos[gi]
+                        str ge = gen_expr()
+                        tk_pos = sv
+                        str gv = cast_val(res_val(ge), res_ty(ge), g_tys[gi])
+                        emit("  store " + g_tys[gi] + " " + gv + ", ptr @" + g_names[gi])
+                    }
+                    gi++
+                }
+                i32 sci = 0
+                while (sci < len(static_ctors)) {
+                    emit("  call void @" + static_ctors[sci] + "()")
+                    sci++
+                }
+            }
+            gen_block()
+            if (blk_term == 0) {
+                if (yield_reg != "") {
+                    str yr = fresh_tmp(); emit("  %" + yr + " = load ptr, ptr " + yield_reg)
+                    emit("  ret ptr %" + yr)
+                } elif (is_async == 1) {
+                    emit("  ret i64 0")
+                } elif (rty == "void") { emit("  ret void") }
+                elif (rty[0] == 123 || rty[0] == 37) { emit("  ret " + rty + " zeroinitializer") }
+                else { emit("  ret " + rty + " 0") }
+            }
+            yield_reg = ""
+            emit("}")
+            i32 did_memo = 0
+            if (g_opt_lvl >= 2 && g_emit_obj == 0 && is_async == 0 && fn_ir_pos < len(ir) && fname != "main") {
+                if (len(p_nms) == 1 && (rty == "i64" || rty == "i32")) {
+                    if (p_tys[0] == rty) {
+                        i32 scalls = 0
+                        i32 is_pure = 1
+                        i32 iri = fn_ir_pos + 1
+                        str self_pat = "@" + fname + "("
+                        while (iri < len(ir)) {
+                            str iln = ir[iri]
+                            if (str_find(iln, self_pat) >= 0) { scalls++ }
+                            elif (str_find(iln, "call ") >= 0 || str_find(iln, "@") >= 0) { is_pure = 0; break }
+                            iri++
+                        }
+                        if (is_pure == 1 && scalls >= 2) {
+                            did_memo = 1
+                            ir[fn_ir_pos] = "define internal " + rty + " @__orig_" + fname + "(" + plist + ") nounwind {"
+                            push(memo_fns, rty + ":" + fname)
+                            emit("define internal " + rty + " @" + fname + "(" + rty + " %arg) alwaysinline nounwind {")
+                            emit("entry:")
+                            if (rty == "i32") { emit("  %a64 = sext i32 %arg to i64") } else { emit("  %a64 = add i64 %arg, 0") }
+                            emit("  %idx = and i64 %a64, 255")
+                            emit("  %op = getelementptr inbounds [256 x i8], ptr @__mo_" + fname + ", i64 0, i64 %idx")
+                            emit("  %ok = load i8, ptr %op")
+                            emit("  %h1 = icmp eq i8 %ok, 1")
+                            emit("  br i1 %h1, label %chk, label %miss")
+                            emit("chk:")
+                            emit("  %kp = getelementptr inbounds [256 x " + rty + "], ptr @__mk_" + fname + ", i64 0, i64 %idx")
+                            emit("  %kv = load " + rty + ", ptr %kp")
+                            emit("  %eq = icmp eq " + rty + " %kv, %arg")
+                            emit("  br i1 %eq, label %hit, label %miss")
+                            emit("hit:")
+                            emit("  %vp = getelementptr inbounds [256 x " + rty + "], ptr @__mv_" + fname + ", i64 0, i64 %idx")
+                            emit("  %hv = load " + rty + ", ptr %vp")
+                            emit("  ret " + rty + " %hv")
+                            emit("miss:")
+                            emit("  %rv = call " + rty + " @__orig_" + fname + "(" + rty + " %arg)")
+                            emit("  %kp2 = getelementptr inbounds [256 x " + rty + "], ptr @__mk_" + fname + ", i64 0, i64 %idx")
+                            emit("  store " + rty + " %arg, ptr %kp2")
+                            emit("  %vp2 = getelementptr inbounds [256 x " + rty + "], ptr @__mv_" + fname + ", i64 0, i64 %idx")
+                            emit("  store " + rty + " %rv, ptr %vp2")
+                            emit("  store i8 1, ptr %op")
+                            emit("  ret " + rty + " %rv")
+                            emit("}")
+                        }
+                    }
+                }
+            }
+            if (did_memo == 0 && g_opt_lvl >= 2 && g_emit_obj == 0 && is_async == 0 && fn_ir_pos < len(ir) && fname != "main") {
+                i32 scalls2 = 0
+                i32 iri2 = fn_ir_pos + 1
+                str self_pat2 = "@" + fname + "("
+                while (iri2 < len(ir)) {
+                    if (str_find(ir[iri2], self_pat2) >= 0) { scalls2++ }
+                    iri2++
+                }
+                if (scalls2 >= 2) {
+                    i32 fn_end = len(ir)
+                    str r1_hdr = "define internal " + rty + " @__r1_" + fname + "(" + plist + ") alwaysinline nounwind {"
+                    str r2_hdr = "define internal " + rty + " @__r2_" + fname + "(" + plist + ") alwaysinline nounwind {"
+                    emit(r1_hdr)
+                    i32 ci = fn_ir_pos + 1
+                    while (ci < fn_end) { emit(ir[ci]); ci++ }
+                    emit(r2_hdr)
+                    ci = fn_ir_pos + 1
+                    while (ci < fn_end) { emit(str_replace(ir[ci], self_pat2, "@__r1_" + fname + "(")); ci++ }
+                    ci = fn_ir_pos + 1
+                    while (ci < fn_end) {
+                        ir[ci] = str_replace(ir[ci], self_pat2, "@__r2_" + fname + "(")
+                        ci++
+                    }
+                }
+            }
+            if (is_async == 1) {
+                str box_ty = "{ i64, i64"
+                i32 bi = 0
+                while (bi < len(p_tys)) {
+                    str pt_b = p_tys[bi]
+                    if (p_refs[bi] == 1) { pt_b = "ptr" }
+                    box_ty = box_ty + ", " + pt_b
+                    bi++
+                }
+                box_ty = box_ty + " }"
+                emit("define internal ptr @__async_wrap_" + fname + "(ptr %box) {")
+                emit("entry:")
+                str call_args = ""
+                bi = 0
+                while (bi < len(p_tys)) {
+                    str pt_b = p_tys[bi]
+                    if (p_refs[bi] == 1) { pt_b = "ptr" }
+                    str ap = fresh_tmp(); emit("  %" + ap + " = getelementptr inbounds " + box_ty + ", ptr %box, i32 0, i32 " + str_from_i64(bi + 2))
+                    str av = fresh_tmp(); emit("  %" + av + " = load " + pt_b + ", ptr %" + ap)
+                    if (bi > 0) { call_args = call_args + ", " }
+                    call_args = call_args + pt_b + " %" + av
+                    bi++
+                }
+                str ares = fresh_tmp(); emit("  %" + ares + " = call i64 @__async_body_" + fname + "(" + call_args + ")")
+                str rp = fresh_tmp(); emit("  %" + rp + " = getelementptr inbounds " + box_ty + ", ptr %box, i32 0, i32 1")
+                emit("  store i64 %" + ares + ", ptr %" + rp)
+                emit("  ret ptr null")
+                emit("}")
+                emit("define dso_local ptr @" + fname + "(" + plist + ") {")
+                emit("entry:")
+                str szp = fresh_tmp(); emit("  %" + szp + " = getelementptr inbounds " + box_ty + ", ptr null, i32 1")
+                str szi = fresh_tmp(); emit("  %" + szi + " = ptrtoint ptr %" + szp + " to i64")
+                str bx = fresh_tmp(); emit("  %" + bx + " = call ptr @malloc(i64 %" + szi + ")")
+                bi = 0
+                while (bi < len(p_tys)) {
+                    str pt_b = p_tys[bi]
+                    if (p_refs[bi] == 1) { pt_b = "ptr" }
+                    str ap = fresh_tmp(); emit("  %" + ap + " = getelementptr inbounds " + box_ty + ", ptr %" + bx + ", i32 0, i32 " + str_from_i64(bi + 2))
+                    emit("  store " + pt_b + " %" + p_nms[bi] + ", ptr %" + ap)
+                    bi++
+                }
+                emit("  call i32 @pthread_create(ptr %" + bx + ", ptr null, ptr @__async_wrap_" + fname + ", ptr %" + bx + ")")
+                emit("  ret ptr %" + bx)
+                emit("}")
+            }
+            }
+        } else {
+            break
+        }
+    }
+
+    if (has_main == 0) {
+        emit("define dso_local i32 @main() {")
+        emit("entry:")
+        cur_ret_ty = "i32"
+        blk_term = 0
+        while (pk_kind(0) != 0) { gen_stmt() }
+        if (blk_term == 0) { emit("  ret i32 0") }
+        emit("}")
+    }
+}

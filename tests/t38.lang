@@ -1,0 +1,9 @@
+# Тест nameof
+
+int main() {
+    i32 my_var = 10
+    str s = nameof(my_var)
+    print(s)
+    if (s != "my_var") { return 1 }
+    return 0
+}

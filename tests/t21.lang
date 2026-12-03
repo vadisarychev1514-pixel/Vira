@@ -1,0 +1,17 @@
+# Тест [Attr] и рефлексии (typeof(x).name, get_fields)
+
+[Serializable]
+class User {
+    i32 id;
+    str name;
+    User(i32 aid, str anm) { id = aid; name = anm }
+}
+
+int main() {
+    User u = User(1, "Bob")
+    str tn = typeof(u).name
+    dyn str[] flds = get_fields(u)
+    print(tn, len(flds), flds[0], flds[1])
+    if (len(flds) != 2 || flds[0] != "id" || flds[1] != "name") { return 1 }
+    return 0
+}

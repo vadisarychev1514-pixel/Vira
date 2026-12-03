@@ -1,0 +1,13 @@
+module math {
+    i32 secret(i32 x) {
+        return x * 2
+    }
+    pub i32 calc(i32 x) {
+        return secret(x) + 1
+    }
+}
+
+i32 main() {
+    print(math.calc(5))
+    return 0
+}

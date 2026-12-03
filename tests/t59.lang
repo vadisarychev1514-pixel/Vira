@@ -1,0 +1,22 @@
+Result<i32, str> safe_div(i32 a, i32 b) {
+    if (b == 0) { return Err("div by zero") }
+    return Ok(a / b)
+}
+
+Result<i32, str> calc_chain(i32 x) {
+    i32 v = safe_div(100, x)?
+    return Ok(v + 5)
+}
+
+i32 main() {
+    var r1 = safe_div(20, 4)
+    print(r1.is_ok(), r1.unwrap())
+
+    var r2 = safe_div(10, 0)
+    print(r2.is_err(), r2.unwrap_or(-1), r2.unwrap_err())
+
+    var c1 = calc_chain(5)
+    var c2 = calc_chain(0)
+    print(c1.unwrap(), c2.is_err(), c2.unwrap_err())
+    return 0
+}

@@ -1,0 +1,518 @@
+# === compiler/02_types.lang — Система типов: разбор, mangling, отображение в LLVM, таблицы. ===
+
+void gen_enum() {
+    tk_pos++
+    str ename = pk_val(0); tk_pos++
+    expect("{")
+    i32 val = 0
+    while (at("}") == 0 && pk_kind(0) != 0) {
+        str mname = pk_val(0); tk_pos++
+        if (accept("=") == 1) {
+            str ve = gen_expr()
+            str vt = res_ty(ve); str vv = res_val(ve)
+            if (vt == "i32") { val = str_from_i64_to_num(vv) }
+            elif (vt == "i64") { val = str_from_i64_to_num(vv) }
+        }
+        push(en_names, ename + "::" + mname)
+        push(en_vals, val)
+        val++
+        if (accept(",") == 0) { break }
+    }
+    expect("}"); accept(";")
+    i32 ei = 0
+    while (ei < len(en_names)) {
+        str full = en_names[ei]
+        str nm = str_sub(full, 0, str_find(full, "::"))
+        str mnm = str_sub(full, str_find(full, "::") + 2, len(full))
+        i64 ev = en_vals[ei]
+        str gname = nm + "_" + mnm
+        str gptr = fresh_tmp(); emit("  %" + gptr + " = alloca i32")
+        emit("  store i32 " + str_from_i64(ev) + ", ptr %" + gptr)
+        push(var_names, gname); push(var_regs, gptr); push(var_tys, "i32"); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+        ei++
+    }
+}
+
+i32 find_struct(str name) {
+    i32 i = 0
+    while (i < len(st_names)) {
+        if (st_names[i] == name) { return i }
+        i++
+    }
+    return -1
+}
+
+i32 find_adt_var(str ename, str vname) {
+    i32 i = 0
+    while (i < len(adt_var_name)) {
+        if (adt_var_name[i] == vname) {
+            if (ename == "" || adt_var_enum[i] == ename) { return i }
+        }
+        i++
+    }
+    return -1
+}
+
+str emit_adt_construct(i32 vi) {
+    str en = adt_var_enum[vi]
+    i32 tag = adt_var_tag[vi]
+    str vtys = adt_var_tys[vi]
+    str agg = fresh_tmp()
+    emit("  %" + agg + " = insertvalue %" + en + " undef, i32 " + str_from_i64(tag) + ", 0")
+    agg = "%" + agg
+    if (len(vtys) > 0) {
+        dyn str[] ftys = str_split(vtys, ",")
+        expect("(")
+        i32 fi = 0
+        while (at(")") == 0 && pk_kind(0) != 0 && fi < len(ftys) && fi < 4) {
+            str ae = gen_expr()
+            str ft = ftys[fi]
+            str cv = cast_val(res_val(ae), res_ty(ae), ft)
+            str slotv = cv
+            if (ft == "ptr" || ft == "i8*" || ft[len(ft) - 1] == 42) {
+                str p2i = fresh_tmp(); emit("  %" + p2i + " = ptrtoint ptr " + cv + " to i64")
+                slotv = "%" + p2i
+            } elif (ft == "double") {
+                str b2i = fresh_tmp(); emit("  %" + b2i + " = bitcast double " + cv + " to i64")
+                slotv = "%" + b2i
+            } elif (ft == "float") {
+                str f2i = fresh_tmp(); emit("  %" + f2i + " = bitcast float " + cv + " to i32")
+                str z2i = fresh_tmp(); emit("  %" + z2i + " = zext i32 %" + f2i + " to i64")
+                slotv = "%" + z2i
+            } elif (ft != "i64") {
+                slotv = cast_val(cv, ft, "i64")
+            }
+            str nx = fresh_tmp()
+            emit("  %" + nx + " = insertvalue %" + en + " " + agg + ", i64 " + slotv + ", " + str_from_i64(fi + 1))
+            agg = "%" + nx
+            fi++
+            if (accept(",") == 0) { break }
+        }
+        expect(")")
+    } elif (accept("(") == 1) {
+        expect(")")
+    }
+    return "%" + en + ":" + agg
+}
+
+i32 is_uns_ty(str w) {
+    if (w == "u8" || w == "u16" || w == "u24" || w == "u32" || w == "u48" || w == "u64" || w == "u96" || w == "u128" || w == "usize") { return 1 }
+    return 0
+}
+
+i32 is_uns_val(str v) {
+    if (len(uns_vals) == 0) { return 0 }
+    i32 i = len(uns_vals) - 1
+    while (i >= 0) {
+        if (uns_vals[i] == v) { return 1 }
+        i--
+    }
+    return 0
+}
+
+void mark_uns(str v) {
+    if (len(v) > 0 && v[0] == 37) {
+        if (is_uns_val(v) == 0) { push(uns_vals, v) }
+    }
+}
+
+i32 is_uns_var(str vn) {
+    if (is_in_list(uns_vars, vn) == 1) { return 1 }
+    if (is_in_list(g_uns_vars, vn) == 1) { return 1 }
+    return 0
+}
+
+void set_var_uns(str vn, i32 isu) {
+    if (isu == 1) {
+        if (is_in_list(uns_vars, vn) == 0) { push(uns_vars, vn) }
+    }
+}
+
+i32 is_type_kw(str w) {
+    if (w == "i1" || w == "bool" || w == "i8" || w == "i16" || w == "i24" || w == "i32" || w == "i48" || w == "i64" || w == "i96" || w == "i128" || w == "bi" || w == "isize" || w == "enum" || is_uns_ty(w) == 1) { return 1 }
+    if (w == "int" || w == "void" || w == "str" || w == "string" || w == "char" || w == "ptr" || w == "float" || w == "double" || w == "decimal" || w == "bdecimal") { return 1 }
+    if (w == "dyn" || w == "var_type" || w == "var_dyn_type" || w == "list" || w == "dict" || w == "object" || w == "any" || w == "Thread" || w == "HttpClient" || w == "HttpResponse" || w == "TcpListener" || w == "TcpClient" || w == "UdpClient") { return 1 }
+    if (len(w) > 8) {
+        if (str_sub(w, 0, 8) == "var_dyn_") {
+            str sub = str_sub(w, 8, len(w))
+            if (sub == "type") { return 1 }
+            return is_type_kw(sub)
+        }
+    }
+    if (len(w) > 4) {
+        if (str_sub(w, 0, 4) == "var_") {
+            str sub = str_sub(w, 4, len(w))
+            if (sub == "type") { return 1 }
+            return is_type_kw(sub)
+        }
+    }
+    if (find_struct(w) >= 0) { return 1 }
+    if (find_del_ret(w) != "") { return 1 }
+    if (is_in_list(enum_type_names, w) == 1) { return 1 }
+    if (is_in_list(union_names, w) == 1) { return 1 }
+    if (w == "Result" || w == "List" || w == "Dict") { return 1 }
+    if (is_in_list(gen_cls_names, w) == 1) { return 1 }
+    if (is_in_list(gen_sub_k, w) == 1) { return 1 }
+    return 0
+}
+
+i32 is_type_start() {
+    if (pk_kind(0) == 2) { return 0 }
+    str w = pk_val(0)
+    if (w == "var" && pk_kind(1) == 3) { return 1 }
+    if (w == "ref" && is_type_kw(pk_val(1)) == 1) { return 1 }
+    if (w == "(" && pk_kind(1) == 3 && is_type_kw(pk_val(1)) == 1) { return 1 }
+    if (w == "&" && pk_kind(1) == 3 && is_type_kw(pk_val(1)) == 1 && pk_kind(2) == 3) { return 1 }
+    if (is_type_kw(w) == 1) {
+        if (pk_kind(1) == 3 || pk_val(1) == "*" || pk_val(1) == "[" || pk_val(1) == "?" || pk_val(1) == "<") { return 1 }
+    }
+    return 0
+}
+
+i32 find_gen_cls(str nm) {
+    i32 i = 0
+    while (i < len(gen_cls_names)) {
+        if (gen_cls_names[i] == nm) { return i }
+        i++
+    }
+    return -1
+}
+
+i32 find_gen_fn(str nm) {
+    i32 i = 0
+    while (i < len(gen_fn_names)) {
+        if (gen_fn_names[i] == nm) { return i }
+        i++
+    }
+    return -1
+}
+
+str mangle_ty(str t) {
+    str out = ""
+    i32 i = 0
+    while (i < len(t)) {
+        i8 c = t[i]
+        if ((c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c == 95) {
+            out = out + ch_to_str(c)
+        } elif (c == 42) {
+            out = out + "p"
+        } elif (c == 37) {
+            # skip %
+        } else {
+            out = out + "_"
+        }
+        i++
+    }
+    return out
+}
+
+str to_llvm_ty(str w) {
+    i32 si = len(gen_sub_k) - 1
+    while (si >= 0) {
+        if (gen_sub_k[si] == w) { return gen_sub_v[si] }
+        si--
+    }
+    if (w == "i1" || w == "bool") { return "i1" }
+    if (w == "i8" || w == "u8") { return "i8" }
+    if (w == "i16" || w == "u16") { return "i16" }
+    if (w == "i24" || w == "u24") { return "i24" }
+    if (w == "i32" || w == "u32") { return "i32" }
+    if (w == "i48" || w == "u48") { return "i48" }
+    if (w == "i64" || w == "u64" || w == "usize" || w == "isize") { return "i64" }
+    if (w == "i96" || w == "u96") { return "i96" }
+    if (w == "i128" || w == "u128") { return "i128" }
+    if (w == "bi") { return "%__Bi*" }
+    if (w == "float") { return "float" }
+    if (w == "double" || w == "decimal") { return "double" }
+    if (w == "bdecimal") { return "%Dec*" }
+    if (w == "dyn" || w == "var_dyn_type" || w == "object" || w == "any") { return "%__Dyn" }
+    if (w == "Thread" || w == "HttpClient") { return "ptr" }
+    if (w == "HttpResponse") { return "%__HttpResp" }
+    if (w == "TcpListener" || w == "TcpClient" || w == "UdpClient") { return "i32" }
+    if (w == "var_type") { return "i64" }
+    if (w == "object" || w == "any") { return "i64" }
+    if (len(w) > 8) {
+        if (str_sub(w, 0, 8) == "var_dyn_") { return "%__Dyn" }
+    }
+    if (len(w) > 4) {
+        if (str_sub(w, 0, 4) == "var_") {
+            return to_llvm_ty(str_sub(w, 4, len(w)))
+        }
+    }
+    if (w == "void") { return "void" }
+    if (w == "str" || w == "string") { return "i8*" }
+    if (w == "char") { return "i8" }
+    if (w == "ptr" || w == "list" || w == "dict") { return "ptr" }
+    if (find_del_ret(w) != "") { return "ptr" }
+    if (find_struct(w) >= 0) { return "%" + w }
+    return "i32"
+}
+
+i32 is_fix_ty(str t) {
+    if (len(t) > 0 && t[0] == 91) { return 1 }
+    return 0
+}
+
+str fix_elem_ty(str t) {
+    i32 q = 0
+    while (q < len(t) && t[q] != 120) { q++ }
+    q += 2
+    i32 e = q
+    while (e < len(t) && t[e] != 93) { e++ }
+    return str_sub(t, q, e)
+}
+
+str tuple_field_ty(str tty, i32 idx) {
+    i32 n = len(tty)
+    i32 i = 2
+    i32 cur = 0
+    i32 dp = 0
+    while (i < n) {
+        while (i < n && tty[i] == 32) { i++ }
+        i32 st = i
+        while (i < n) {
+            if (tty[i] == 123) { dp++ }
+            elif (tty[i] == 125) {
+                if (dp == 0) { break }
+                dp--
+            } elif (tty[i] == 44 && dp == 0) { break }
+            i++
+        }
+        i32 en = i
+        while (en > st && tty[en - 1] == 32) { en-- }
+        if (cur == idx) { return str_sub(tty, st, en) }
+        cur++
+        i++
+    }
+    return "i32"
+}
+
+i32 is_result_ty(str tty) {
+    if (len(tty) <= 8 || str_sub(tty, 0, 6) != "{ i1, ") { return 0 }
+    i32 n = len(tty)
+    i32 i = 2
+    i32 dp = 0
+    i32 commas = 0
+    while (i < n) {
+        if (tty[i] == 123) { dp++ }
+        elif (tty[i] == 125) {
+            if (dp == 0) { break }
+            dp--
+        } elif (tty[i] == 44 && dp == 0) { commas++ }
+        i++
+    }
+    if (commas == 2) { return 1 }
+    return 0
+}
+
+void expect_gt() {
+    if (pk_val(0) == ">") { tk_pos++; return }
+    if (pk_val(0) == ">>") { tk_val[tk_pos] = ">"; return }
+    expect(">")
+}
+
+# Разбор типа: [&] [dyn] base [*] ([])?
+
+str parse_ty_str(dyn str[] out_elem) {
+    if (accept("(") == 1) {
+        str tlist = "{ "
+        i32 first = 1
+        while (at(")") == 0 && pk_kind(0) != 0) {
+            dyn str[] sub = []
+            str ft = parse_ty_str(sub)
+            if (ft == "dynarr") { ft = "ptr" }
+            if (first == 0) { tlist = tlist + ", " }
+            tlist = tlist + ft
+            first = 0
+            if (accept(",") == 0) { break }
+        }
+        expect(")")
+        push(out_elem, "")
+        return tlist + " }"
+    }
+    i32 pref = accept("&")
+    if (at("dyn") == 1 && is_type_kw(pk_val(1)) == 1) { tk_pos++ }
+    str b = pk_val(0)
+    tk_pos++
+    if (accept("<") == 1) {
+        dyn str[] targs = []
+        dyn str[] targ_els = []
+        while (pk_val(0) != ">" && pk_val(0) != ">>" && pk_kind(0) != 0) {
+            dyn str[] sel = []
+            str st = parse_ty_str(sel)
+            if (st == "dynarr") { st = "ptr" }
+            push(targs, st)
+            push(targ_els, sel[0])
+            if (accept(",") == 0) { break }
+        }
+        expect_gt()
+        if (b == "Result" && len(targs) >= 2) {
+            push(out_elem, "")
+            return "{ i1, " + targs[0] + ", " + targs[1] + " }"
+        }
+        if (b == "List" && len(targs) >= 1) {
+            str et = targs[0]
+            if (len(targ_els[0]) > 0) { et = targ_els[0] }
+            push(out_elem, et)
+            return "dynarr"
+        }
+        if (b == "Dict" && len(targs) >= 2) {
+            if (targs[1] == "i8*" || targs[1] == "ptr") { push(out_elem, "__dict_s") }
+            else { push(out_elem, "__dict") }
+            return "ptr"
+        }
+        if (find_gen_cls(b) >= 0) {
+            str mn = ensure_gen_cls(b, targs)
+            push(out_elem, "")
+            return "%" + mn
+        }
+    }
+    str lty = to_llvm_ty(b)
+    last_ty_uns = is_uns_ty(b)
+    while (accept("*") == 1) {
+        lty = lty + "*"
+        last_ty_uns = 0
+    }
+    if (pref == 1) { lty = lty + "*"; last_ty_uns = 0 }
+    if (at("[") == 1 && pk_val(1) == "]" && pk_val(2) == "[" && pk_val(3) == "]") {
+        tk_pos += 4
+        push(out_elem, lty)
+        return "dynarr2"
+    }
+    if (at("[") == 1 && pk_val(1) == "]") {
+        tk_pos += 2
+        push(out_elem, lty)
+        return "dynarr"
+    }
+    if (at("[") == 1 && pk_kind(1) == 1) {
+        str ns = pk_val(1)
+        tk_pos += 2
+        expect("]")
+        push(out_elem, lty)
+        return "[" + ns + " x " + lty + "]"
+    }
+    if (at("[") == 1 && pk_kind(1) == 3 && find_const_idx(pk_val(1)) >= 0) {
+        str ns = str_from_i64(const_vals[find_const_idx(pk_val(1))])
+        tk_pos += 2
+        expect("]")
+        push(out_elem, lty)
+        return "[" + ns + " x " + lty + "]"
+    }
+    if (b == "dict") {
+        push(out_elem, "__dict")
+        return "ptr"
+    }
+    if (b == "list") {
+        push(out_elem, "i64")
+        return "dynarr"
+    }
+    if (accept("?") == 1) {
+        if (lty != "ptr" && lty != "i8*") {
+            lty = "{ i1, " + lty + " }"
+        }
+    }
+    str dret = find_del_ret(b)
+    if (dret != "") {
+        push(out_elem, "del:" + dret)
+        return lty
+    }
+    push(out_elem, "")
+    return lty
+}
+
+i32 find_var(str name) {
+    i32 i = len(var_names) - 1
+    while (i >= 0) {
+        if (var_names[i] == name) { return i }
+        i--
+    }
+    return -1
+}
+
+i32 find_global(str name) {
+    i32 i = len(g_names) - 1
+    while (i >= 0) {
+        if (g_names[i] == name) { return i }
+        i--
+    }
+    return -1
+}
+
+str find_fn_ret(str name) {
+    i32 i = 0
+    while (i < len(fn_names)) {
+        if (fn_names[i] == name) { return fn_rets[i] }
+        i++
+    }
+    return "i32"
+}
+
+str res_ty(str r) {
+    i64 i = 0
+    while (i < len(r) && r[i] != 58) { i++ }
+    return str_sub(r, 0, i)
+}
+
+str res_val(str r) {
+    i64 i = 0
+    while (i < len(r) && r[i] != 58) { i++ }
+    return str_sub(r, i + 1, len(r))
+}
+
+i32 int_bits(str t) {
+    if (t == "i1") { return 1 }
+    if (t == "i8") { return 8 }
+    if (t == "i16") { return 16 }
+    if (t == "i24") { return 24 }
+    if (t == "i32") { return 32 }
+    if (t == "i48") { return 48 }
+    if (t == "i64") { return 64 }
+    if (t == "i96") { return 96 }
+    if (t == "i128") { return 128 }
+    return 0
+}
+
+i32 is_flt_ty(str t) {
+    if (t == "float" || t == "double" || t == "x86_fp80") { return 1 }
+    return 0
+}
+
+i32 find_field_idx(str stname, str fname) {
+    i32 i = 0
+    while (i < len(fld_st)) {
+        if (fld_st[i] == stname && fld_nm[i] == fname) { return fld_idx[i] }
+        i++
+    }
+    return -1
+}
+
+str find_field_ty(str stname, str fname) {
+    i32 i = 0
+    while (i < len(fld_st)) {
+        if (fld_st[i] == stname && fld_nm[i] == fname) { return fld_ty[i] }
+        i++
+    }
+    return "i32"
+}
+
+str find_base(str name) {
+    i32 i = 0
+    while (i < len(st_names)) {
+        if (st_names[i] == name) { return st_base[i] }
+        i++
+    }
+    return ""
+}
+
+str find_method(str cls, str m) {
+    while (cls != "") {
+        str full = cls + "__" + m
+        i32 i = 0
+        while (i < len(fn_names)) {
+            if (fn_names[i] == full) { return full }
+            i++
+        }
+        cls = find_base(cls)
+    }
+    return ""
+}

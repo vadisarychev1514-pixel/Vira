@@ -1,0 +1,25 @@
+# Тест scope/RAII на всех выходах: }, return, break, cont
+
+i32 early_ret(i32 k) {
+    scope heap i32* p = mall(i32, 16)
+    p[0] = k * 2
+    if (k > 5) {
+        return p[0]
+    }
+    return k
+}
+
+int main() {
+    i32 sum = 0
+    for i in (i32 i = 0; i < 1000; i++) {
+        scope heap i32* tmp = mall(i32, 64)
+        tmp[0] = i
+        if (i == 50) { cont }
+        if (i == 100) { break }
+        sum += tmp[0]
+    }
+    i32 r = early_ret(10)
+    print(sum, r)
+    if (sum != 4900 || r != 20) { return 1 }
+    return 0
+}

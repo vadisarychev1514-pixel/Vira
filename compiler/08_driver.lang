@@ -1,0 +1,993 @@
+# === compiler/08_driver.lang — Драйвер: compile_file, проекты, тесты, форматтер, LSP, CLI. ===
+
+void load_proj_deps(str ptxt, str pdir) {
+    dyn str[] lines = str_split(ptxt, "\n")
+    i32 in_deps = 0
+    i32 li = 0
+    while (li < len(lines)) {
+        str ln = str_trim(lines[li])
+        if (len(ln) == 0 || ln[0] == 35) { li++; cont }
+        if (ln == "[dependencies]") { in_deps = 1; li++; cont }
+        if (ln[0] == 91) { in_deps = 0; li++; cont }
+        if (in_deps == 1 || (len(ln) > 4 && str_sub(ln, 0, 4) == "dep.")) {
+            i64 eq = str_find(ln, "=")
+            if (eq > 0) {
+                str dn = str_trim(str_sub(ln, 0, eq))
+                if (len(dn) > 4 && str_sub(dn, 0, 4) == "dep.") { dn = str_sub(dn, 4, len(dn)) }
+                str dv = str_trim(str_sub(ln, eq + 1, len(ln)))
+                str pdir_res = ""
+                if (str_find(dv, "git") >= 0) {
+                    i64 gpos = str_find(dv, "git")
+                    str rest = str_sub(dv, gpos, len(dv))
+                    i64 q1 = str_find(rest, "\"")
+                    if (q1 >= 0) {
+                        str r2 = str_sub(rest, q1 + 1, len(rest))
+                        i64 q2 = str_find(r2, "\"")
+                        if (q2 > 0) {
+                            str url = str_sub(r2, 0, q2)
+                            str pkbase = pdir + ".vira_pkgs"
+                            if (len(pdir) == 0) { pkbase = ".vira_pkgs" }
+                            pdir_res = pkbase + "/" + dn
+                            if (len(file_read(pdir_res + "/lib.va")) == 0 && len(file_read(pdir_res + "/main.va")) == 0 && len(file_read(pdir_res + "/vira.proj")) == 0) {
+                                print("Fetching dependency", dn, "from", url, "...")
+                                sys_exec("mkdir -p " + pkbase + " && git clone --depth 1 " + url + " " + pdir_res)
+                            }
+                        }
+                    }
+                } elif (str_find(dv, "path") >= 0) {
+                    i64 ppos = str_find(dv, "path")
+                    str rest = str_sub(dv, ppos, len(dv))
+                    i64 q1 = str_find(rest, "\"")
+                    if (q1 >= 0) {
+                        str r2 = str_sub(rest, q1 + 1, len(rest))
+                        i64 q2 = str_find(r2, "\"")
+                        if (q2 > 0) {
+                            str rp = str_sub(r2, 0, q2)
+                            if (rp[0] == 47) { pdir_res = rp } else { pdir_res = pdir + rp }
+                        }
+                    }
+                } else {
+                    str rp = str_replace(dv, "\"", "")
+                    if (len(rp) > 0) {
+                        if (rp[0] == 47) { pdir_res = rp } else { pdir_res = pdir + rp }
+                    }
+                }
+                if (len(pdir_res) > 0) {
+                    push(pkg_names, dn); push(pkg_dirs, pdir_res)
+                }
+            }
+        }
+        li++
+    }
+}
+
+i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit_obj, str out_override) {
+    i64 t0 = now_ms()
+    g_opt_lvl = opt_lvl
+    g_emit_obj = emit_obj
+    cur_src_dir = get_dir(path)
+    var src_res = diagnostics.read_src(path)
+    if (src_res.is_err()) {
+        print(src_res.unwrap_err())
+        return 1
+    }
+    str src = src_res.unwrap()
+    str base = get_base(path)
+    str llpath = base + ".ll"
+    str out_path = base
+    if (len(out_override) > 0 && emit_obj == 0) {
+        out_path = out_override
+        str odir = get_dir(out_path)
+        if (len(odir) > 0) { sys_exec("mkdir -p " + odir) }
+    }
+    if (emit_obj == 1) { out_path = base + ".o" }
+    while (len(imp_seen) > 0) { pop(imp_seen) }
+    str prep_src = preprocess(src)
+    str chash = str_hash64_hex(prep_src + "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple)
+    str cdir = cur_src_dir + ".vira_cache"
+    if (len(cur_src_dir) == 0) { cdir = ".vira_cache" }
+    str cfile = cdir + "/" + base + ".hash"
+    if (keep_ll == 0 && emit_obj == 0) {
+        if (file_read(cfile) == chash && len(file_read(out_path)) > 0) {
+            i64 dt_c = now_ms() - t0
+            print("-> " + out_path + " (cached, " + str_from_i64(dt_c) + " ms)")
+            return 0
+        }
+    }
+    while (len(memo_fns) > 0) { pop(memo_fns) }
+    parse_errs = 0
+    parse_depth = 0
+    lex_src_raw(prep_src)
+    compile_prog()
+    if (parse_errs > 0) {
+        return 1
+    }
+
+    str hdr = "%__Dyn = type { i8, i128 }\n"
+    hdr = hdr + "%__HttpResp = type { i32, ptr, ptr }\n"
+    hdr = hdr + "%__DynArr = type { ptr, i64, i64, i64 }\n"
+    hdr = hdr + "%__Map = type { ptr, ptr, ptr, i64, i64 }\n"
+    i32 sti = 0
+    while (sti < len(st_names)) {
+        hdr = hdr + "%" + st_names[sti] + " = type " + st_llvm[sti] + "\n"
+        sti++
+    }
+    hdr = hdr + "%__Bi = type opaque\n"
+    hdr = hdr + "declare i32 @printf(ptr, ...)\n"
+    hdr = hdr + "declare i32 @scanf(ptr, ...)\n"
+    hdr = hdr + "declare i32 @getchar()\n"
+    hdr = hdr + "declare i32 @fflush(ptr)\n"
+    hdr = hdr + "declare i32 @snprintf(ptr, i64, ptr, ...)\n"
+    hdr = hdr + "declare noalias ptr @malloc(i64) nounwind\n"
+    hdr = hdr + "declare ptr @realloc(ptr, i64) nounwind\n"
+    hdr = hdr + "declare void @free(ptr) nounwind\n"
+    hdr = hdr + "declare ptr @memcpy(ptr, ptr, i64) nounwind\n"
+    hdr = hdr + "declare i64 @strlen(ptr) readonly nounwind\n"
+    hdr = hdr + "declare i32 @strcmp(ptr, ptr)\n"
+    hdr = hdr + "declare i32 @system(ptr)\n"
+    hdr = hdr + "declare i32 @mkdir(ptr, i32)\n"
+    hdr = hdr + "declare i32 @remove(ptr)\n"
+    hdr = hdr + "declare i32 @lang_compile_ir(ptr, ptr, ptr, i32, i32, ptr)\n"
+    hdr = hdr + "declare i64 @clock()\n"
+    hdr = hdr + "declare i32 @usleep(i32)\n"
+    hdr = hdr + "declare double @sqrt(double)\n"
+    hdr = hdr + "declare double @floor(double)\n"
+    hdr = hdr + "declare double @ceil(double)\n"
+    hdr = hdr + "declare double @round(double)\n"
+    hdr = hdr + "declare double @fabs(double)\n"
+    hdr = hdr + "declare double @sin(double)\n"
+    hdr = hdr + "declare double @cos(double)\n"
+    hdr = hdr + "declare double @tan(double)\n"
+    hdr = hdr + "declare double @log(double)\n"
+    hdr = hdr + "declare double @exp(double)\n"
+    hdr = hdr + "declare double @pow(double, double)\n"
+    hdr = hdr + "declare i32 @atoi(ptr)\n"
+    hdr = hdr + "declare double @atof(ptr)\n"
+    hdr = hdr + "declare void @exit(i32)\n"
+    hdr = hdr + "declare i32 @setjmp(ptr) returns_twice\n"
+    hdr = hdr + "declare void @longjmp(ptr, i32) noreturn\n"
+    hdr = hdr + "declare i32 @pthread_create(ptr, ptr, ptr, ptr)\n"
+    hdr = hdr + "declare i32 @pthread_join(i64, ptr)\n"
+    hdr = hdr + "@__exc_sp = internal global i32 0\n"
+    hdr = hdr + "@__exc_stack = internal global [64 x [256 x i8]] zeroinitializer\n"
+    hdr = hdr + "@__exc_val = internal global i64 0\n"
+    hdr = hdr + "@__exc_str = internal global ptr null\n"
+    hdr = hdr + "@__global_lock = internal global i32 0\n"
+    hdr = hdr + "declare i32 @rand()\n"
+    hdr = hdr + "declare void @srand(i32)\n"
+    hdr = hdr + "declare i64 @time(ptr)\n"
+    hdr = hdr + "declare void @qsort(ptr, i64, i64, ptr)\n"
+    hdr = hdr + "declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64)\n"
+    hdr = hdr + "declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64)\n"
+    hdr = hdr + "declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64)\n"
+    hdr = hdr + "declare ptr @fopen(ptr, ptr)\n"
+    hdr = hdr + "declare i32 @fclose(ptr)\n"
+    hdr = hdr + "declare i32 @fseek(ptr, i64, i32)\n"
+    hdr = hdr + "declare i64 @ftell(ptr)\n"
+    hdr = hdr + "declare i64 @fread(ptr, i64, i64, ptr)\n"
+    hdr = hdr + "declare i64 @fwrite(ptr, i64, i64, ptr)\n"
+    i32 edi = 0
+    while (edi < len(extern_decls)) {
+        if (str_find(hdr, "@" + extern_fn_names[edi] + "(") < 0) {
+            hdr = hdr + extern_decls[edi] + "\n"
+        }
+        edi++
+    }
+    hdr = hdr + "@.fmt_i = private unnamed_addr constant [6 x i8] c\"%lld \\00\"\n"
+    hdr = hdr + "@.fmt_u = private unnamed_addr constant [6 x i8] c\"%llu \\00\"\n"
+    hdr = hdr + "@.fmt_f = private unnamed_addr constant [4 x i8] c\"%f \\00\"\n"
+    hdr = hdr + "@.fmt_lf = private unnamed_addr constant [5 x i8] c\"%Lf \\00\"\n"
+    hdr = hdr + "@.fmt_s = private unnamed_addr constant [4 x i8] c\"%s \\00\"\n"
+    hdr = hdr + "@.fmt_raw_s = private unnamed_addr constant [3 x i8] c\"%s\\00\"\n"
+    hdr = hdr + "@.fmt_nl = private unnamed_addr constant [2 x i8] c\"\\0A\\00\"\n"
+    hdr = hdr + "@.str_dyn_b = private unnamed_addr constant [4 x i8] c\"%d \\00\"\n"
+    hdr = hdr + "@.sc_d = private unnamed_addr constant [3 x i8] c\"%d\\00\"\n"
+    hdr = hdr + "@.sc_bi = private unnamed_addr constant [7 x i8] c\"%4095s\\00\"\n"
+    hdr = hdr + "@.sc_lld = private unnamed_addr constant [5 x i8] c\"%lld\\00\"\n"
+    hdr = hdr + "@.sc_lf = private unnamed_addr constant [4 x i8] c\"%lf\\00\"\n"
+    hdr = hdr + "@.sc_s = private unnamed_addr constant [6 x i8] c\"%127s\\00\"\n"
+    hdr = hdr + "@.fr_rb = private unnamed_addr constant [3 x i8] c\"rb\\00\"\n"
+    hdr = hdr + "@.fr_wb = private unnamed_addr constant [3 x i8] c\"wb\\00\"\n"
+    hdr = hdr + "@.str_empty = private unnamed_addr constant [1 x i8] c\"\\00\"\n"
+    hdr = hdr + "@.fmt_g = private unnamed_addr constant [3 x i8] c\"%g\\00\"\n"
+    hdr = hdr + "@.str_true = private unnamed_addr constant [5 x i8] c\"true\\00\"\n"
+    hdr = hdr + "@.str_false = private unnamed_addr constant [6 x i8] c\"false\\00\"\n"
+    hdr = hdr + "@.str_ty_int = private unnamed_addr constant [4 x i8] c\"int\\00\"\n"
+    hdr = hdr + "@.str_ty_flt = private unnamed_addr constant [6 x i8] c\"float\\00\"\n"
+    hdr = hdr + "@.str_ty_bool = private unnamed_addr constant [5 x i8] c\"bool\\00\"\n"
+    hdr = hdr + "@.str_ty_bi = private unnamed_addr constant [3 x i8] c\"bi\\00\"\n"
+    hdr = hdr + "@.str_ty_i8 = private unnamed_addr constant [3 x i8] c\"i8\\00\"\n"
+    hdr = hdr + "@.str_ty_i16 = private unnamed_addr constant [4 x i8] c\"i16\\00\"\n"
+    hdr = hdr + "@.str_ty_i24 = private unnamed_addr constant [4 x i8] c\"i24\\00\"\n"
+    hdr = hdr + "@.str_ty_i32 = private unnamed_addr constant [4 x i8] c\"i32\\00\"\n"
+    hdr = hdr + "@.str_ty_i48 = private unnamed_addr constant [4 x i8] c\"i48\\00\"\n"
+    hdr = hdr + "@.str_ty_i64 = private unnamed_addr constant [4 x i8] c\"i64\\00\"\n"
+    hdr = hdr + "@.str_ty_i96 = private unnamed_addr constant [4 x i8] c\"i96\\00\"\n"
+    hdr = hdr + "@.str_ty_str = private unnamed_addr constant [4 x i8] c\"str\\00\"\n"
+
+    i32 gi = 0
+    while (gi < len(g_names)) {
+        if (gi < len(g_is_tls) && g_is_tls[gi] == 1) {
+            hdr = hdr + "@" + g_names[gi] + " = internal thread_local global " + g_tys[gi] + " zeroinitializer\n"
+        } else {
+            hdr = hdr + "@" + g_names[gi] + " = global " + g_tys[gi] + " zeroinitializer\n"
+        }
+        gi++
+    }
+
+    i32 si = 0
+    while (si < len(strs)) {
+        str raw = strs[si]
+        str esc = llvm_escape(raw)
+        i64 slen = len(raw) + 1
+        hdr = hdr + "@.str" + str_from_i64(si) + " = private unnamed_addr constant [" + str_from_i64(slen) + " x i8] c\"" + esc + "\\00\"\n"
+        si++
+    }
+    i32 mfi = 0
+    while (mfi < len(memo_fns)) {
+        str mf = memo_fns[mfi]
+        str mty = res_ty(mf)
+        str mnm = res_val(mf)
+        hdr = hdr + "@__mk_" + mnm + " = internal global [256 x " + mty + "] zeroinitializer\n"
+        hdr = hdr + "@__mv_" + mnm + " = internal global [256 x " + mty + "] zeroinitializer\n"
+        hdr = hdr + "@__mo_" + mnm + " = internal global [256 x i8] zeroinitializer\n"
+        mfi++
+    }
+
+    str body = str_util.join_lines_fast(ir)
+    if (len(lam_ir) > 0) {
+        body = body + str_util.join_lines_fast(lam_ir)
+        while (len(lam_ir) > 0) { pop(lam_ir) }
+    }
+    if (len(gen_ir) > 0) {
+        body = body + str_util.join_lines_fast(gen_ir)
+        while (len(gen_ir) > 0) { pop(gen_ir) }
+    }
+    if (g_opt_lvl >= 2 && g_emit_obj == 0) {
+        body = str_replace(body, "define dso_local ", "define internal ")
+        body = str_replace(body, "define internal i32 @main(", "define dso_local i32 @main(")
+    }
+
+    str rt = ""
+    i32 need_dyn = 0
+    if (str_find(body, "@__dyn_") >= 0) { need_dyn = 1 }
+    i32 need_arena = 0
+    if (need_dyn == 1 || str_find(body, "@__arena_ptr") >= 0 || str_find(body, "@__str_concat") >= 0 || str_find(body, "@__str_sub") >= 0 || str_find(body, "@__str_from_i64") >= 0 || str_find(body, "@__str_from_f64") >= 0) {
+        need_arena = 1
+        hdr = hdr + "@__arena_ptr = internal global ptr null\n"
+        hdr = hdr + "@__arena_end = internal global ptr null\n"
+        rt = rt + "define internal noalias ptr @__arena_alloc(i64 %sz) alwaysinline nounwind {\nentry:\n  %big = icmp ugt i64 %sz, 65536\n  br i1 %big, label %huge, label %chk\nhuge:\n  %hm = call ptr @malloc(i64 %sz)\n  ret ptr %hm\nchk:\n  %aln = add i64 %sz, 7\n  %as = and i64 %aln, -8\n  %p = load ptr, ptr @__arena_ptr\n  %e = load ptr, ptr @__arena_end\n  %pi = ptrtoint ptr %p to i64\n  %ei = ptrtoint ptr %e to i64\n  %ni = add i64 %pi, %as\n  %ok = icmp ule i64 %ni, %ei\n  %nn = icmp ne i64 %pi, 0\n  %both = and i1 %ok, %nn\n  br i1 %both, label %fast, label %slow\nfast:\n  %np = inttoptr i64 %ni to ptr\n  store ptr %np, ptr @__arena_ptr\n  ret ptr %p\nslow:\n  %blk = call ptr @malloc(i64 1048576)\n  %bi = ptrtoint ptr %blk to i64\n  %bend = add i64 %bi, 1048576\n  %ep = inttoptr i64 %bend to ptr\n  store ptr %ep, ptr @__arena_end\n  %n2 = add i64 %bi, %as\n  %np2 = inttoptr i64 %n2 to ptr\n  store ptr %np2, ptr @__arena_ptr\n  ret ptr %blk\n}\n"
+    }
+    if (str_find(body, "@__dynarr_") >= 0) {
+        rt = rt + "define internal ptr @__dynarr_new(i64 %esz, i64 %cap) {\n"
+        rt = rt + "  %h = call ptr @malloc(i64 32)\n  %b = mul i64 %cap, %esz\n  %d = call ptr @malloc(i64 %b)\n"
+        rt = rt + "  %p0 = getelementptr inbounds %__DynArr, ptr %h, i32 0, i32 0\n  store ptr %d, ptr %p0\n"
+        rt = rt + "  %p1 = getelementptr inbounds %__DynArr, ptr %h, i32 0, i32 1\n  store i64 0, ptr %p1\n"
+        rt = rt + "  %p2 = getelementptr inbounds %__DynArr, ptr %h, i32 0, i32 2\n  store i64 %cap, ptr %p2\n"
+        rt = rt + "  %p3 = getelementptr inbounds %__DynArr, ptr %h, i32 0, i32 3\n  store i64 1, ptr %p3\n  ret ptr %h\n}\n"
+        rt = rt + "define internal void @__dynarr_ensure(ptr %h, i64 %esz) {\n"
+        rt = rt + "  %p1 = getelementptr inbounds %__DynArr, ptr %h, i32 0, i32 1\n  %ln = load i64, ptr %p1\n"
+        rt = rt + "  %p2 = getelementptr inbounds %__DynArr, ptr %h, i32 0, i32 2\n  %cp = load i64, ptr %p2\n"
+        rt = rt + "  %full = icmp sge i64 %ln, %cp\n  br i1 %full, label %g, label %ok\ng:\n"
+        rt = rt + "  %nc = mul i64 %cp, 2\n  %nb = mul i64 %nc, %esz\n"
+        rt = rt + "  %p0 = getelementptr inbounds %__DynArr, ptr %h, i32 0, i32 0\n  %old = load ptr, ptr %p0\n"
+        rt = rt + "  %nd = call ptr @realloc(ptr %old, i64 %nb)\n  store ptr %nd, ptr %p0\n  store i64 %nc, ptr %p2\n  br label %ok\nok:\n  ret void\n}\n"
+    }
+    if (str_find(body, "@__str_concat") >= 0) {
+        rt = rt + "define internal ptr @__str_concat(ptr noalias %a, ptr noalias %b) alwaysinline nounwind {\n  %la = call i64 @strlen(ptr %a)\n  %lb = call i64 @strlen(ptr %b)\n  %s = add i64 %la, %lb\n  %t = add i64 %s, 1\n  %buf = call ptr @__arena_alloc(i64 %t)\n  call ptr @memcpy(ptr %buf, ptr %a, i64 %la)\n  %d2 = getelementptr inbounds i8, ptr %buf, i64 %la\n  %lb1 = add i64 %lb, 1\n  call ptr @memcpy(ptr %d2, ptr %b, i64 %lb1)\n  ret ptr %buf\n}\n"
+    }
+    if (str_find(body, "@__str_sub") >= 0) {
+        rt = rt + "define internal ptr @__str_sub(ptr noalias %s, i64 %l, i64 %r) alwaysinline nounwind {\n  %ln = sub i64 %r, %l\n  %pos = icmp sgt i64 %ln, 0\n  %rl = select i1 %pos, i64 %ln, i64 0\n  %tot = add i64 %rl, 1\n  %buf = call ptr @__arena_alloc(i64 %tot)\n  %src = getelementptr inbounds i8, ptr %s, i64 %l\n  call ptr @memcpy(ptr %buf, ptr %src, i64 %rl)\n  %ep = getelementptr inbounds i8, ptr %buf, i64 %rl\n  store i8 0, ptr %ep\n  ret ptr %buf\n}\n"
+    }
+    if (need_dyn == 1 || str_find(body, "@__str_from_i64") >= 0) {
+        rt = rt + "define internal ptr @__str_from_i64(i64 %n) {\n  %buf = call ptr @__arena_alloc(i64 32)\n  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %buf, i64 32, ptr @.sc_lld, i64 %n)\n  ret ptr %buf\n}\n"
+    }
+    if (need_dyn == 1 || str_find(body, "@__str_from_f64") >= 0) {
+        rt = rt + "define internal ptr @__str_from_f64(double %v) {\n  %buf = call ptr @__arena_alloc(i64 48)\n  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %buf, i64 48, ptr @.fmt_g, double %v)\n  ret ptr %buf\n}\n"
+    }
+    if (str_find(body, "@__file_read") >= 0) {
+        rt = rt + "define internal ptr @__file_read(ptr %path) {\n  %f = call ptr @fopen(ptr %path, ptr @.fr_rb)\n  %nu = icmp eq ptr %f, null\n  br i1 %nu, label %fail, label %ok\nfail:\n  ret ptr @.str_empty\nok:\n  call i32 @fseek(ptr %f, i64 0, i32 2)\n  %sz = call i64 @ftell(ptr %f)\n  call i32 @fseek(ptr %f, i64 0, i32 0)\n  %sz1 = add i64 %sz, 1\n  %buf = call ptr @malloc(i64 %sz1)\n  call i64 @fread(ptr %buf, i64 1, i64 %sz, ptr %f)\n  %ep = getelementptr inbounds i8, ptr %buf, i64 %sz\n  store i8 0, ptr %ep\n  call i32 @fclose(ptr %f)\n  ret ptr %buf\n}\n"
+    }
+    if (str_find(body, "@__file_write") >= 0) {
+        rt = rt + "define internal i32 @__file_write(ptr %path, ptr %txt) {\n  %f = call ptr @fopen(ptr %path, ptr @.fr_wb)\n  %nu = icmp eq ptr %f, null\n  br i1 %nu, label %fail, label %ok\nfail:\n  ret i32 -1\nok:\n  %ln = call i64 @strlen(ptr %txt)\n  call i64 @fwrite(ptr %txt, i64 1, i64 %ln, ptr %f)\n  call i32 @fclose(ptr %f)\n  ret i32 0\n}\n"
+    }
+    if (str_find(body, "@__now_ms") >= 0) {
+        rt = rt + "define internal i64 @__now_ms() {\n  %c = call i64 @clock()\n  %ms = sdiv i64 %c, 1000\n  ret i64 %ms\n}\n"
+    }
+    if (str_find(body, "@__pow_i64") >= 0) {
+        rt = rt + "define internal i64 @__pow_i64(i64 %base, i64 %exp) alwaysinline {\nentry:\n  %neg = icmp slt i64 %exp, 0\n  br i1 %neg, label %r0, label %lp\nr0:\n  ret i64 0\nlp:\n  %res = phi i64 [ 1, %entry ], [ %nr, %st ]\n  %b = phi i64 [ %base, %entry ], [ %nb, %st ]\n  %e = phi i64 [ %exp, %entry ], [ %ne, %st ]\n  %dn = icmp eq i64 %e, 0\n  br i1 %dn, label %out, label %st\nst:\n  %odd = and i64 %e, 1\n  %iso = icmp ne i64 %odd, 0\n  %mr = mul i64 %res, %b\n  %nr = select i1 %iso, i64 %mr, i64 %res\n  %nb = mul i64 %b, %b\n  %ne = lshr i64 %e, 1\n  br label %lp\nout:\n  ret i64 %res\n}\n"
+    }
+    if (need_dyn == 1 || str_find(body, "@__read_i128") >= 0) {
+        rt = rt + "define internal i128 @__read_i128() {\nentry:\n  %buf = alloca [128 x i8]\n  store i8 0, ptr %buf\n  call i32 (ptr, ...) @scanf(ptr @.sc_s, ptr %buf)\n  %c0 = load i8, ptr %buf\n  %isn = icmp eq i8 %c0, 45\n  %isp = icmp eq i8 %c0, 43\n  %hs = or i1 %isn, %isp\n  %st = select i1 %hs, i64 1, i64 0\n  br label %lp\nlp:\n  %i = phi i64 [ %st, %entry ], [ %ni, %sb ]\n  %acc = phi i128 [ 0, %entry ], [ %nacc, %sb ]\n  %cp = getelementptr inbounds [128 x i8], ptr %buf, i64 0, i64 %i\n  %ch = load i8, ptr %cp\n  %ge0 = icmp uge i8 %ch, 48\n  %le9 = icmp ule i8 %ch, 57\n  %dig = and i1 %ge0, %le9\n  br i1 %dig, label %sb, label %dn\nsb:\n  %d8 = sub i8 %ch, 48\n  %d128 = zext i8 %d8 to i128\n  %a10 = mul i128 %acc, 10\n  %nacc = add i128 %a10, %d128\n  %ni = add i64 %i, 1\n  br label %lp\ndn:\n  %nv = sub i128 0, %acc\n  %res = select i1 %isn, i128 %nv, i128 %acc\n  ret i128 %res\n}\n"
+    }
+    if (str_find(body, "@__print_u128") >= 0) {
+        rt = rt + "define internal void @__print_u128(i128 %v) {\nentry:\n  %buf = alloca [48 x i8]\n  %idx = alloca i32\n  store i32 47, ptr %idx\n  %p47 = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 47\n  store i8 0, ptr %p47\n  %iz = icmp eq i128 %v, 0\n  br i1 %iz, label %zr, label %lp\nzr:\n  store i32 46, ptr %idx\n  %p46 = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 46\n  store i8 48, ptr %p46\n  br label %out\nlp:\n  %cur = phi i128 [ %v, %entry ], [ %q, %ln ]\n  %dn = icmp eq i128 %cur, 0\n  br i1 %dn, label %out, label %ln\nln:\n  %q = udiv i128 %cur, 10\n  %rm = urem i128 %cur, 10\n  %r8 = trunc i128 %rm to i8\n  %ch = add i8 %r8, 48\n  %ci = load i32, ptr %idx\n  %ni = sub i32 %ci, 1\n  store i32 %ni, ptr %idx\n  %cp = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 %ni\n  store i8 %ch, ptr %cp\n  br label %lp\nout:\n  %fi = load i32, ptr %idx\n  %fp = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 %fi\n  call i32 (ptr, ...) @printf(ptr @.fmt_s, ptr %fp)\n  ret void\n}\n"
+    }
+    if (need_dyn == 1 || str_find(body, "@__print_i128") >= 0) {
+        rt = rt + "define internal void @__print_i128(i128 %v) {\nentry:\n  %buf = alloca [48 x i8]\n  %neg = icmp slt i128 %v, 0\n  %a0 = sub i128 0, %v\n  %abs = select i1 %neg, i128 %a0, i128 %v\n  %idx = alloca i32\n  store i32 47, ptr %idx\n  %p47 = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 47\n  store i8 0, ptr %p47\n  %iz = icmp eq i128 %abs, 0\n  br i1 %iz, label %zr, label %lp\nzr:\n  store i32 46, ptr %idx\n  %p46 = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 46\n  store i8 48, ptr %p46\n  br label %sg\nlp:\n  %cur = phi i128 [ %abs, %entry ], [ %q, %ln ]\n  %dn = icmp eq i128 %cur, 0\n  br i1 %dn, label %sg, label %ln\nln:\n  %q = udiv i128 %cur, 10\n  %rm = urem i128 %cur, 10\n  %r8 = trunc i128 %rm to i8\n  %ch = add i8 %r8, 48\n  %ci = load i32, ptr %idx\n  %ni = sub i32 %ci, 1\n  store i32 %ni, ptr %idx\n  %cp = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 %ni\n  store i8 %ch, ptr %cp\n  br label %lp\nsg:\n  br i1 %neg, label %am, label %out\nam:\n  %ci2 = load i32, ptr %idx\n  %ni2 = sub i32 %ci2, 1\n  store i32 %ni2, ptr %idx\n  %cp2 = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 %ni2\n  store i8 45, ptr %cp2\n  br label %out\nout:\n  %fi = load i32, ptr %idx\n  %fp = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 %fi\n  call i32 (ptr, ...) @printf(ptr @.fmt_s, ptr %fp)\n  ret void\n}\n"
+    }
+    if (str_find(body, "@__thread_trampoline") >= 0) {
+        rt = rt + "define internal ptr @__thread_trampoline(ptr %bx) {\n  %fp = getelementptr inbounds { i64, ptr }, ptr %bx, i32 0, i32 1\n  %fn = load ptr, ptr %fp\n  call void %fn()\n  ret ptr null\n}\n"
+    }
+    if (need_dyn == 1) {
+        rt = rt + "define internal %__Dyn @__dyn_make_int(i64 %v) alwaysinline {\n  %v128 = sext i64 %v to i128\n  %d0 = insertvalue %__Dyn undef, i8 0, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %v128, 1\n  ret %__Dyn %d1\n}\n"
+        rt = rt + "define internal %__Dyn @__dyn_make_bi(i128 %v) alwaysinline {\n  %d0 = insertvalue %__Dyn undef, i8 4, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %v, 1\n  ret %__Dyn %d1\n}\n"
+        rt = rt + "define internal %__Dyn @__dyn_make_flt(double %v) alwaysinline {\n  %bits = bitcast double %v to i64\n  %b128 = zext i64 %bits to i128\n  %d0 = insertvalue %__Dyn undef, i8 1, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %b128, 1\n  ret %__Dyn %d1\n}\n"
+        rt = rt + "define internal %__Dyn @__dyn_make_bool(i1 %v) alwaysinline {\n  %z = zext i1 %v to i128\n  %d0 = insertvalue %__Dyn undef, i8 2, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %z, 1\n  ret %__Dyn %d1\n}\n"
+        rt = rt + "define internal %__Dyn @__dyn_make_str(ptr %s) alwaysinline {\n  %p = ptrtoint ptr %s to i128\n  %d0 = insertvalue %__Dyn undef, i8 5, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %p, 1\n  ret %__Dyn %d1\n}\n"
+        rt = rt + "define internal ptr @__dyn_to_str(%__Dyn %d) alwaysinline {\n  %val = extractvalue %__Dyn %d, 1\n  %p = inttoptr i128 %val to ptr\n  ret ptr %p\n}\n"
+        rt = rt + "define internal ptr @__dyn_tostr_any(%__Dyn %d) {\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %iss = icmp eq i8 %tag, 5\n  br i1 %iss, label %ps, label %cf\nps:\n  %sp = inttoptr i128 %val to ptr\n  ret ptr %sp\ncf:\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %pf, label %cb\npf:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  %fs = call ptr @__str_from_f64(double %fv)\n  ret ptr %fs\ncb:\n  %isb = icmp eq i8 %tag, 2\n  br i1 %isb, label %pb, label %pi\npb:\n  %b1 = icmp ne i128 %val, 0\n  %bs = select i1 %b1, ptr @.str_true, ptr @.str_false\n  ret ptr %bs\npi:\n  %iv = trunc i128 %val to i64\n  %is = call ptr @__str_from_i64(i64 %iv)\n  ret ptr %is\n}\n"
+        rt = rt + "define internal i128 @__dyn_to_i128(%__Dyn %d) {\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %fl, label %ok\nfl:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  %iv = fptosi double %fv to i128\n  ret i128 %iv\nok:\n  ret i128 %val\n}\n"
+        rt = rt + "define internal double @__dyn_to_f64(%__Dyn %d) {\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %fl, label %cv\nfl:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  ret double %fv\ncv:\n  %r = sitofp i128 %val to double\n  ret double %r\n}\n"
+        rt = rt + "define internal %__Dyn @__dyn_bin(i32 %op, %__Dyn %a, %__Dyn %b) {\nentry:\n  %va = call i128 @__dyn_to_i128(%__Dyn %a)\n  %vb = call i128 @__dyn_to_i128(%__Dyn %b)\n  %is0 = icmp eq i32 %op, 0\n  br i1 %is0, label %op0, label %c1\nop0:\n  %r0 = add i128 %va, %vb\n  br label %ret_b\nc1:\n  %is1 = icmp eq i32 %op, 1\n  br i1 %is1, label %op1, label %c2\nop1:\n  %r1 = sub i128 %va, %vb\n  br label %ret_b\nc2:\n  %is2 = icmp eq i32 %op, 2\n  br i1 %is2, label %op2, label %c3\nop2:\n  %r2 = mul i128 %va, %vb\n  br label %ret_b\nc3:\n  %is3 = icmp eq i32 %op, 3\n  br i1 %is3, label %op3, label %op4\nop3:\n  %r3 = sdiv i128 %va, %vb\n  br label %ret_b\nop4:\n  %r4 = srem i128 %va, %vb\n  br label %ret_b\nret_b:\n  %res = phi i128 [ %r0, %op0 ], [ %r1, %op1 ], [ %r2, %op2 ], [ %r3, %op3 ], [ %r4, %op4 ]\n  %d0 = insertvalue %__Dyn undef, i8 0, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %res, 1\n  ret %__Dyn %d1\n}\n"
+        rt = rt + "define internal i1 @__dyn_to_i1(%__Dyn %d) {\n  %val = extractvalue %__Dyn %d, 1\n  %r = icmp ne i128 %val, 0\n  ret i1 %r\n}\n"
+        rt = rt + "define internal i1 @__dyn_cmp(i32 %pred, %__Dyn %a, %__Dyn %b) {\n  %va = call i128 @__dyn_to_i128(%__Dyn %a)\n  %vb = call i128 @__dyn_to_i128(%__Dyn %b)\n  %p0 = icmp eq i32 %pred, 0\n  br i1 %p0, label %c0, label %n1\nc0:\n  %r0 = icmp eq i128 %va, %vb\n  ret i1 %r0\nn1:\n  %p1 = icmp eq i32 %pred, 1\n  br i1 %p1, label %c1, label %n2\nc1:\n  %r1 = icmp ne i128 %va, %vb\n  ret i1 %r1\nn2:\n  %p2 = icmp eq i32 %pred, 2\n  br i1 %p2, label %c2, label %n3\nc2:\n  %r2 = icmp slt i128 %va, %vb\n  ret i1 %r2\nn3:\n  %p3 = icmp eq i32 %pred, 3\n  br i1 %p3, label %c3, label %n4\nc3:\n  %r3 = icmp sgt i128 %va, %vb\n  ret i1 %r3\nn4:\n  %p4 = icmp eq i32 %pred, 4\n  br i1 %p4, label %c4, label %c5\nc4:\n  %r4 = icmp sle i128 %va, %vb\n  ret i1 %r4\nc5:\n  %r5 = icmp sge i128 %va, %vb\n  ret i1 %r5\n}\n"
+        rt = rt + "define internal %__Dyn @__dyn_read() {\n  %v = call i128 @__read_i128()\n  %ge8 = icmp sge i128 %v, -128\n  %le8 = icmp sle i128 %v, 127\n  %is8 = and i1 %ge8, %le8\n  br i1 %is8, label %t8, label %c16\nt8:\n  %d8 = insertvalue %__Dyn undef, i8 10, 0\n  %r8 = insertvalue %__Dyn %d8, i128 %v, 1\n  ret %__Dyn %r8\nc16:\n  %ge16 = icmp sge i128 %v, -32768\n  %le16 = icmp sle i128 %v, 32767\n  %is16 = and i1 %ge16, %le16\n  br i1 %is16, label %t16, label %c24\nt16:\n  %d16 = insertvalue %__Dyn undef, i8 11, 0\n  %r16 = insertvalue %__Dyn %d16, i128 %v, 1\n  ret %__Dyn %r16\nc24:\n  %ge24 = icmp sge i128 %v, -8388608\n  %le24 = icmp sle i128 %v, 8388607\n  %is24 = and i1 %ge24, %le24\n  br i1 %is24, label %t24, label %c32\nt24:\n  %d24 = insertvalue %__Dyn undef, i8 13, 0\n  %r24 = insertvalue %__Dyn %d24, i128 %v, 1\n  ret %__Dyn %r24\nc32:\n  %ge32 = icmp sge i128 %v, -2147483648\n  %le32 = icmp sle i128 %v, 2147483647\n  %is32 = and i1 %ge32, %le32\n  br i1 %is32, label %t32, label %c48\nt32:\n  %d32 = insertvalue %__Dyn undef, i8 12, 0\n  %r32 = insertvalue %__Dyn %d32, i128 %v, 1\n  ret %__Dyn %r32\nc48:\n  %ge48 = icmp sge i128 %v, -140737488355328\n  %le48 = icmp sle i128 %v, 140737488355327\n  %is48 = and i1 %ge48, %le48\n  br i1 %is48, label %t48, label %c64\nt48:\n  %d48 = insertvalue %__Dyn undef, i8 14, 0\n  %r48 = insertvalue %__Dyn %d48, i128 %v, 1\n  ret %__Dyn %r48\nc64:\n  %ge64 = icmp sge i128 %v, -9223372036854775808\n  %le64 = icmp sle i128 %v, 9223372036854775807\n  %is64 = and i1 %ge64, %le64\n  br i1 %is64, label %t64, label %c96\nt64:\n  %d64 = insertvalue %__Dyn undef, i8 0, 0\n  %r64 = insertvalue %__Dyn %d64, i128 %v, 1\n  ret %__Dyn %r64\nc96:\n  %ge96 = icmp sge i128 %v, -39614081257132168796771975168\n  %le96 = icmp sle i128 %v, 39614081257132168796771975167\n  %is96 = and i1 %ge96, %le96\n  br i1 %is96, label %t96, label %tbi\nt96:\n  %d96 = insertvalue %__Dyn undef, i8 15, 0\n  %r96 = insertvalue %__Dyn %d96, i128 %v, 1\n  ret %__Dyn %r96\ntbi:\n  %dbi = insertvalue %__Dyn undef, i8 4, 0\n  %rbi = insertvalue %__Dyn %dbi, i128 %v, 1\n  ret %__Dyn %rbi\n}\n"
+        rt = rt + "define internal ptr @__dyn_typeof(%__Dyn %d) {\n  %tag = extractvalue %__Dyn %d, 0\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %tf, label %cb\ntf:\n  ret ptr @.str_ty_flt\ncb:\n  %isb = icmp eq i8 %tag, 2\n  br i1 %isb, label %tb, label %cs\ntb:\n  ret ptr @.str_ty_bool\ncs:\n  %iss = icmp eq i8 %tag, 5\n  br i1 %iss, label %ts, label %cbi\nts:\n  ret ptr @.str_ty_str\ncbi:\n  %isbi = icmp eq i8 %tag, 4\n  br i1 %isbi, label %tbi, label %c8\ntbi:\n  ret ptr @.str_ty_bi\nc8:\n  %is8 = icmp eq i8 %tag, 10\n  br i1 %is8, label %t8, label %c16\nt8:\n  ret ptr @.str_ty_i8\nc16:\n  %is16 = icmp eq i8 %tag, 11\n  br i1 %is16, label %t16, label %c24\nt16:\n  ret ptr @.str_ty_i16\nc24:\n  %is24 = icmp eq i8 %tag, 13\n  br i1 %is24, label %t24, label %c32\nt24:\n  ret ptr @.str_ty_i24\nc32:\n  %is32 = icmp eq i8 %tag, 12\n  br i1 %is32, label %t32, label %c48\nt32:\n  ret ptr @.str_ty_i32\nc48:\n  %is48 = icmp eq i8 %tag, 14\n  br i1 %is48, label %t48, label %c96\nt48:\n  ret ptr @.str_ty_i48\nc96:\n  %is96 = icmp eq i8 %tag, 15\n  br i1 %is96, label %t96, label %ti\nt96:\n  ret ptr @.str_ty_i96\nti:\n  ret ptr @.str_ty_i64\n}\n"
+        rt = rt + "define internal void @__dyn_print(%__Dyn %d) {\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %pf, label %cb\npf:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  call i32 (ptr, ...) @printf(ptr @.fmt_f, double %fv)\n  ret void\ncb:\n  %isb = icmp eq i8 %tag, 2\n  br i1 %isb, label %pb, label %cs\npb:\n  %iv32 = trunc i128 %val to i32\n  call i32 (ptr, ...) @printf(ptr @.str_dyn_b, i32 %iv32)\n  ret void\ncs:\n  %iss = icmp eq i8 %tag, 5\n  br i1 %iss, label %ps, label %cbi\nps:\n  %sp = inttoptr i128 %val to ptr\n  call i32 (ptr, ...) @printf(ptr @.fmt_s, ptr %sp)\n  ret void\ncbi:\n  %isbi = icmp eq i8 %tag, 4\n  br i1 %isbi, label %pbi, label %pi\npbi:\n  call void @__print_i128(i128 %val)\n  ret void\npi:\n  %i64v = trunc i128 %val to i64\n  call i32 (ptr, ...) @printf(ptr @.fmt_i, i64 %i64v)\n  ret void\n}\n\n"
+    }
+    if (str_find(body, "@__bi_") >= 0) {
+        rt = rt + read_rt("bi_runtime.ll")
+        rt = rt + "define internal ptr @__bi_from_str(ptr %s) {\nentry:\n  %c0 = load i8, ptr %s\n  %isn = icmp eq i8 %c0, 45\n  %isp = icmp eq i8 %c0, 43\n  %hs = or i1 %isn, %isp\n  %st = select i1 %hs, i64 1, i64 0\n  %z0 = call ptr @__bi_from_u64(i64 0)\n  %ten = call ptr @__bi_from_u64(i64 10)\n  br label %lp\nlp:\n  %i = phi i64 [ %st, %entry ], [ %ni, %sb ]\n  %acc = phi ptr [ %z0, %entry ], [ %nacc, %sb ]\n  %cp = getelementptr inbounds i8, ptr %s, i64 %i\n  %ch = load i8, ptr %cp\n  %ge0 = icmp uge i8 %ch, 48\n  %le9 = icmp ule i8 %ch, 57\n  %dig = and i1 %ge0, %le9\n  br i1 %dig, label %sb, label %dn\nsb:\n  %d8 = sub i8 %ch, 48\n  %d64 = zext i8 %d8 to i64\n  %db = call ptr @__bi_from_u64(i64 %d64)\n  %a10 = call ptr @__bi_mul(ptr %acc, ptr %ten)\n  %nacc = call ptr @__bi_add(ptr %a10, ptr %db)\n  %ni = add i64 %i, 1\n  br label %lp\ndn:\n  br i1 %isn, label %neg, label %pos\nneg:\n  %z1 = call ptr @__bi_from_u64(i64 0)\n  %res = call ptr @__bi_sub(ptr %z1, ptr %acc)\n  ret ptr %res\npos:\n  ret ptr %acc\n}\n"
+        rt = rt + "define internal ptr @__bi_read() {\nentry:\n  %buf = alloca [4096 x i8]\n  store i8 0, ptr %buf\n  call i32 (ptr, ...) @scanf(ptr @.sc_bi, ptr %buf)\n  %r = call ptr @__bi_from_str(ptr %buf)\n  ret ptr %r\n}\n"
+    }
+    if (str_find(body, "@__dec_") >= 0) {
+        rt = rt + read_rt("dec_runtime.ll")
+    }
+    if (str_find(body, "@__dict_") >= 0 || str_find(body, "@__str_split") >= 0 || str_find(body, "@__str_join") >= 0 || str_find(body, "@__str_trim") >= 0 || str_find(body, "@__str_find") >= 0 || str_find(body, "@__str_replace") >= 0 || str_find(body, "@__str_to_") >= 0) {
+        rt = rt + read_rt("sd_runtime.ll")
+    }
+    if (str_find(body, "@__net_") >= 0 || str_find(body, "@__json_") >= 0) {
+        hdr = hdr + "declare i32 @socket(i32, i32, i32)\n"
+        hdr = hdr + "declare i32 @connect(i32, ptr, i32)\n"
+        hdr = hdr + "declare i32 @bind(i32, ptr, i32)\n"
+        hdr = hdr + "declare i32 @listen(i32, i32)\n"
+        hdr = hdr + "declare i32 @accept(i32, ptr, ptr)\n"
+        hdr = hdr + "declare i64 @send(i32, ptr, i64, i32)\n"
+        hdr = hdr + "declare i64 @recv(i32, ptr, i64, i32)\n"
+        hdr = hdr + "declare i64 @sendto(i32, ptr, i64, i32, ptr, i32)\n"
+        hdr = hdr + "declare i64 @recvfrom(i32, ptr, i64, i32, ptr, ptr)\n"
+        hdr = hdr + "declare i32 @inet_addr(ptr)\n"
+        hdr = hdr + "declare i32 @close(i32)\n"
+        hdr = hdr + "declare i32 @setsockopt(i32, i32, i32, ptr, i32)\n"
+        hdr = hdr + "declare i32 @getaddrinfo(ptr, ptr, ptr, ptr)\n"
+        hdr = hdr + "declare void @freeaddrinfo(ptr)\n"
+        hdr = hdr + "declare i16 @htons(i16)\n"
+        hdr = hdr + "declare ptr @dlopen(ptr, i32)\n"
+        hdr = hdr + "declare ptr @dlsym(ptr, ptr)\n"
+        hdr = hdr + "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1)\n"
+        hdr = hdr + "@__ssl_handle = internal global ptr null\n"
+        hdr = hdr + "@__fn_tls_method = internal global ptr null\n"
+        hdr = hdr + "@__fn_ctx_new = internal global ptr null\n"
+        hdr = hdr + "@__fn_ssl_new = internal global ptr null\n"
+        hdr = hdr + "@__fn_ssl_fd = internal global ptr null\n"
+        hdr = hdr + "@__fn_ssl_ctrl = internal global ptr null\n"
+        hdr = hdr + "@__fn_ssl_conn = internal global ptr null\n"
+        hdr = hdr + "@__fn_ssl_wr = internal global ptr null\n"
+        hdr = hdr + "@__fn_ssl_rd = internal global ptr null\n"
+        hdr = hdr + "@__fn_ssl_free = internal global ptr null\n"
+        hdr = hdr + "@__fn_ctx_free = internal global ptr null\n"
+        hdr = hdr + "@.str_libssl3 = private unnamed_addr constant [12 x i8] c\"libssl.so.3\\00\"\n"
+        hdr = hdr + "@.str_libssl = private unnamed_addr constant [10 x i8] c\"libssl.so\\00\"\n"
+        hdr = hdr + "@.str_tls_meth = private unnamed_addr constant [18 x i8] c\"TLS_client_method\\00\"\n"
+        hdr = hdr + "@.str_ctx_new = private unnamed_addr constant [12 x i8] c\"SSL_CTX_new\\00\"\n"
+        hdr = hdr + "@.str_ssl_new = private unnamed_addr constant [8 x i8] c\"SSL_new\\00\"\n"
+        hdr = hdr + "@.str_ssl_fd = private unnamed_addr constant [11 x i8] c\"SSL_set_fd\\00\"\n"
+        hdr = hdr + "@.str_ssl_ctrl = private unnamed_addr constant [9 x i8] c\"SSL_ctrl\\00\"\n"
+        hdr = hdr + "@.str_ssl_conn = private unnamed_addr constant [12 x i8] c\"SSL_connect\\00\"\n"
+        hdr = hdr + "@.str_ssl_wr = private unnamed_addr constant [10 x i8] c\"SSL_write\\00\"\n"
+        hdr = hdr + "@.str_ssl_rd = private unnamed_addr constant [9 x i8] c\"SSL_read\\00\"\n"
+        hdr = hdr + "@.str_ssl_free = private unnamed_addr constant [9 x i8] c\"SSL_free\\00\"\n"
+        hdr = hdr + "@.str_ctx_free = private unnamed_addr constant [13 x i8] c\"SSL_CTX_free\\00\"\n"
+        hdr = hdr + "@.fmt_http_req = private unnamed_addr constant [72 x i8] c\"%s %s HTTP/1.1\\0D\\0AHost: %s\\0D\\0AUser-Agent: Vira/2.0\\0D\\0A%sConnection: close\\0D\\0A\\0D\\0A\\00\"\n"
+        hdr = hdr + "@.fmt_http_req_b = private unnamed_addr constant [96 x i8] c\"%s %s HTTP/1.1\\0D\\0AHost: %s\\0D\\0AUser-Agent: Vira/2.0\\0D\\0A%sContent-Length: %lld\\0D\\0AConnection: close\\0D\\0A\\0D\\0A%s\\00\"\n"
+        hdr = hdr + "@.fmt_http_reply = private unnamed_addr constant [103 x i8] c\"HTTP/1.1 200 OK\\0D\\0AContent-Length: %lld\\0D\\0AContent-Type: text/html; charset=utf-8\\0D\\0AConnection: close\\0D\\0A\\0D\\0A%s\\00\"\n"
+        hdr = hdr + "@.fmt_http_reply_ex = private unnamed_addr constant [80 x i8] c\"HTTP/1.1 %d OK\\0D\\0AContent-Type: %s\\0D\\0AContent-Length: %lld\\0D\\0AConnection: close\\0D\\0A\\0D\\0A%s\\00\"\n"
+        hdr = hdr + "@.fmt_bearer = private unnamed_addr constant [10 x i8] c\"Bearer %s\\00\"\n"
+        hdr = hdr + "@.str_auth_hdr = private unnamed_addr constant [14 x i8] c\"Authorization\\00\"\n"
+        hdr = hdr + "@.str_ct_hdr = private unnamed_addr constant [13 x i8] c\"Content-Type\\00\"\n"
+        hdr = hdr + "@.str_app_json = private unnamed_addr constant [17 x i8] c\"application/json\\00\"\n"
+        hdr = hdr + "@.fmt_make_url = private unnamed_addr constant [15 x i8] c\"http://%s:%d%s\\00\"\n"
+        hdr = hdr + "@.str_m_get = private unnamed_addr constant [4 x i8] c\"GET\\00\"\n"
+        hdr = hdr + "@.str_m_post = private unnamed_addr constant [5 x i8] c\"POST\\00\"\n"
+        hdr = hdr + "@.str_m_put = private unnamed_addr constant [4 x i8] c\"PUT\\00\"\n"
+        hdr = hdr + "@.str_m_del = private unnamed_addr constant [7 x i8] c\"DELETE\\00\"\n"
+        hdr = hdr + "@.str_hdr_txt = private unnamed_addr constant [27 x i8] c\"Content-Type: text/plain\\0D\\0A\\00\"\n"
+        hdr = hdr + "@.fmt_add_hdr = private unnamed_addr constant [11 x i8] c\"%s%s: %s\\0D\\0A\\00\"\n"
+        rt = rt + read_rt("net_runtime.ll")
+    }
+    str out = hdr + rt + body
+
+    if (keep_ll == 1) {
+        file_write(llpath, out)
+        print("->", llpath)
+        return 0
+    }
+    i32 rc = llvm_compile(out, out_path, target_triple, opt_lvl, emit_obj, "")
+    if (rc != 0) {
+        print("Build FAILED.")
+        return 1
+    }
+    if (emit_obj == 0) {
+        mkdir_one(cdir)
+        file_write(cfile, chash)
+    }
+    i64 dt = now_ms() - t0
+    print("-> " + out_path + " (embedded LLVM+LLD, " + str_from_i64(dt) + " ms)")
+    return 0
+}
+
+i32 run_test_file(str self_bin, str file) {
+    i32 rc = sys_exec(self_bin + " build " + file + " >/dev/null 2>&1")
+    if (rc != 0) { print("FAIL build", file); return 1 }
+    str base = get_base(file)
+    str exp = get_dir(file) + base + ".expected"
+    if (len(file_read(exp)) > 0) {
+        i32 rc2 = sys_exec("./" + base + " > " + base + ".out")
+        i32 rcd = sys_exec("diff -q " + base + ".out " + exp + " >/dev/null")
+        remove_file(base)
+        remove_file(base + ".out")
+        if (rc2 != 0 || rcd != 0) { print("FAIL", file); return 1 }
+        print("PASS", file)
+        return 0
+    }
+    i32 rc2 = sys_exec("./" + base + " >/dev/null")
+    remove_file(base)
+    if (rc2 != 0) { print("FAIL run", file); return 1 }
+    print("PASS", file)
+    return 0
+}
+
+str fmt_vira_src(str src) {
+    dyn str[] lines = str_split(src, "\n")
+    str out = ""
+    i32 indent = 0
+    i32 empty_run = 0
+    i32 li = 0
+    while (li < len(lines)) {
+        str tr = str_trim(lines[li])
+        if (len(tr) == 0) {
+            empty_run++
+            if (empty_run <= 1 && len(out) > 0) { out = out + "\n" }
+            li++; cont
+        }
+        empty_run = 0
+        i32 lead_close = 0
+        if (tr[0] == 125) { lead_close = 1 }
+        if (lead_close == 1 && indent > 0) { indent-- }
+        i32 sp = 0
+        while (sp < indent) { out = out + "    "; sp++ }
+        out = out + tr + "\n"
+        i32 in_str = 0
+        i32 ci = 0
+        i32 n = len(tr)
+        i32 delta = 0
+        while (ci < n) {
+            i8 ch = tr[ci]
+            if (ch == 34 && (ci == 0 || tr[ci - 1] != 92)) {
+                if (in_str == 0) { in_str = 1 } else { in_str = 0 }
+            } elif (in_str == 0) {
+                if (ch == 35) { break }
+                if (ch == 47 && ci + 1 < n && tr[ci + 1] == 47) { break }
+                if (ch == 123) { delta++ }
+                elif (ch == 125) { delta-- }
+            }
+            ci++
+        }
+        if (lead_close == 1) { delta++ }
+        indent = indent + delta
+        if (indent < 0) { indent = 0 }
+        li++
+    }
+    return out
+}
+
+str json_escape(str s) {
+    str out = ""
+    i64 i = 0
+    i64 n = len(s)
+    while (i < n) {
+        i8 c = s[i]
+        if (c == 34) { out = out + "\\\"" }
+        elif (c == 92) { out = out + "\\\\" }
+        elif (c == 10) { out = out + "\\n" }
+        elif (c == 13) { out = out + "\\r" }
+        elif (c == 9) { out = out + "\\t" }
+        else { out = out + ch_to_str(c) }
+        i++
+    }
+    return out
+}
+
+void lsp_send(str json) {
+    str hdr = "Content-Length: " + str_from_i64(len(json)) + "\r\n\r\n"
+    write_stdout(hdr)
+    write_stdout(json)
+    stdout_flush()
+}
+
+str lsp_read_msg() {
+    i32 clen = -1
+    while (1 == 1) {
+        i8* line = mall(i8, 1024)
+        i32 li = 0
+        while (1 == 1) {
+            i32 ch = getchar()
+            if (ch < 0) {
+                if (li == 0 && clen < 0) { return "" }
+                break
+            }
+            if (ch == 10) { break }
+            if (ch != 13 && li < 1020) { line[li] = ch; li++ }
+        }
+        line[li] = 0
+        str sln = line
+        if (len(sln) == 0) {
+            if (clen >= 0) { break }
+            cont
+        }
+        if (len(sln) > 16 && str_sub(sln, 0, 16) == "Content-Length: ") {
+            clen = str_to_i(str_trim(str_sub(sln, 16, len(sln))))
+        }
+    }
+    if (clen <= 0) { return "" }
+    i8* buf = mall(i8, clen + 1)
+    i32 bi = 0
+    while (bi < clen) {
+        i32 ch = getchar()
+        if (ch < 0) { break }
+        buf[bi] = ch
+        bi++
+    }
+    buf[bi] = 0
+    return buf
+}
+
+str lsp_word_at(str text, i32 line, i32 col) {
+    dyn str[] lines = str_split(text, "\n")
+    if (line < 0 || line >= len(lines)) { return "" }
+    str ln = lines[line]
+    if (col < 0) { col = 0 }
+    if (col > len(ln)) { col = len(ln) }
+    i32 l = col
+    while (l > 0 && is_alnum(ln[l - 1]) == 1) { l-- }
+    i32 r = col
+    while (r < len(ln) && is_alnum(ln[r]) == 1) { r++ }
+    if (r <= l) { return "" }
+    return str_sub(ln, l, r)
+}
+
+str lsp_json_get(str js, str key) {
+    str pat = "\"" + key + "\""
+    i64 p = str_find(js, pat)
+    if (p < 0) { return "" }
+    i64 i = p + len(pat)
+    i64 n = len(js)
+    while (i < n && (js[i] == 32 || js[i] == 9 || js[i] == 10 || js[i] == 13 || js[i] == 58)) { i++ }
+    if (i >= n) { return "" }
+    if (js[i] == 34) {
+        i++
+        str out = ""
+        while (i < n && js[i] != 34) {
+            if (js[i] == 92 && i + 1 < n) {
+                i8 e = js[i + 1]
+                if (e == 110) { out = out + "\n" }
+                elif (e == 114) { out = out + "\r" }
+                elif (e == 116) { out = out + "\t" }
+                else { out = out + ch_to_str(e) }
+                i += 2
+            } else {
+                out = out + ch_to_str(js[i])
+                i++
+            }
+        }
+        return out
+    }
+    i64 st = i
+    while (i < n && js[i] != 44 && js[i] != 125 && js[i] != 93 && js[i] != 32) { i++ }
+    return str_sub(js, st, i)
+}
+
+void run_lsp_server() {
+    dyn str[] doc_uris = []
+    dyn str[] doc_texts = []
+    while (1 == 1) {
+        str msg = lsp_read_msg()
+        if (len(msg) == 0) { break }
+        str meth = lsp_json_get(msg, "method")
+        str id_s = lsp_json_get(msg, "id")
+        if (meth == "exit") { break }
+        if (meth == "shutdown") {
+            if (len(id_s) > 0) { lsp_send("{\"jsonrpc\":\"2.0\",\"id\":" + id_s + ",\"result\":null}") }
+            cont
+        }
+        if (meth == "initialize") {
+            str caps = "{\"capabilities\":{\"textDocumentSync\":1,\"completionProvider\":{\"triggerCharacters\":[\".\",\":\"]},\"definitionProvider\":true,\"renameProvider\":true,\"documentFormattingProvider\":true}}"
+            lsp_send("{\"jsonrpc\":\"2.0\",\"id\":" + id_s + ",\"result\":" + caps + "}")
+            cont
+        }
+        if (meth == "textDocument/didOpen" || meth == "textDocument/didChange") {
+            str uri = lsp_json_get(msg, "uri")
+            str txt = lsp_json_get(msg, "text")
+            i32 idx = 0
+            i32 found = -1
+            while (idx < len(doc_uris)) {
+                if (doc_uris[idx] == uri) { found = idx; break }
+                idx++
+            }
+            if (found >= 0) { doc_texts[found] = txt } else { push(doc_uris, uri); push(doc_texts, txt) }
+            lsp_send("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"uri\":\"" + json_escape(uri) + "\",\"diagnostics\":[]}}")
+            cont
+        }
+        if (meth == "textDocument/formatting") {
+            str uri = lsp_json_get(msg, "uri")
+            str txt = ""
+            i32 idx = 0
+            while (idx < len(doc_uris)) {
+                if (doc_uris[idx] == uri) { txt = doc_texts[idx]; break }
+                idx++
+            }
+            str fmtd = fmt_vira_src(txt)
+            dyn str[] lines = str_split(txt, "\n")
+            i32 last_ln = len(lines)
+            str edit_json = "[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":" + str_from_i64(last_ln) + ",\"character\":0}},\"newText\":\"" + json_escape(fmtd) + "\"}]"
+            lsp_send("{\"jsonrpc\":\"2.0\",\"id\":" + id_s + ",\"result\":" + edit_json + "}")
+            cont
+        }
+        if (meth == "textDocument/definition") {
+            str uri = lsp_json_get(msg, "uri")
+            i32 ln = str_to_i(lsp_json_get(msg, "line"))
+            i32 ch = str_to_i(lsp_json_get(msg, "character"))
+            str txt = ""
+            i32 idx = 0
+            while (idx < len(doc_uris)) {
+                if (doc_uris[idx] == uri) { txt = doc_texts[idx]; break }
+                idx++
+            }
+            str sym = lsp_word_at(txt, ln, ch)
+            str res = "null"
+            if (len(sym) > 0) {
+                dyn str[] lines = str_split(txt, "\n")
+                i32 li = 0
+                while (li < len(lines)) {
+                    str tln = str_trim(lines[li])
+                    if (str_find(tln, "class " + sym) >= 0 || str_find(tln, "struct " + sym) >= 0 || str_find(tln, "record " + sym) >= 0 || str_find(tln, "module " + sym) >= 0 || str_find(tln, "enum " + sym) >= 0 || str_find(tln, " " + sym + "(") >= 0 || str_find(tln, " " + sym + "<") >= 0) {
+                        i64 col = str_find(lines[li], sym)
+                        if (col < 0) { col = 0 }
+                        res = "{\"uri\":\"" + json_escape(uri) + "\",\"range\":{\"start\":{\"line\":" + str_from_i64(li) + ",\"character\":" + str_from_i64(col) + "},\"end\":{\"line\":" + str_from_i64(li) + ",\"character\":" + str_from_i64(col + len(sym)) + "}}}"
+                        break
+                    }
+                    li++
+                }
+            }
+            lsp_send("{\"jsonrpc\":\"2.0\",\"id\":" + id_s + ",\"result\":" + res + "}")
+            cont
+        }
+        if (meth == "textDocument/rename") {
+            str uri = lsp_json_get(msg, "uri")
+            i32 ln = str_to_i(lsp_json_get(msg, "line"))
+            i32 ch = str_to_i(lsp_json_get(msg, "character"))
+            str nname = lsp_json_get(msg, "newName")
+            str txt = ""
+            i32 idx = 0
+            while (idx < len(doc_uris)) {
+                if (doc_uris[idx] == uri) { txt = doc_texts[idx]; break }
+                idx++
+            }
+            str sym = lsp_word_at(txt, ln, ch)
+            str edits = "["
+            i32 first = 1
+            if (len(sym) > 0 && len(nname) > 0) {
+                dyn str[] lines = str_split(txt, "\n")
+                i32 li = 0
+                while (li < len(lines)) {
+                    str line_s = lines[li]
+                    i64 pos = 0
+                    while (pos <= len(line_s) - len(sym)) {
+                        str sub = str_sub(line_s, pos, pos + len(sym))
+                        if (sub == sym) {
+                            i32 ok_l = 1
+                            if (pos > 0 && is_alnum(line_s[pos - 1]) == 1) { ok_l = 0 }
+                            i32 ok_r = 1
+                            if (pos + len(sym) < len(line_s) && is_alnum(line_s[pos + len(sym)]) == 1) { ok_r = 0 }
+                            if (ok_l == 1 && ok_r == 1) {
+                                if (first == 0) { edits = edits + "," }
+                                edits = edits + "{\"range\":{\"start\":{\"line\":" + str_from_i64(li) + ",\"character\":" + str_from_i64(pos) + "},\"end\":{\"line\":" + str_from_i64(li) + ",\"character\":" + str_from_i64(pos + len(sym)) + "}},\"newText\":\"" + json_escape(nname) + "\"}"
+                                first = 0
+                            }
+                        }
+                        pos++
+                    }
+                    li++
+                }
+            }
+            edits = edits + "]"
+            lsp_send("{\"jsonrpc\":\"2.0\",\"id\":" + id_s + ",\"result\":{\"changes\":{\"" + json_escape(uri) + "\":" + edits + "}}}")
+            cont
+        }
+        if (meth == "textDocument/completion") {
+            str items = "[{\"label\":\"Result\",\"kind\":7},{\"label\":\"List\",\"kind\":7},{\"label\":\"Dict\",\"kind\":7},{\"label\":\"Ok\",\"kind\":3},{\"label\":\"Err\",\"kind\":3},{\"label\":\"module\",\"kind\":14},{\"label\":\"pub\",\"kind\":14},{\"label\":\"defer\",\"kind\":14},{\"label\":\"match\",\"kind\":14},{\"label\":\"when\",\"kind\":14},{\"label\":\"import\",\"kind\":14},{\"label\":\"print\",\"kind\":3},{\"label\":\"HttpClient\",\"kind\":7}]"
+            lsp_send("{\"jsonrpc\":\"2.0\",\"id\":" + id_s + ",\"result\":" + items + "}")
+            cont
+        }
+        if (len(id_s) > 0) {
+            lsp_send("{\"jsonrpc\":\"2.0\",\"id\":" + id_s + ",\"result\":null}")
+        }
+    }
+}
+
+void print_usage() {
+    print("Vira v2.0 (100% self-hosted, embedded LLVM 19 + LLD)")
+    print("Использование:")
+    print("  vira new console [dir]           Создать проект (vira.proj + main.va)")
+    print("  vira new class <Name>            Создать шаблон класса <Name>.va")
+    print("  vira new <file.va>               Создать файл (.va / .lang)")
+    print("  vira build [file|proj] [flags]   Собрать проект или файл")
+    print("  vira run [file|proj] [flags]     Собрать и запустить")
+    print("  vira test [file]                 Запустить тесты")
+    print("  vira check <file.va>             Проверить синтаксис")
+    print("  vira fmt <file.va>               Отформатировать файл")
+    print("  vira lsp                         Запустить встроенный LSP-сервер (stdio)")
+    print("  vira pkg install [proj]          Установить зависимости из vira.proj")
+    print("  vira clean                       Очистить bin/, *.ll, *.o, *.out")
+    print("  vira words                       Ключевые слова, типы и встроенные")
+    print("  vira zen                         Дзен языка Vira")
+    print("  vira --version | --help          Версия и справка")
+    print("Флаги: -o <out>, --fast/--release (-c Release), --debug (-c Debug), --emit-ll, --emit-obj, --target <triple>")
+}
+
+i32 main(i32 argc, str* argv) {
+    g_argv0 = argv[0]
+    if (argc < 2) {
+        print_usage()
+        return 1
+    }
+    str cmd = argv[1]
+    if (cmd == "--help" || cmd == "-h" || cmd == "help") {
+        print_usage()
+        return 0
+    }
+    if (cmd == "--version" || cmd == "-v") {
+        print("Vira v2.0 (self-hosted, LLVM 19 + LLD)")
+        return 0
+    }
+    if (cmd == "zen") {
+        print("The Zen of Vira:")
+        print("")
+        print("Нативная скорость лучше интерпретатора.")
+        print("Явная память лучше скрытых пауз сборщика мусора.")
+        print("Простота синтаксиса C# и Python лучше церемоний C++.")
+        print("Один автономный бинарник лучше зоопарка зависимостей.")
+        print("10 мс на сборку лучше минут ожидания.")
+        print("Стек и scope лучше утечек.")
+        print("Типы спасают от багов, но dyn и object всегда под рукой.")
+        print("Не бойтесь unsafe и указателей, когда нужна полная власть над железом.")
+        print("Ошибки должны ловиться на этапе проверки, а не в продакшене.")
+        print("Компилятор, написанный на самом себе — лучшая проверка языка.")
+        return 0
+    }
+    if (cmd == "clean") {
+        sys_exec("rm -rf bin build/*.o build/*.out *.o *.out && find . -maxdepth 2 -name '*.ll' ! -name '*_runtime.ll' -delete")
+        print("Cleaned build artifacts.")
+        return 0
+    }
+    if (cmd == "check") {
+        if (argc < 3) { return 1 }
+        str src = file_read(argv[2])
+        if (len(src) == 0) { print("Cannot read:", argv[2]); return 1 }
+        while (len(memo_fns) > 0) { pop(memo_fns) }
+    parse_errs = 0
+        lex_src(src)
+        compile_prog()
+        if (parse_errs > 0) { return 1 }
+        return 0
+    }
+    if (cmd == "fmt") {
+        if (argc < 3) { print("Usage: vira fmt <file.va>"); return 1 }
+        str src = file_read(argv[2])
+        if (len(src) == 0) { print("Cannot read:", argv[2]); return 1 }
+        str res = fmt_vira_src(src)
+        file_write(argv[2], res)
+        print("Formatted:", argv[2])
+        return 0
+    }
+    if (cmd == "lsp") {
+        run_lsp_server()
+        return 0
+    }
+    if (cmd == "pkg") {
+        str pfile = "vira.proj"
+        if (argc >= 4) { pfile = argv[3] }
+        str ptxt = file_read(pfile)
+        if (len(ptxt) == 0) { print("Cannot read:", pfile); return 1 }
+        load_proj_deps(ptxt, get_dir(pfile))
+        print("Dependencies ready.")
+        return 0
+    }
+    if (cmd == "new") {
+        if (argc < 3) {
+            print("Usage: vira new <console [dir] | class <Name> | file.va>")
+            return 1
+        }
+        if (argv[2] == "console") {
+            str dir = "."
+            str pname = "app"
+            if (argc >= 4) {
+                dir = argv[3]
+                pname = get_base(dir)
+                if (len(pname) == 0) { pname = "app" }
+                sys_exec("mkdir -p " + dir)
+            }
+            str pfx = ""
+            if (dir != ".") { pfx = dir + "/" }
+            file_write(pfx + "vira.proj", "name=" + pname + "\nentry=main.va\nout=bin/" + pname + "\nfast=0\n")
+            file_write(pfx + "main.va", "# " + pname + " (Vira)\n\ni32 main() {\n    print(\"Hello, " + pname + "!\")\n    return 0\n}\n")
+            file_write(pfx + ".gitignore", "bin/\n*.ll\n*.o\n*.out\n")
+            print("Создан проект console:", pfx + "vira.proj")
+            return 0
+        }
+        if (argv[2] == "class") {
+            if (argc < 4) { print("Usage: vira new class <Name>"); return 1 }
+            str cname = argv[3]
+            file_write(cname + ".va", "class " + cname + " {\n    i32 id\n    " + cname + "(i32 id) {\n        this.id = id\n    }\n}\n")
+            print("Создан класс", cname + ".va")
+            return 0
+        }
+        file_write(argv[2], "# Vira\n\ni32 main() {\n    print(42)\n    return 0\n}\n")
+        print("Создан", argv[2])
+        return 0
+    }
+    if (cmd == "words") {
+        print("Ключевые слова: also, any, async, await, break, case, catch, class, clear, const, cont, cswitch, defer, dict, do, dyn, elif, else, explicit, false, fix, for, global, heap, if, implicit, in, import, interface, implements, let, list, lock, mall, match, module, new, object, operator, out, params, print, private, protected, ptr, pub, public, raw, read, readonly, reall, ref, return, scope, stack, static, str, string, struct, switch, this, threadlocal, throw, true, try, var, var_dyn_type, var_type, void, volatile, wait, weak, when, while, yield")
+        print("Типы: void, i1, bool, i8, i16, i24, i32, i48, i64, i96, i128, u8, u16, u24, u32, u48, u64, u96, u128, usize, isize, bi, float, double, decimal, bdecimal, char, str, string, ptr, dyn, list, dict, object, any, Thread, var_type, var_dyn_type, var_int, var_dyn_int")
+        print("Встроенные: print, read, typeof, mall, reall, clear, len, push, pop, resize, min, max, abs, swap, sqrt, floor, ceil, round, fabs, sin, cos, tan, log, exp, pow, str_to_i, str_to_f, str_split, str_join, str_trim, str_find, str_replace, str_to_upper, str_to_lower, rand, srand, time, exit, sort, map_*, dict_*, list_new, pq_*, tcp_connect, tcp_listen, tcp_accept, tcp_send, tcp_recv, tcp_close, http_get, http_post, http_reply, file_read, file_write, now_ms, sys_exec, remove_file, llvm_compile")
+        return 0
+    }
+    if (cmd == "test") {
+        if (argc >= 3) {
+            return run_test_file(argv[0], argv[2])
+        }
+        str tdir = "tests/"
+        if (len(file_read(tdir + "hello.lang")) == 0) { tdir = "" }
+        i64 t_start = now_ms()
+        i32 passed = 0
+        if (run_test_file(argv[0], tdir + "hello.lang") != 0) { print("Failed:", tdir + "hello.lang Passed:", passed); return 1 }
+        passed++
+        i32 ti = 1
+        while (ti <= 66) {
+            str tf = tdir + "t" + str_from_i64(ti) + ".lang"
+            if (run_test_file(argv[0], tf) != 0) {
+                print("Failed:", tf, "Passed:", passed)
+                return 1
+            }
+            passed++
+            ti++
+        }
+        i64 t_ms = now_ms() - t_start
+        print("Test Summary: Passed:", passed, "Failed: 0 (Time:", t_ms, "ms)")
+        return 0
+    }
+    str path = cmd
+    i32 do_run = 0
+    i32 arg_start = 2
+    if (cmd == "run" || cmd == "build") {
+        if (cmd == "run") { do_run = 1 }
+        if (argc >= 3 && argv[2][0] != 45) {
+            path = argv[2]
+            arg_start = 3
+        } else {
+            if (len(file_read("vira.proj")) > 0) { path = "vira.proj" }
+            elif (len(file_read("ct.proj")) > 0) { path = "ct.proj" }
+            elif (len(file_read("lang.proj")) > 0) { path = "lang.proj" }
+            elif (len(file_read("main.va")) > 0) { path = "main.va" }
+            elif (len(file_read("main.ce")) > 0) { path = "main.ce" }
+            elif (len(file_read("main.lang")) > 0) { path = "main.lang" }
+            else {
+                print("Error: no vira.proj, ct.proj or source file specified")
+                return 1
+            }
+            arg_start = 2
+        }
+    }
+    i32 opt_lvl = 0
+    i32 keep_ll = 0
+    i32 emit_obj = 0
+    str target_triple = ""
+    str out_override = ""
+    if (str_ends(path, ".proj") == 0 && str_ends(path, ".va") == 0 && str_ends(path, ".ce") == 0 && str_ends(path, ".lang") == 0) {
+        if (len(file_read(path + "/vira.proj")) > 0) { path = path + "/vira.proj" }
+        elif (len(file_read(path + "/ct.proj")) > 0) { path = path + "/ct.proj" }
+        elif (len(file_read(path + "/lang.proj")) > 0) { path = path + "/lang.proj" }
+    }
+    if (str_ends(path, ".proj") == 1) {
+        str ptxt = file_read(path)
+        if (len(ptxt) == 0) { print("Error: cannot read project", path); return 1 }
+        str pdir = get_dir(path)
+        str p_entry = "main.va"
+        str p_out = ""
+        dyn str[] plines = str_split(ptxt, "\n")
+        i32 pli = 0
+        while (pli < len(plines)) {
+            str ln = str_trim(plines[pli])
+            if (len(ln) > 6 && str_sub(ln, 0, 6) == "entry=") { p_entry = str_trim(str_sub(ln, 6, len(ln))) }
+            elif (len(ln) > 4 && str_sub(ln, 0, 4) == "out=") { p_out = str_trim(str_sub(ln, 4, len(ln))) }
+            elif (ln == "fast=1") { opt_lvl = 2 }
+            pli++
+        }
+        load_proj_deps(ptxt, pdir)
+        path = pdir + p_entry
+        if (len(p_out) > 0) { out_override = pdir + p_out }
+    }
+    i32 ai = arg_start
+    while (ai < argc) {
+        str a = argv[ai]
+        if (a == "--fast" || a == "--release") { opt_lvl = 2 }
+        elif (a == "--debug") { opt_lvl = 0 }
+        elif (a == "-c" && ai + 1 < argc) {
+            ai++
+            if (argv[ai] == "Release" || argv[ai] == "release") { opt_lvl = 2 }
+            elif (argv[ai] == "Debug" || argv[ai] == "debug") { opt_lvl = 0 }
+        }
+        elif (a == "-o" || a == "--out") {
+            ai++
+            if (ai < argc) { out_override = argv[ai] }
+        }
+        elif (a == "--emit-ll") { keep_ll = 1 }
+        elif (a == "--emit-obj") { emit_obj = 1 }
+        elif (a == "--target") {
+            ai++
+            if (ai < argc) { target_triple = argv[ai] }
+        }
+        ai++
+    }
+    i32 rc = compile_file(path, opt_lvl, keep_ll, target_triple, emit_obj, out_override)
+    if (rc != 0) { return rc }
+    if (do_run == 1 && keep_ll == 0 && emit_obj == 0) {
+        str run_bin = "./" + get_base(path)
+        if (len(out_override) > 0) {
+            if (out_override[0] == 47 || (len(out_override) > 1 && out_override[0] == 46 && out_override[1] == 47)) {
+                run_bin = out_override
+            } else {
+                run_bin = "./" + out_override
+            }
+        }
+        return sys_exec(run_bin)
+    }
+    return 0
+}
+
+module str_util {
+    pub str join_lines_fast(List<str> lines) {
+        i64 total = 0
+        i64 n = len(lines)
+        for i in 0..n {
+            total = total + len(lines[i]) + 1
+        }
+        i8* buf = mall(i8, total + 1)
+        i64 pos = 0
+        for i in 0..n {
+            str s = lines[i]
+            i64 sl = len(s)
+            i64 k = 0
+            while (k < sl) {
+                buf[pos] = s[k]
+                pos++
+                k++
+            }
+            buf[pos] = 10
+            pos++
+        }
+        buf[pos] = 0
+        return buf
+    }
+}
+
+module diagnostics {
+    pub Result<str, str> read_src(str path) {
+        str s = file_read(path)
+        if (len(s) == 0) {
+            return Err("Error: cannot read " + path)
+        }
+        return Ok(s)
+    }
+}

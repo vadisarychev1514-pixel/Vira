@@ -1,0 +1,27 @@
+# Тест деструкторов ~C() и using/Dispose
+
+global i32 dtor_cnt = 0
+
+class Res {
+    i32 id;
+    Res(i32 aid) { id = aid }
+    ~Res() { dtor_cnt += 1 }
+}
+
+class FileHandle {
+    i32 fd;
+    FileHandle(i32 afd) { fd = afd }
+    void Dispose() { dtor_cnt += 10 }
+}
+
+int main() {
+    {
+        Res r = Res(1)
+    }
+    using (var fh = FileHandle(3)) {
+        print(fh.fd)
+    }
+    print(dtor_cnt)
+    if (dtor_cnt != 11) { return 1 }
+    return 0
+}

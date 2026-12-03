@@ -1,0 +1,452 @@
+# === compiler/01_lexer.lang — Лексер: препроцессор (#include/import/#define) и токенизация. ===
+
+str resolve_import_src(str inc_p) {
+    str s = file_read(inc_p)
+    if (len(s) > 0) { return s }
+    if (len(cur_src_dir) > 0) {
+        s = file_read(cur_src_dir + inc_p)
+        if (len(s) > 0) { return s }
+    }
+    if (len(inc_p) >= 4 && str_sub(inc_p, 0, 4) == "std/") {
+        s = read_rt(inc_p)
+        if (len(s) > 0) { return s }
+        s = read_rt(inc_p + ".va")
+        if (len(s) > 0) { return s }
+        s = file_read("/home/vadim/.local/share/vira/" + inc_p)
+        if (len(s) > 0) { return s }
+        s = file_read("/home/vadim/.local/share/vira/" + inc_p + ".va")
+        if (len(s) > 0) { return s }
+        s = file_read("/home/vadim/Документы/CT/" + inc_p)
+        if (len(s) > 0) { return s }
+        s = file_read("/home/vadim/Документы/CT/" + inc_p + ".va")
+        if (len(s) > 0) { return s }
+    }
+    i32 pi = 0
+    while (pi < len(pkg_names)) {
+        str pn = pkg_names[pi]
+        str pd = pkg_dirs[pi]
+        if (inc_p == pn) {
+            s = file_read(pd + "/lib.va")
+            if (len(s) > 0) { return s }
+            s = file_read(pd + "/src/lib.va")
+            if (len(s) > 0) { return s }
+            s = file_read(pd + "/main.va")
+            if (len(s) > 0) { return s }
+        } elif (len(inc_p) > len(pn) + 1 && str_sub(inc_p, 0, len(pn) + 1) == pn + "/") {
+            str sub = str_sub(inc_p, len(pn) + 1, len(inc_p))
+            s = file_read(pd + "/" + sub)
+            if (len(s) > 0) { return s }
+            s = file_read(pd + "/" + sub + ".va")
+            if (len(s) > 0) { return s }
+        }
+        pi++
+    }
+    return ""
+}
+
+str preprocess(str src) {
+    if (str_find(src, "#define") < 0 && str_find(src, "#include") < 0 && str_find(src, "#if") < 0 && str_find(src, "import ") < 0) {
+        return src
+    }
+    dyn str[] lines = str_split(src, "\n")
+    dyn str[] out = []
+    dyn i32[] stk = []
+    i64 li = 0
+    while (li < len(lines)) {
+        str ln = lines[li]
+        str tr = str_trim(ln)
+        i32 active = 1
+        i64 si = 0
+        while (si < len(stk)) {
+            if (stk[si] == 0) { active = 0; break }
+            si++
+        }
+        if (len(tr) >= 6 && str_sub(tr, 0, 6) == "#endif") {
+            if (len(stk) > 0) { pop(stk) }
+        } elif (len(tr) >= 5 && str_sub(tr, 0, 5) == "#else") {
+            if (len(stk) > 0) {
+                i32 top = pop(stk)
+                if (top == 1) { push(stk, 0) } else { push(stk, 1) }
+            }
+        } elif (len(tr) >= 6 && str_sub(tr, 0, 6) == "#ifdef") {
+            str nm = str_trim(str_sub(tr, 6, len(tr)))
+            if (pp_find(nm) >= 0) { push(stk, 1) } else { push(stk, 0) }
+        } elif (len(tr) >= 4 && str_sub(tr, 0, 4) == "#if ") {
+            str cond = str_trim(str_sub(tr, 4, len(tr)))
+            i32 mi = pp_find(cond)
+            if (mi >= 0) { cond = pp_vals[mi] }
+            if (cond == "0" || cond == "false" || cond == "") { push(stk, 0) } else { push(stk, 1) }
+        } elif (active == 1 && len(tr) >= 8 && str_sub(tr, 0, 8) == "#define ") {
+            str rest = str_trim(str_sub(tr, 8, len(tr)))
+            i64 sp = str_find(rest, " ")
+            if (sp < 0) {
+                push(pp_names, rest); push(pp_vals, "1")
+            } else {
+                str nm = str_sub(rest, 0, sp)
+                str vl = str_trim(str_sub(rest, sp + 1, len(rest)))
+                push(pp_names, nm); push(pp_vals, vl)
+            }
+        } elif (active == 1 && (len(tr) >= 8 && str_sub(tr, 0, 8) == "#include" || (len(tr) >= 8 && str_sub(tr, 0, 7) == "import " && str_find(tr, "\"") >= 0))) {
+            i64 q1 = str_find(tr, "\"")
+            if (q1 >= 0) {
+                str rest = str_sub(tr, q1 + 1, len(tr))
+                i64 q2 = str_find(rest, "\"")
+                if (q2 >= 0) {
+                    str inc_p = str_sub(rest, 0, q2)
+                    if (is_in_list(imp_seen, inc_p) == 0) {
+                        push(imp_seen, inc_p)
+                        str inc_src = resolve_import_src(inc_p)
+                        if (len(inc_src) > 0) {
+                            push(out, preprocess(inc_src))
+                        }
+                    }
+                }
+            }
+        } elif (active == 1 && len(tr) > 7 && str_sub(tr, 0, 7) == "import " && str_find(tr, "\"") < 0) {
+            str mod_nm = str_trim(str_sub(tr, 7, len(tr)))
+            if (len(mod_nm) > 0 && mod_nm[len(mod_nm) - 1] == 59) {
+                mod_nm = str_trim(str_sub(mod_nm, 0, len(mod_nm) - 1))
+            }
+            if (mod_nm == "slow" || mod_nm == "future" || mod_nm == "__future__" || mod_nm == "gc" || mod_nm == "hyprland" || mod_nm == "pep8") {
+                push(out, ln)
+            } else {
+                str inc_p = "std/" + mod_nm + ".va"
+                str inc_src = resolve_import_src(inc_p)
+                if (len(inc_src) == 0) {
+                    inc_p = mod_nm + ".va"
+                    inc_src = resolve_import_src(inc_p)
+                }
+                if (len(inc_src) > 0) {
+                    if (is_in_list(imp_seen, inc_p) == 0) {
+                        push(imp_seen, inc_p)
+                        push(out, preprocess(inc_src))
+                    }
+                } else {
+                    push(out, ln)
+                }
+            }
+        } elif (active == 1) {
+            i32 k = 0
+            while (k < len(pp_names)) {
+                ln = str_replace(ln, pp_names[k], pp_vals[k])
+                k++
+            }
+            push(out, ln)
+        }
+        li++
+    }
+    return str_join(out, "\n")
+}
+
+void lex_append(str src) {
+    i64 i = 0
+    i64 n = len(src)
+    while (i < n) {
+        while (len(tk_line) < len(tk_kind)) { push(tk_line, cur_lex_line) }
+        i8 c = src[i]
+        if (c == 10) { cur_lex_line++ }
+        if (is_space(c) == 1) { i++; cont }
+        # Комментарии # и ###
+        if (c == 35) {
+            if (i + 2 < n && src[i + 1] == 35 && src[i + 2] == 35) {
+                i += 3
+                while (i + 2 < n && !(src[i] == 35 && src[i + 1] == 35 && src[i + 2] == 35)) {
+                    if (src[i] == 10) { cur_lex_line++ }
+                    i++
+                }
+                i += 3
+                cont
+            }
+            while (i < n && src[i] != 10) { i++ }
+            cont
+        }
+        # Числа (int и float)
+        if (is_digit(c) == 1) {
+            i64 j = i
+            i32 is_flt = 0
+            while (j < n && (is_digit(src[j]) == 1 || src[j] == 46)) {
+                if (src[j] == 46) {
+                    if (is_flt == 1) { break }
+                    if (j + 1 < n && src[j + 1] == 46) { break }
+                    is_flt = 1
+                }
+                j++
+            }
+            str num_s = str_sub(src, i, j)
+            if (j + 1 < n && src[j] == 95 && is_alpha(src[j + 1]) == 1) {
+                i64 k = j + 1
+                while (k < n && is_alnum(src[k]) == 1) { k++ }
+                str suf = str_sub(src, j + 1, k)
+                push(tk_kind, 3); push(tk_val, "__lit_" + suf)
+                push(tk_kind, 4); push(tk_val, "(")
+                if (is_flt == 1) { push(tk_kind, 5) } else { push(tk_kind, 1) }
+                push(tk_val, num_s)
+                push(tk_kind, 4); push(tk_val, ")")
+                i = k
+                cont
+            }
+            if (is_flt == 1) {
+                push(tk_kind, 5)
+            } else {
+                push(tk_kind, 1)
+            }
+            push(tk_val, num_s)
+            i = j
+            cont
+        }
+        # Символьные литералы 'a', '\n', '\0'
+        if (c == 39) {
+            if (i + 3 < n && src[i + 1] == 92 && src[i + 3] == 39) {
+                i8 esc = src[i + 2]
+                i64 cv = esc
+                if (esc == 110) { cv = 10 }
+                elif (esc == 116) { cv = 9 }
+                elif (esc == 114) { cv = 13 }
+                elif (esc == 48) { cv = 0 }
+                elif (esc == 39) { cv = 39 }
+                elif (esc == 92) { cv = 92 }
+                push(tk_kind, 6)
+                push(tk_val, str_from_i64(cv))
+                i += 4
+                cont
+            }
+            if (i + 2 < n && src[i + 1] != 92 && src[i + 2] == 39) {
+                i64 cv = src[i + 1]
+                push(tk_kind, 6)
+                push(tk_val, str_from_i64(cv))
+                i += 3
+                cont
+            }
+        }
+        # lifetime 'a (пропускаем)
+        if (c == 39 && i + 1 < n && is_alpha(src[i + 1]) == 1) {
+            i++
+            while (i < n && is_alnum(src[i]) == 1) { i++ }
+            cont
+        }
+        # f-строки f"..." / $"..."
+        if ((c == 102 || c == 36) && i + 1 < n && src[i + 1] == 34) {
+            i += 2
+            push(tk_kind, 4); push(tk_val, "(")
+            i8* buf = mall(i8, 4096)
+            i64 bidx = 0
+            i32 has_part = 0
+            while (i < n && src[i] != 34) {
+                if (src[i] == 123) {
+                    if (i + 1 < n && src[i + 1] == 123) {
+                        buf[bidx] = 123; bidx++; i += 2; cont
+                    }
+                    if (bidx > 0) {
+                        buf[bidx] = 0
+                        if (has_part == 1) { push(tk_kind, 4); push(tk_val, "+") }
+                        push(tk_kind, 2); push(tk_val, buf)
+                        has_part = 1
+                        buf = mall(i8, 4096); bidx = 0
+                    }
+                    i++
+                    i64 estart = i
+                    i32 bd = 1
+                    while (i < n && bd > 0) {
+                        if (src[i] == 123) { bd++ }
+                        elif (src[i] == 125) { bd-- }
+                        if (bd > 0) { i++ }
+                    }
+                    str esrc = str_sub(src, estart, i)
+                    if (i < n && src[i] == 125) { i++ }
+                    if (has_part == 1) { push(tk_kind, 4); push(tk_val, "+") }
+                    push(tk_kind, 3); push(tk_val, "__tostr")
+                    push(tk_kind, 4); push(tk_val, "(")
+                    lex_append(esrc)
+                    push(tk_kind, 4); push(tk_val, ")")
+                    has_part = 1
+                } elif (src[i] == 125 && i + 1 < n && src[i + 1] == 125) {
+                    buf[bidx] = 125; bidx++; i += 2
+                } elif (src[i] == 92 && i + 1 < n) {
+                    i8 esc = src[i + 1]
+                    if (esc == 110) { buf[bidx] = 10 }
+                    elif (esc == 116) { buf[bidx] = 9 }
+                    elif (esc == 114) { buf[bidx] = 13 }
+                    elif (esc == 34) { buf[bidx] = 34 }
+                    elif (esc == 92) { buf[bidx] = 92 }
+                    else { buf[bidx] = esc }
+                    bidx++; i += 2
+                } else {
+                    buf[bidx] = src[i]; bidx++; i++
+                }
+            }
+            if (bidx > 0 || has_part == 0) {
+                buf[bidx] = 0
+                if (has_part == 1) { push(tk_kind, 4); push(tk_val, "+") }
+                push(tk_kind, 2); push(tk_val, buf)
+            }
+            push(tk_kind, 4); push(tk_val, ")")
+            if (i < n && src[i] == 34) { i++ }
+            cont
+        }
+        # Raw-строки @"..." без экранирования
+        if (c == 64 && i + 1 < n && src[i + 1] == 34) {
+            i += 2
+            i64 bcap = 4096
+            i8* buf = mall(i8, bcap)
+            i64 bidx = 0
+            while (i < n && src[i] != 34) {
+                if (bidx + 4 >= bcap) {
+                    bcap = bcap * 2
+                    buf = reall(buf, bcap)
+                }
+                if (src[i] == 10) { cur_lex_line++ }
+                buf[bidx] = src[i]
+                bidx++
+                i++
+            }
+            buf[bidx] = 0
+            push(tk_kind, 2)
+            push(tk_val, buf)
+            if (i < n) { i++ }
+            cont
+        }
+        # Многострочные raw-строки """...""" без экранирования
+        if (c == 34 && i + 2 < n && src[i + 1] == 34 && src[i + 2] == 34) {
+            i += 3
+            i64 bcap = 4096
+            i8* buf = mall(i8, bcap)
+            i64 bidx = 0
+            while (i < n) {
+                if (i + 2 < n && src[i] == 34 && src[i + 1] == 34 && src[i + 2] == 34) { break }
+                if (bidx + 4 >= bcap) {
+                    bcap = bcap * 2
+                    buf = reall(buf, bcap)
+                }
+                if (src[i] == 10) { cur_lex_line++ }
+                buf[bidx] = src[i]
+                bidx++
+                i++
+            }
+            buf[bidx] = 0
+            push(tk_kind, 2)
+            push(tk_val, buf)
+            if (i + 2 < n) { i += 3 }
+            cont
+        }
+        # Строки "..." с декодированием escape-последовательностей
+        if (c == 34) {
+            i++
+            i64 bcap = 4096
+            i8* buf = mall(i8, bcap)
+            i64 bidx = 0
+            while (i < n && src[i] != 34) {
+                if (bidx + 4 >= bcap) {
+                    bcap = bcap * 2
+                    buf = reall(buf, bcap)
+                }
+                if (src[i] == 92 && i + 1 < n) {
+                    i8 esc = src[i + 1]
+                    if (esc == 110) { buf[bidx] = 10 }
+                    elif (esc == 116) { buf[bidx] = 9 }
+                    elif (esc == 114) { buf[bidx] = 13 }
+                    elif (esc == 34) { buf[bidx] = 34 }
+                    elif (esc == 92) { buf[bidx] = 92 }
+                    else { buf[bidx] = esc }
+                    bidx++
+                    i += 2
+                } else {
+                    buf[bidx] = src[i]
+                    bidx++
+                    i++
+                }
+            }
+            buf[bidx] = 0
+            push(tk_kind, 2)
+            push(tk_val, buf)
+            i++
+            cont
+        }
+        # Идентификаторы
+        if (is_alpha(c) == 1) {
+            i64 j = i
+            while (j < n && is_alnum(src[j]) == 1) { j++ }
+            push(tk_kind, 3)
+            push(tk_val, str_sub(src, i, j))
+            i = j
+            cont
+        }
+        # Трёхсимвольные операторы ..= и >>>
+        if (i + 2 < n && src[i] == 46 && src[i + 1] == 46 && src[i + 2] == 61) {
+            push(tk_kind, 4)
+            push(tk_val, "..=")
+            i += 3
+            cont
+        }
+        if (i + 2 < n && src[i] == 62 && src[i + 1] == 62 && src[i + 2] == 62) {
+            push(tk_kind, 4)
+            push(tk_val, ">>>")
+            i += 3
+            cont
+        }
+        # Двухсимвольные операторы
+        if (i + 1 < n) {
+            str two = str_sub(src, i, i + 2)
+            if (two == "==" || two == "!=" || two == "<=" || two == ">=" || two == "&&" || two == "||" || two == "++" || two == "--" || two == "+=" || two == "-=" || two == "*=" || two == "/=" || two == "->" || two == "=>" || two == "??" || two == "?." || two == "<<" || two == ">>" || two == "**" || two == "..") {
+                push(tk_kind, 4)
+                push(tk_val, two)
+                i += 2
+                cont
+            }
+        }
+        push(tk_kind, 4)
+        push(tk_val, str_sub(src, i, i + 1))
+        i++
+    }
+    while (len(tk_line) < len(tk_kind)) { push(tk_line, cur_lex_line) }
+}
+
+void lex_src_raw(str src) {
+    while (len(tk_kind) > 0) { pop(tk_kind) }
+    while (len(tk_val) > 0) { pop(tk_val) }
+    while (len(tk_line) > 0) { pop(tk_line) }
+    tk_pos = 0
+    cur_lex_line = 1
+    lex_append(src)
+    push(tk_kind, 0)
+    push(tk_val, "")
+    push(tk_line, cur_lex_line)
+}
+
+void lex_src(str src) {
+    while (len(imp_seen) > 0) { pop(imp_seen) }
+    src = preprocess(src)
+    lex_src_raw(src)
+}
+
+i32 pk_kind(i32 k) {
+    if (tk_pos + k < 0 || tk_pos + k >= len(tk_kind)) { return 0 }
+    return tk_kind[tk_pos + k]
+}
+
+str pk_val(i32 k) {
+    if (tk_pos + k < 0 || tk_pos + k >= len(tk_val)) { return "" }
+    return tk_val[tk_pos + k]
+}
+
+i32 at(str v) {
+    if (pk_kind(0) == 2) { return 0 }
+    if (pk_val(0) == v) { return 1 }
+    return 0
+}
+
+i32 accept(str v) {
+    if (at(v) == 1) {
+        tk_pos++
+        return 1
+    }
+    return 0
+}
+
+void expect(str v) {
+    if (accept(v) == 0) {
+        parse_errs++
+        i32 ln = 1
+        if (tk_pos < len(tk_line)) { ln = tk_line[tk_pos] }
+        print("Syntax error: expected", v, "got", pk_val(0), "at line", ln)
+    }
+}

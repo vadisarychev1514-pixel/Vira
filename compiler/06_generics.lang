@@ -1,0 +1,335 @@
+# === compiler/06_generics.lang — Дженерики: мономорфизация классов/функций, where-ограничения. ===
+
+i32 fn_has_yield() {
+    i32 sv = tk_pos
+    if (at("{") == 0) { return 0 }
+    i32 d = 1; tk_pos++
+    i32 found = 0
+    while (d > 0 && pk_kind(0) != 0) {
+        if (at("{") == 1) { d++ }
+        elif (at("}") == 1) { d-- }
+        elif (at("yield") == 1) { found = 1 }
+        tk_pos++
+    }
+    tk_pos = sv
+    return found
+}
+
+i32 type_satisfies_iface(str targ, str iface) {
+    if (len(targ) > 1 && targ[0] == 37) {
+        str cn = str_sub(targ, 1, len(targ))
+        i32 i = 0
+        while (i < len(cls_if_cls)) {
+            if (cls_if_cls[i] == cn && cls_if_nm[i] == iface) { return 1 }
+            i++
+        }
+        return 0
+    }
+    if (int_bits(targ) > 0 || is_flt_ty(targ) == 1) {
+        if (iface == "IComparable" || iface == "IEquatable" || iface == "IAddable" || iface == "IPrintable" || iface == "INumeric") { return 1 }
+    }
+    if (targ == "i8*") {
+        if (iface == "IComparable" || iface == "IEquatable" || iface == "IAddable" || iface == "IPrintable") { return 1 }
+    }
+    return 0
+}
+
+void check_gen_where(str wc, dyn str[] gpars, dyn str[] targs) {
+    if (len(wc) == 0) { return }
+    dyn str[] items = str_split(wc, ",")
+    i32 ii = 0
+    while (ii < len(items)) {
+        str it = items[ii]
+        i64 col = str_find(it, ":")
+        if (col > 0) {
+            str tp = str_sub(it, 0, col)
+            str iface = str_sub(it, col + 1, len(it))
+            i32 pi = 0
+            while (pi < len(gpars) && pi < len(targs)) {
+                if (gpars[pi] == tp) {
+                    if (type_satisfies_iface(targs[pi], iface) == 0) {
+                        parse_errs++
+                        print("Error: type", targs[pi], "does not satisfy constraint", iface)
+                    }
+                }
+                pi++
+            }
+        }
+        ii++
+    }
+}
+
+str ensure_gen_cls(str bname, dyn str[] targs) {
+    str mname = bname + "__"
+    i32 ti = 0
+    while (ti < len(targs)) {
+        if (ti > 0) { mname = mname + "_" }
+        mname = mname + mangle_ty(targs[ti])
+        ti++
+    }
+    if (find_struct(mname) >= 0) { return mname }
+    i32 gidx = find_gen_cls(bname)
+    if (gidx < 0) { return bname }
+    dyn str[] gpars = str_split(gen_cls_params[gidx], ",")
+    check_gen_where(gen_cls_where[gidx], gpars, targs)
+    i32 sv_sub = len(gen_sub_k)
+    i32 pi = 0
+    while (pi < len(gpars) && pi < len(targs)) {
+        push(gen_sub_k, gpars[pi]); push(gen_sub_v, targs[pi])
+        pi++
+    }
+    i32 sv_tk = tk_pos
+    str sv_cls = cur_class
+    str sv_ret = cur_ret_ty
+    i32 sv_term = blk_term
+    i32 sv_in = in_gen_inst
+    dyn str[] sv_vn = []; dyn str[] sv_vr = []; dyn str[] sv_vt = []
+    dyn i32[] sv_v2 = []; dyn i32[] sv_vd = []; dyn str[] sv_ve = []
+    while (len(var_names) > 0) {
+        push(sv_vn, var_names[len(var_names) - 1]); pop(var_names)
+        push(sv_vr, var_regs[len(var_regs) - 1]); pop(var_regs)
+        push(sv_vt, var_tys[len(var_tys) - 1]); pop(var_tys)
+        push(sv_v2, var_is_2d[len(var_is_2d) - 1]); pop(var_is_2d)
+        push(sv_vd, var_is_dyn[len(var_is_dyn) - 1]); pop(var_is_dyn)
+        push(sv_ve, var_elem_tys[len(var_elem_tys) - 1]); pop(var_elem_tys)
+    }
+
+    # Pass 1 по телу шаблонного класса: собираем поля и сигнатуры методов
+    tk_pos = gen_cls_start[gidx]
+    expect("{")
+    str flist = ""
+    i32 fi = 0
+    while (at("}") == 0 && pk_kind(0) != 0) {
+        accept("public"); accept("private"); accept("protected"); accept("readonly")
+        if (pk_val(0) == bname && pk_val(1) == "(") {
+            tk_pos += 2
+            i32 argc = 0
+            while (at(")") == 0 && pk_kind(0) != 0) {
+                dyn str[] cel = []; parse_ty_str(cel); tk_pos++
+                argc++; if (accept(",") == 0) { break }
+            }
+            expect(")")
+            push(fn_rets, "%" + mname); push(fn_names, mname + "__ctor_" + str_from_i64(argc))
+            if (at("{") == 1) {
+                i32 d = 1; tk_pos++
+                while (d > 0 && pk_kind(0) != 0) {
+                    if (at("{") == 1) { d++ }
+                    if (at("}") == 1) { d-- }
+                    tk_pos++
+                }
+            }
+            cont
+        }
+        dyn str[] fel = []
+        str fty = parse_ty_str(fel)
+        if (fty == "dynarr") { fty = "ptr" }
+        str fnm = pk_val(0); tk_pos++
+        if (accept("(") == 1) {
+            push(fn_rets, fty); push(fn_names, mname + "__" + fnm)
+            while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+            expect(")")
+            if (at("{") == 1) {
+                i32 d = 1; tk_pos++
+                while (d > 0 && pk_kind(0) != 0) {
+                    if (at("{") == 1) { d++ }
+                    if (at("}") == 1) { d-- }
+                    tk_pos++
+                }
+            }
+        } else {
+            accept(";")
+            push(fld_st, mname); push(fld_nm, fnm); push(fld_ty, fty); push(fld_idx, fi)
+            if (fi > 0) { flist = flist + ", " }
+            flist = flist + fty
+            fi++
+        }
+    }
+    push(st_names, mname); push(st_raw, 1); push(st_base, "")
+    push(st_llvm, "{ " + flist + " }")
+
+    # Pass 2 по телу шаблонного класса: генерируем конструкторы и методы в gen_ir
+    in_gen_inst = 1
+    cur_class = mname
+    tk_pos = gen_cls_start[gidx]
+    expect("{")
+    while (at("}") == 0 && pk_kind(0) != 0) {
+        accept("public"); accept("private"); accept("protected"); accept("readonly")
+        if (pk_val(0) == bname && pk_val(1) == "(") {
+            tk_pos += 2
+            dyn str[] p_tys = []; dyn str[] p_nms = []
+            str plist = ""
+            while (at(")") == 0 && pk_kind(0) != 0) {
+                dyn str[] pel = []
+                str pt = parse_ty_str(pel); if (pt == "dynarr") { pt = "ptr" }
+                str pn = pk_val(0); tk_pos++
+                if (len(plist) > 0) { plist = plist + ", " }
+                plist = plist + pt + " %" + pn
+                push(p_tys, pt); push(p_nms, pn)
+                if (accept(",") == 0) { break }
+            }
+            expect(")")
+            emit("define dso_local %" + mname + " @" + mname + "__ctor_" + str_from_i64(len(p_nms)) + "(" + plist + ") {")
+            emit("entry:")
+            emit("  %this = alloca %" + mname)
+            str ta0 = fresh_tmp(); emit("  %" + ta0 + " = alloca ptr")
+            emit("  store ptr %this, ptr %" + ta0)
+            cur_ret_ty = "void"; blk_term = 0
+            while (len(var_names) > 0) { pop(var_names); pop(var_regs); pop(var_tys); pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys) }
+            push(var_names, "this"); push(var_regs, ta0); push(var_tys, "%" + mname + "*"); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+            i32 ki = 0
+            while (ki < len(p_nms)) {
+                str pa = fresh_tmp(); emit("  %" + pa + " = alloca " + p_tys[ki])
+                emit("  store " + p_tys[ki] + " %" + p_nms[ki] + ", ptr %" + pa)
+                push(var_names, p_nms[ki]); push(var_regs, pa); push(var_tys, p_tys[ki]); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+                ki++
+            }
+            gen_block()
+            str rv = fresh_tmp(); emit("  %" + rv + " = load %" + mname + ", ptr %this")
+            emit("  ret %" + mname + " %" + rv)
+            emit("}")
+            cont
+        }
+        dyn str[] mel = []
+        str rty = parse_ty_str(mel); if (rty == "dynarr") { rty = "ptr" }
+        str mfn = pk_val(0); tk_pos++
+        if (accept("(") == 1) {
+            dyn str[] p_tys = []; dyn str[] p_nms = []
+            str plist = "ptr %this"
+            while (at(")") == 0 && pk_kind(0) != 0) {
+                dyn str[] pel = []
+                str pt = parse_ty_str(pel); if (pt == "dynarr") { pt = "ptr" }
+                str pn = pk_val(0); tk_pos++
+                plist = plist + ", " + pt + " %" + pn
+                push(p_tys, pt); push(p_nms, pn)
+                if (accept(",") == 0) { break }
+            }
+            expect(")")
+            emit("define dso_local " + rty + " @" + mname + "__" + mfn + "(" + plist + ") {")
+            emit("entry:")
+            str ta0 = fresh_tmp(); emit("  %" + ta0 + " = alloca ptr")
+            emit("  store ptr %this, ptr %" + ta0)
+            cur_ret_ty = rty; blk_term = 0
+            while (len(var_names) > 0) { pop(var_names); pop(var_regs); pop(var_tys); pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys) }
+            push(var_names, "this"); push(var_regs, ta0); push(var_tys, "%" + mname + "*"); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+            i32 ki = 0
+            while (ki < len(p_nms)) {
+                str pa = fresh_tmp(); emit("  %" + pa + " = alloca " + p_tys[ki])
+                emit("  store " + p_tys[ki] + " %" + p_nms[ki] + ", ptr %" + pa)
+                push(var_names, p_nms[ki]); push(var_regs, pa); push(var_tys, p_tys[ki]); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+                ki++
+            }
+            gen_block()
+            if (blk_term == 0) {
+                if (rty == "void") { emit("  ret void") }
+                elif (rty == "ptr" || rty == "i8*") { emit("  ret " + rty + " null") }
+                elif (rty == "double" || rty == "float") { emit("  ret " + rty + " 0.0") }
+                else { emit("  ret " + rty + " 0") }
+            }
+            emit("}")
+        } else {
+            accept(";")
+        }
+    }
+
+    while (len(var_names) > 0) { pop(var_names); pop(var_regs); pop(var_tys); pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys) }
+    while (len(sv_vn) > 0) {
+        push(var_names, sv_vn[len(sv_vn) - 1]); pop(sv_vn)
+        push(var_regs, sv_vr[len(sv_vr) - 1]); pop(sv_vr)
+        push(var_tys, sv_vt[len(sv_vt) - 1]); pop(sv_vt)
+        push(var_is_2d, sv_v2[len(sv_v2) - 1]); pop(sv_v2)
+        push(var_is_dyn, sv_vd[len(sv_vd) - 1]); pop(sv_vd)
+        push(var_elem_tys, sv_ve[len(sv_ve) - 1]); pop(sv_ve)
+    }
+    while (len(gen_sub_k) > sv_sub) { pop(gen_sub_k); pop(gen_sub_v) }
+    tk_pos = sv_tk; cur_class = sv_cls; cur_ret_ty = sv_ret; blk_term = sv_term; in_gen_inst = sv_in
+    return mname
+}
+
+str ensure_gen_fn(str bname, dyn str[] targs) {
+    str mname = bname + "__"
+    i32 ti = 0
+    while (ti < len(targs)) {
+        if (ti > 0) { mname = mname + "_" }
+        mname = mname + mangle_ty(targs[ti])
+        ti++
+    }
+    if (find_fn_exists(mname) == 1) { return mname }
+    i32 gidx = find_gen_fn(bname)
+    if (gidx < 0) { return bname }
+    dyn str[] gpars = str_split(gen_fn_params[gidx], ",")
+    check_gen_where(gen_fn_where[gidx], gpars, targs)
+    i32 sv_sub = len(gen_sub_k)
+    i32 pi = 0
+    while (pi < len(gpars) && pi < len(targs)) {
+        push(gen_sub_k, gpars[pi]); push(gen_sub_v, targs[pi])
+        pi++
+    }
+    i32 sv_tk = tk_pos; str sv_ret = cur_ret_ty; i32 sv_term = blk_term; i32 sv_in = in_gen_inst
+    dyn str[] sv_vn = []; dyn str[] sv_vr = []; dyn str[] sv_vt = []
+    dyn i32[] sv_v2 = []; dyn i32[] sv_vd = []; dyn str[] sv_ve = []
+    while (len(var_names) > 0) {
+        push(sv_vn, var_names[len(var_names) - 1]); pop(var_names)
+        push(sv_vr, var_regs[len(var_regs) - 1]); pop(var_regs)
+        push(sv_vt, var_tys[len(var_tys) - 1]); pop(var_tys)
+        push(sv_v2, var_is_2d[len(var_is_2d) - 1]); pop(var_is_2d)
+        push(sv_vd, var_is_dyn[len(var_is_dyn) - 1]); pop(var_is_dyn)
+        push(sv_ve, var_elem_tys[len(var_elem_tys) - 1]); pop(var_elem_tys)
+    }
+
+    tk_pos = gen_fn_start[gidx]
+    dyn str[] rel = []
+    str rty = parse_ty_str(rel); if (rty == "dynarr") { rty = "ptr" }
+    tk_pos++
+    expect("<")
+    while (pk_val(0) != ">" && pk_kind(0) != 0) { tk_pos++ }
+    expect(">")
+    expect("(")
+    dyn str[] p_tys = []; dyn str[] p_nms = []; dyn str[] p_etys = []
+    str plist = ""
+    while (at(")") == 0 && pk_kind(0) != 0) {
+        dyn str[] pel = []
+        str pt = parse_ty_str(pel); if (pt == "dynarr") { pt = "ptr" }
+        str pn = pk_val(0); tk_pos++
+        if (len(plist) > 0) { plist = plist + ", " }
+        plist = plist + pt + " %" + pn
+        push(p_tys, pt); push(p_nms, pn); push(p_etys, pel[0])
+        if (accept(",") == 0) { break }
+    }
+    expect(")")
+    while (at("{") == 0 && pk_kind(0) != 0) { tk_pos++ }
+    push(fn_rets, rty); push(fn_names, mname)
+    in_gen_inst = 1
+    emit("define dso_local " + rty + " @" + mname + "(" + plist + ") {")
+    emit("entry:")
+    cur_ret_ty = rty; blk_term = 0
+    i32 ki = 0
+    while (ki < len(p_nms)) {
+        str pa = fresh_tmp(); emit("  %" + pa + " = alloca " + p_tys[ki])
+        emit("  store " + p_tys[ki] + " %" + p_nms[ki] + ", ptr %" + pa)
+        push(var_names, p_nms[ki]); push(var_regs, pa); push(var_tys, p_tys[ki])
+        if (p_etys[ki] != "") { push(var_is_2d, 0); push(var_is_dyn, 1) } else { push(var_is_2d, 0); push(var_is_dyn, 0) }
+        push(var_elem_tys, p_etys[ki])
+        ki++
+    }
+    gen_block()
+    if (blk_term == 0) {
+        if (rty == "void") { emit("  ret void") }
+        elif (rty == "ptr" || rty == "i8*") { emit("  ret " + rty + " null") }
+        elif (rty == "double" || rty == "float") { emit("  ret " + rty + " 0.0") }
+        else { emit("  ret " + rty + " 0") }
+    }
+    emit("}")
+
+    while (len(var_names) > 0) { pop(var_names); pop(var_regs); pop(var_tys); pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys) }
+    while (len(sv_vn) > 0) {
+        push(var_names, sv_vn[len(sv_vn) - 1]); pop(sv_vn)
+        push(var_regs, sv_vr[len(sv_vr) - 1]); pop(sv_vr)
+        push(var_tys, sv_vt[len(sv_vt) - 1]); pop(sv_vt)
+        push(var_is_2d, sv_v2[len(sv_v2) - 1]); pop(sv_v2)
+        push(var_is_dyn, sv_vd[len(sv_vd) - 1]); pop(sv_vd)
+        push(var_elem_tys, sv_ve[len(sv_ve) - 1]); pop(sv_ve)
+    }
+    while (len(gen_sub_k) > sv_sub) { pop(gen_sub_k); pop(gen_sub_v) }
+    tk_pos = sv_tk; cur_ret_ty = sv_ret; blk_term = sv_term; in_gen_inst = sv_in
+    return mname
+}

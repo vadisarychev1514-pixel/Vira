@@ -1,0 +1,18 @@
+# Тест индексатора this[i]
+
+class Squares {
+    i32 scale;
+    Squares(i32 s) { scale = s }
+
+    i32 this[i32 idx] {
+        return idx * idx * scale
+    }
+}
+
+int main() {
+    Squares sq = Squares(2)
+    i32 v = sq[5]
+    print(sq[3], v)
+    if (sq[3] != 18 || v != 50) { return 1 }
+    return 0
+}

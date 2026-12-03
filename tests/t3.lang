@@ -1,0 +1,27 @@
+struct P { i24 a; i24 b; i16 c; }   # packed -> 64 бита
+raw struct H { i32 magic; i16 ver; i8 flags; }
+
+int main() {
+    P p = [1, 2, 3]
+    print(p.a + p.b + p.c)
+
+    dyn x = 5
+    print(x)
+    x = 2.5
+    print(x)
+
+    var_type y = 100
+    print(y)
+
+    i32* q = mall(i32, 3)
+    q[0] = 7
+    q[1] = 8
+    q[2] = 9
+    i32 sum = 0
+    for i in (i32 i = 0; i < 3; i++) {
+        sum += q[i]
+    }
+    print(sum)
+    clear(q)
+    return 0
+}
