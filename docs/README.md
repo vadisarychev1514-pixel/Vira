@@ -2,7 +2,7 @@
 
 Репозиторий объединяет два варианта:
 - **Vira (ветка `CE`, расширение `.va`)** — чистый язык **Vira** с быстрой установкой (`install.sh`), примером `hello.va` и расширением VS Code.
-- **LANG (ветка `LANG`, расширение `.lang`)** — расширенная версия и полный исходный код self-hosted компилятора (`langc.lang` + `compiler/`), `llvm_bridge.cpp`, рантаймы и 68 тестов.
+- **LANG (ветка `LANG`, расширение `.lang`)** — расширенная версия и полный исходный код self-hosted компилятора (`langc.lang` + `compiler/`), `llvm_bridge.cpp`, рантаймы и 69 тестов.
 
 100% self-hosted компилятор языка LANG CONC / CT (C Tetra). Написан на самом языке (`langc.lang`), генерирует LLVM IR в памяти и собирает нативные бинарники через встроенные **LLVM 19 + LLD** без внешнего `clang` и Python.
 
@@ -69,7 +69,7 @@ LANG/
 | Типы | `void`, `bool`/`i1`, `i8 i16 i24 i32 i48 i64 i96 i128`, `bi` (произвольная точность), `float`, `double`, `decimal`, `bdecimal`, `char`, `str`/`string`, `ptr`, `dyn`, `object`/`any`, `list`, `dict`, `Thread`, `T?` (nullable) |
 | Переменные и память | `const`, `global`, `stack`, `heap`, `scope` (RAII), `fix`, `readonly`, `static readonly`, `volatile`, `threadlocal`, `weak`, `using` / `IDisposable`, `mall`/`reall`/`clear`, `ref`/`out`/`in`, `unsafe`/`fixed`/`stackalloc` |
 | ООП и типы данных | `class`, `struct` (packed), `raw struct` (C-ABI), `interface`/`implements`, `abstract`/`sealed`, `partial class`, `record` + `{ get; init; }` + `with { ... }`, `enum`, `union`, наследование `: Base` + `: this(...)`/`: base(...)`, конструкторы и `~Dtor()`, `static C()`, перегрузка операторов, индексаторы `this[...]`, `implicit`/`explicit operator`, `new { ... }` |
-| Функциональное и LINQ | Лямбды, замыкания, `delegate`/`event` (`+=`/`-=`), extension-методы (`this T x`), `.where()`, `.select()`, `.sum()`, `.count()`, `match` / `switch`-выражения, кортежи + `let (a, b) = ...`, `params`, optional/named аргументы, **перегрузка функций по типам аргументов** |
+| Функциональное и LINQ | Лямбды, замыкания, `delegate`/`event` (`+=`/`-=`), extension-методы (`this T x`), `.where()`, `.select()`, `.sum()`, `.count()`, `match` / `switch`-выражения, кортежи + `let (a, b) = ...`, `params`, optional/named аргументы, **перегрузка функций по типам аргументов**, **операторы на верхнем уровне** (неявный `main`) |
 | Поток и асинхронность | `if/elif/else`, `also if`, `switch`/`cswitch`, `while`, `do while`, `for`, `foreach` (`for x in arr`, `for k, v in dict`, `range(n)`), `try`/`catch`/`throw`, `async`/`await` (pthread), `yield`, `Thread` (`start`/`join`), `lock (obj) { }`, `checked`/`unchecked` |
 | Метапрограммирование | Атрибуты `[Attr]`, `typeof(x).name`, `get_fields()`, `nameof()`, `sizeof()`, `default`, препроцессор `#define`/`#if`/`#ifdef`/`#else`/`#endif`/`#include`, пользовательские литералы (`100_K`, `1.5_m`) |
 | Стандартная библиотека | Математические (`sqrt`, `pow`, `sin`, `cos`, ...), строковые (`str_split`, `str_join`, `str_trim`, `str_find`, `str_replace`, `str_to_upper`, `str_to_lower`), `map_*`, `dict_*`, `list_new`, `pq_*`, `file_read`/`file_write`, `sort`, `now_ms`, `sys_exec` |

@@ -208,6 +208,9 @@ global dyn str[] ovl_args = []
 global dyn i32[] ovl_p0 = []
 global dyn i32[] ovl_np = []
 global str cur_fn_sym = ""
+global dyn str[] top_ir = []
+global i32 ir_target = 0
+global i32 main_body_pos = -1
 
 global dyn str[] priv_members = []
 
@@ -393,7 +396,13 @@ str fresh_lbl(str p) {
 }
 
 void emit(str s) {
-    if (in_gen_inst == 1) { push(gen_ir, s) } else { push(ir, s) }
+    if (ir_target == 1) {
+        push(top_ir, s)
+    } elif (in_gen_inst == 1) {
+        push(gen_ir, s)
+    } else {
+        push(ir, s)
+    }
 }
 
 str ch_to_str(i8 c) {

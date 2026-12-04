@@ -1,5 +1,51 @@
 # === compiler/07_parser.lang — Парсер программы: двухпроходный обход (сигнатуры -> тела). ===
 
+void emit_globals_init() {
+    i32 gi = 0
+    while (gi < len(g_names)) {
+        if (g_is_dyn[gi] == 1) {
+            str ety = g_elem_tys[gi]
+            str szp = fresh_tmp()
+            emit("  %" + szp + " = getelementptr inbounds " + ety + ", ptr null, i32 1")
+            str szi = fresh_tmp()
+            emit("  %" + szi + " = ptrtoint ptr %" + szp + " to i64")
+            str hdr = fresh_tmp()
+            emit("  %" + hdr + " = call ptr @__dynarr_new(i64 %" + szi + ", i64 4)")
+            emit("  store ptr %" + hdr + ", ptr @" + g_names[gi])
+        } elif (g_init_pos[gi] >= 0) {
+            i32 sv = tk_pos
+            tk_pos = g_init_pos[gi]
+            str ge = gen_expr()
+            tk_pos = sv
+            str gv = cast_val(res_val(ge), res_ty(ge), g_tys[gi])
+            emit("  store " + g_tys[gi] + " " + gv + ", ptr @" + g_names[gi])
+        }
+        gi++
+    }
+    i32 sci = 0
+    while (sci < len(static_ctors)) {
+        emit("  call void @" + static_ctors[sci] + "()")
+        sci++
+    }
+}
+
+i32 is_decl_start() {
+    if (pk_kind(0) == 0) { return 1 }
+    if (is_fn_def() == 1) { return 1 }
+    if (at("class") == 1) { return 1 }
+    if (at("struct") == 1) { return 1 }
+    if (at("enum") == 1) { return 1 }
+    if (at("interface") == 1) { return 1 }
+    if (at("global") == 1) { return 1 }
+    if (at("const") == 1) { return 1 }
+    if (at("threadlocal") == 1) { return 1 }
+    if (at("import") == 1) { return 1 }
+    if (at("module") == 1) { return 1 }
+    if (at("extern") == 1) { return 1 }
+    if (at("delegate") == 1) { return 1 }
+    return 0
+}
+
 i32 is_fn_def() {
     i32 sv0 = tk_pos
     if (accept("implicit") == 1 || accept("explicit") == 1) {
@@ -1178,32 +1224,8 @@ void compile_prog() {
                 pi++
             }
             if (fname == "main") {
-                i32 gi = 0
-                while (gi < len(g_names)) {
-                    if (g_is_dyn[gi] == 1) {
-                        str ety = g_elem_tys[gi]
-                        str szp = fresh_tmp()
-                        emit("  %" + szp + " = getelementptr inbounds " + ety + ", ptr null, i32 1")
-                        str szi = fresh_tmp()
-                        emit("  %" + szi + " = ptrtoint ptr %" + szp + " to i64")
-                        str hdr = fresh_tmp()
-                        emit("  %" + hdr + " = call ptr @__dynarr_new(i64 %" + szi + ", i64 4)")
-                        emit("  store ptr %" + hdr + ", ptr @" + g_names[gi])
-                    } elif (g_init_pos[gi] >= 0) {
-                        i32 sv = tk_pos
-                        tk_pos = g_init_pos[gi]
-                        str ge = gen_expr()
-                        tk_pos = sv
-                        str gv = cast_val(res_val(ge), res_ty(ge), g_tys[gi])
-                        emit("  store " + g_tys[gi] + " " + gv + ", ptr @" + g_names[gi])
-                    }
-                    gi++
-                }
-                i32 sci = 0
-                while (sci < len(static_ctors)) {
-                    emit("  call void @" + static_ctors[sci] + "()")
-                    sci++
-                }
+                emit_globals_init()
+                main_body_pos = len(ir)
             }
             gen_block()
             if (blk_term == 0) {
@@ -1339,6 +1361,22 @@ void compile_prog() {
             }
             }
         } else {
+            if (is_decl_start() == 0) {
+                ir_target = 1
+                cur_ret_ty = "i32"
+                blk_term = 0
+                i32 guard = 0
+                while (pk_kind(0) != 0) {
+                    if (is_decl_start() == 1) { break }
+                    i32 before = tk_pos
+                    gen_stmt()
+                    if (tk_pos == before) { tk_pos++ }
+                    guard++
+                    if (guard > 200000) { break }
+                }
+                ir_target = 0
+                cont
+            }
             break
         }
     }
@@ -1348,8 +1386,31 @@ void compile_prog() {
         emit("entry:")
         cur_ret_ty = "i32"
         blk_term = 0
-        while (pk_kind(0) != 0) { gen_stmt() }
+        emit_globals_init()
+        main_body_pos = len(ir)
+        i32 ti2 = 0
+        while (ti2 < len(top_ir)) {
+            emit(top_ir[ti2])
+            ti2++
+        }
         if (blk_term == 0) { emit("  ret i32 0") }
         emit("}")
+    } elif (len(top_ir) > 0) {
+        dyn str[] nir = []
+        i32 i2 = 0
+        while (i2 < main_body_pos) {
+            push(nir, ir[i2])
+            i2++
+        }
+        i32 j2 = 0
+        while (j2 < len(top_ir)) {
+            push(nir, top_ir[j2])
+            j2++
+        }
+        while (i2 < len(ir)) {
+            push(nir, ir[i2])
+            i2++
+        }
+        ir = nir
     }
 }
