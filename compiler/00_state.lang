@@ -200,6 +200,15 @@ global dyn str[] in_ro_params = []
 
 global dyn i32[] g_is_tls = []
 
+# Перегрузка функций: base -> список (sym, ret, key)
+global dyn str[] ovl_base = []
+global dyn str[] ovl_sym = []
+global dyn str[] ovl_ret = []
+global dyn str[] ovl_args = []
+global dyn i32[] ovl_p0 = []
+global dyn i32[] ovl_np = []
+global str cur_fn_sym = ""
+
 global dyn str[] priv_members = []
 
 global dyn str[] fld_st = []
@@ -522,4 +531,136 @@ str str_hash64_hex(str s) {
     }
     if (h < 0) { h = -h }
     return str_from_i64(h)
+}
+
+# === Перегрузка функций по типам аргументов ===
+
+str ovl_key(dyn str[] atys) {
+    str k = ""
+    i32 i = 0
+    while (i < len(atys)) {
+        if (i > 0) { k = k + "," }
+        k = k + atys[i]
+        i++
+    }
+    return k
+}
+
+i32 ovl_find(str base, str key) {
+    i32 i = 0
+    while (i < len(ovl_base)) {
+        if (ovl_base[i] == base && ovl_args[i] == key) { return i }
+        i++
+    }
+    return -1
+}
+
+i32 ovl_count(str base) {
+    i32 n = 0
+    i32 i = 0
+    while (i < len(ovl_base)) {
+        if (ovl_base[i] == base) { n++ }
+        i++
+    }
+    return n
+}
+
+i32 ovl_reg(str base, str sym, str rt, str key, i32 p0, i32 np) {
+    if (ovl_find(base, key) >= 0) { return 0 }
+    push(ovl_base, base); push(ovl_sym, sym); push(ovl_ret, rt); push(ovl_args, key)
+    push(ovl_p0, p0); push(ovl_np, np)
+    return 1
+}
+
+i32 ovl_p0_of(str sym) {
+    i32 i = 0
+    while (i < len(ovl_sym)) {
+        if (ovl_sym[i] == sym) { return ovl_p0[i] }
+        i++
+    }
+    return 0
+}
+
+i32 ovl_np_of(str sym) {
+    i32 i = 0
+    while (i < len(ovl_sym)) {
+        if (ovl_sym[i] == sym) { return ovl_np[i] }
+        i++
+    }
+    return 0
+}
+
+i32 ovl_arg_match(str from, str to) {
+    if (from == to) { return 2 }
+    if (len(from) == 0 || len(to) == 0) { return 0 }
+    if (find_fn_exists("__conv_" + clean_ty(from) + "_to_" + clean_ty(to)) == 1) { return 1 }
+    return 0
+}
+
+str ovl_resolve(str base, dyn str[] atys) {
+    i32 n = ovl_count(base)
+    if (n <= 1) { return base }
+    str key = ovl_key(atys)
+    i32 e = ovl_find(base, key)
+    if (e >= 0) { return ovl_sym[e] }
+    i32 best = -1
+    i32 bestsc = 0
+    i32 i = 0
+    while (i < len(ovl_base)) {
+        if (ovl_base[i] == base) {
+            dyn str[] p = str_split(ovl_args[i], ",")
+            if (len(p) == len(atys)) {
+                i32 sc = 0
+                i32 ok = 1
+                i32 j = 0
+                while (j < len(atys)) {
+                    i32 m = ovl_arg_match(atys[j], p[j])
+                    if (m == 0) { ok = 0 }
+                    sc = sc + m
+                    j++
+                }
+                if (ok == 1 && sc > bestsc) { bestsc = sc; best = i }
+            }
+        }
+        i++
+    }
+    if (best >= 0) { return ovl_sym[best] }
+    return base
+}
+
+str ovl_ret_of(str sym) {
+    i32 i = 0
+    while (i < len(ovl_sym)) {
+        if (ovl_sym[i] == sym) { return ovl_ret[i] }
+        i++
+    }
+    return find_fn_ret(sym)
+}
+
+void ovl_register(str base, str rt, i32 is_uns, i32 np) {
+    dyn str[] atys = []
+    i32 ai = len(fn_p_fn) - 1
+    i32 stop = len(fn_p_fn) - np
+    while (ai >= stop) {
+        push(atys, fn_p_ty[ai])
+        ai--
+    }
+    dyn str[] r_atys = []
+    i32 aj = len(atys) - 1
+    while (aj >= 0) {
+        push(r_atys, atys[aj])
+        aj--
+    }
+    str key = ovl_key(r_atys)
+    if (ovl_find(base, key) < 0) {
+        i32 cnt = ovl_count(base)
+        str sym = base
+        if (cnt > 0) { sym = base + "__ovl" + str_from_i64(cnt) }
+        ovl_reg(base, sym, rt, key, stop, np)
+        if (sym != base) {
+            push(fn_names, sym)
+            push(fn_rets, rt)
+            if (is_uns == 1) { push(uns_fns, sym) }
+        }
+    }
 }

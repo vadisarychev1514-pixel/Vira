@@ -1717,10 +1717,17 @@ str gen_primary() {
                 pi0++
             }
             str args = ""
+            dyn str[] atys = []
+            str cfn = v
             if (len(pidxs) > 0) {
                 dyn str[] slot_v = []
+                dyn str[] slot_t = []
+                dyn i32[] slot_raw = []
                 i32 si = 0
-                while (si < len(pidxs)) { push(slot_v, ""); si++ }
+                while (si < len(pidxs)) {
+                    push(slot_v, ""); push(slot_t, ""); push(slot_raw, 0)
+                    si++
+                }
                 i32 pos_i = 0
                 while (at(")") == 0 && pk_kind(0) != 0) {
                     i32 slot = pos_i
@@ -1754,36 +1761,54 @@ str gen_primary() {
                         str lp = fresh_tmp(); emit("  %" + lp + " = getelementptr inbounds %__DynArr, ptr %" + hdr + ", i32 0, i32 1")
                         emit("  store i64 " + str_from_i64(pc) + ", ptr %" + lp)
                         slot_v[slot] = "ptr %" + hdr
+                        slot_t[slot] = ety
+                        slot_raw[slot] = 1
                         break
                     } elif (fn_p_ref[p_i] == 1) {
                         accept("out"); accept("ref")
                         str lv = gen_lvalue()
                         slot_v[slot] = "ptr " + res_val(lv)
+                        slot_t[slot] = res_ty(lv)
+                        slot_raw[slot] = 1
                     } else {
                         str ae = gen_expr()
-                        str pt = fn_p_ty[p_i]
-                        str cv = cast_val(res_val(ae), res_ty(ae), pt)
-                        slot_v[slot] = pt + " " + cv
+                        slot_v[slot] = res_val(ae)
+                        slot_t[slot] = res_ty(ae)
                     }
                     if (accept(",") == 0) { break }
                 }
                 expect(")")
+                i32 ri = 0
+                while (ri < len(slot_t)) {
+                    if (slot_t[ri] != "") { push(atys, slot_t[ri]) }
+                    ri++
+                }
+                cfn = ovl_resolve(v, atys)
+                i32 cp0 = ovl_p0_of(cfn)
+                i32 cpn = ovl_np_of(cfn)
                 i32 k = 0
                 i32 first = 1
-                while (k < len(pidxs)) {
+                while (k < len(slot_v)) {
                     str val_s = slot_v[k]
-                    if (val_s == "" && fn_p_def[pidxs[k]] >= 0) {
+                    str vt = slot_t[k]
+                    if (val_s == "" && k < cpn && fn_p_def[cp0 + k] >= 0) {
                         i32 sv_tk = tk_pos
-                        tk_pos = fn_p_def[pidxs[k]]
+                        tk_pos = fn_p_def[cp0 + k]
                         str de = gen_expr()
                         tk_pos = sv_tk
-                        str pt = fn_p_ty[pidxs[k]]
-                        str cv = cast_val(res_val(de), res_ty(de), pt)
-                        val_s = pt + " " + cv
+                        val_s = res_val(de)
+                        vt = res_ty(de)
                     }
                     if (val_s != "") {
                         if (first == 0) { args = args + ", " }
-                        args = args + val_s
+                        if (slot_raw[k] == 1) {
+                            args = args + val_s
+                        } else {
+                            str et = vt
+                            if (k < cpn) { et = fn_p_ty[cp0 + k] }
+                            if (et != vt) { val_s = cast_val(val_s, vt, et) }
+                            args = args + et + " " + val_s
+                        }
                         first = 0
                     }
                     k++
@@ -1792,21 +1817,23 @@ str gen_primary() {
                 i32 first = 1
                 while (at(")") == 0 && pk_kind(0) != 0) {
                     str ae = gen_expr()
+                    push(atys, res_ty(ae))
                     if (first == 0) { args = args + ", " }
                     args = args + res_ty(ae) + " " + res_val(ae)
                     first = 0
                     if (accept(",") == 0) { break }
                 }
                 expect(")")
+                cfn = ovl_resolve(v, atys)
             }
-            str rt = find_fn_ret(v)
+            str rt = ovl_ret_of(cfn)
             if (rt == "void") {
-                emit("  call void @" + v + "(" + args + ")")
+                emit("  call void @" + cfn + "(" + args + ")")
                 return "i32:0"
             }
             str r = fresh_tmp()
-            emit("  %" + r + " = call " + rt + " @" + v + "(" + args + ")")
-            if (is_in_list(uns_fns, v) == 1) { mark_uns("%" + r) }
+            emit("  %" + r + " = call " + rt + " @" + cfn + "(" + args + ")")
+            if (is_in_list(uns_fns, cfn) == 1) { mark_uns("%" + r) }
             return rt + ":%" + r
         }
         i32 is_br_slice = 0

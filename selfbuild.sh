@@ -1,4 +1,4 @@
-#!/sh
+#!/bin/sh
 # Полная пересборка self-hosted компилятора.
 #
 # Драйвер (lang/langc) генерирует LLVM IR и вызывает встроенный LLD, но НЕ
@@ -22,11 +22,11 @@ if [ ! -x "$LLVM_CONFIG" ]; then
     exit 1
 fi
 
-if [ ! -f "$BRIDGE_OBJ" ] || [ "$BRIDGE_SRC" -nt "$BRIDGE_OBJ" ]; then
+if [ ! -f "$BRIDGE_OBJ" ]; then
     echo "Сборка моста: $BRIDGE_OBJ"
     c++ -std=c++17 -O2 -c "$BRIDGE_SRC" \
         $( "$LLVM_CONFIG" --cxxflags ) \
-        -I"$LLVM_PREFIX/build/include" -o "$BRIDGE_OBJ"
+        -I"$LLVM_PREFIX/build/include" -I"$LLVM_PREFIX/src" -o "$BRIDGE_OBJ"
 fi
 
 echo "1/2  генерация объектника компилятора"

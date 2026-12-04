@@ -580,6 +580,7 @@ void compile_prog() {
             }
             push(fn_rets, rty)
             str p1_fnm = pk_val(0)
+            i32 p1_plain = 0
             if (accept("operator") == 1) {
                 if (pk_kind(0) == 2) {
                     tk_pos++
@@ -593,15 +594,19 @@ void compile_prog() {
                 }
             } else {
                 tk_pos += 2
+                p1_plain = 1
             }
             if (accept("this") == 1) {
                 p1_fnm = "ext__" + p1_fnm
+                p1_plain = 0
             }
             push(fn_names, p1_fnm)
             if (r_uns == 1) { push(uns_fns, p1_fnm) }
+            i32 p1_np = 0
             while (at(")") == 0 && pk_kind(0) != 0) {
                 i32 iref = 0
                 if (accept("out") == 1 || accept("ref") == 1 || accept("in") == 1) { iref = 1 }
+                p1_np++
                 i32 ipar = accept("params")
                 dyn str[] ppel = []
                 str ppt = parse_ty_str(ppel)
@@ -618,6 +623,7 @@ void compile_prog() {
                 if (accept(",") == 0) { break }
             }
             expect(")")
+            if (p1_plain == 1) { ovl_register(p1_fnm, rty, r_uns, p1_np) }
             if (at("{") == 1) {
                 i32 depth = 1
                 tk_pos++
@@ -978,7 +984,7 @@ void compile_prog() {
                     }
                     gen_block()
                     if (blk_term == 0) {
-                        if (rty == "void") { emit("  ret void") } else { emit("  ret " + rty + " 0") }
+                        if (rty == "void") { emit("  ret void") } elif (rty == "i8*" || rty == "ptr") { emit("  ret " + rty + " null") } else { emit("  ret " + rty + " 0") }
                     }
                     emit("}")
                     cur_class = ""
@@ -1039,11 +1045,13 @@ void compile_prog() {
                 if (blk_term == 0) {
                     if (rty == "void") { emit("  ret void") }
                     elif (rty[0] == 123 || rty[0] == 37) { emit("  ret " + rty + " zeroinitializer") }
+                    elif (rty == "i8*" || rty == "ptr") { emit("  ret " + rty + " null") }
                     else { emit("  ret " + rty + " 0") }
                 }
                 emit("}")
             } else {
             str fname = pk_val(0)
+            i32 p2_plain = 0
             if (accept("operator") == 1) {
                 if (pk_kind(0) == 2) {
                     tk_pos++
@@ -1056,6 +1064,7 @@ void compile_prog() {
                     fname = pk_val(0) + "__op_" + op_tag(op_tok)
                 }
             } else {
+                p2_plain = 1
                 if (fname == "main") { has_main = 1 }
                 if (pk_val(1) == "<") {
                     tk_pos += 2
@@ -1119,6 +1128,11 @@ void compile_prog() {
                 if (accept(",") == 0) { break }
             }
             expect(")")
+            if (p2_plain == 1) {
+                str p2_sym = ovl_resolve(fname, p_tys)
+                if (p2_sym != "") { fname = p2_sym }
+            }
+            cur_fn_sym = fname
             i32 fn_ir_pos = len(ir)
             if (is_async == 1) {
                 emit("define dso_local i64 @__async_body_" + fname + "(" + plist + ") {")
@@ -1200,6 +1214,7 @@ void compile_prog() {
                     emit("  ret i64 0")
                 } elif (rty == "void") { emit("  ret void") }
                 elif (rty[0] == 123 || rty[0] == 37) { emit("  ret " + rty + " zeroinitializer") }
+                elif (rty == "i8*" || rty == "ptr") { emit("  ret " + rty + " null") }
                 else { emit("  ret " + rty + " 0") }
             }
             yield_reg = ""
