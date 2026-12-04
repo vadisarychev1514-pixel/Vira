@@ -516,3 +516,23 @@ str find_method(str cls, str m) {
     }
     return ""
 }
+
+i32 is_send_ty(str t) {
+    if (t == "ptr" || t == "dyn" || t == "i8*" || t == "str" || t == "string") { return 0 }
+    if (t == "void" || t == "i1" || t == "bool") { return 1 }
+    if (is_flt_ty(t) == 1) { return 1 }
+    if (is_uns_ty(t) == 1) { return 1 }
+    if (int_bits(t) > 0) { return 1 }
+    if (is_fix_ty(t) == 1) { return is_send_ty(fix_elem_ty(t)) }
+    i32 i = 0
+    i32 n = 0
+    while (i < 64) {
+        str ft = find_field_ty(t, i)
+        if (ft == "") { break }
+        n++
+        if (is_send_ty(ft) == 0) { return 0 }
+        i++
+    }
+    if (n == 0) { return 1 }
+    return 1
+}

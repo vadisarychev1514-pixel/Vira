@@ -337,6 +337,9 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     if (str_find(body, "@__dict_") >= 0 || str_find(body, "@__str_split") >= 0 || str_find(body, "@__str_join") >= 0 || str_find(body, "@__str_trim") >= 0 || str_find(body, "@__str_find") >= 0 || str_find(body, "@__str_replace") >= 0 || str_find(body, "@__str_to_") >= 0) {
         rt = rt + read_rt("sd_runtime.ll")
     }
+    if (str_find(body, "@__ar_") >= 0) {
+        rt = rt + read_rt("arena_runtime.ll")
+    }
     if (str_find(body, "@__net_") >= 0 || str_find(body, "@__json_") >= 0) {
         hdr = hdr + "declare i32 @socket(i32, i32, i32)\n"
         hdr = hdr + "declare i32 @connect(i32, ptr, i32)\n"
@@ -396,6 +399,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         hdr = hdr + "@.fmt_add_hdr = private unnamed_addr constant [11 x i8] c\"%s%s: %s\\0D\\0A\\00\"\n"
         rt = rt + read_rt("net_runtime.ll")
     }
+    hdr = hdr + "@current_arena = internal global ptr null\n"
     str out = hdr + rt + body
 
     if (keep_ll == 1) {
@@ -854,7 +858,7 @@ i32 main(i32 argc, str* argv) {
         if (run_test_file(argv[0], tdir + "hello.lang") != 0) { print("Failed:", tdir + "hello.lang Passed:", passed); return 1 }
         passed++
         i32 ti = 1
-        while (ti <= 68) {
+        while (ti <= 69) {
             str tf = tdir + "t" + str_from_i64(ti) + ".lang"
             if (run_test_file(argv[0], tf) != 0) {
                 print("Failed:", tf, "Passed:", passed)

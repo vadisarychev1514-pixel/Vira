@@ -9,6 +9,12 @@ void emit_scope_cleanup(i32 min_d) {
         emit("  store ptr null, ptr %" + fr)
         i--
     }
+i32 ai = len(scope_arenas) - 1
+    i32 ago = 0
+    if (min_d <= 0) { ago = 0 }
+    while (ago == 1) {
+        ago = 0
+    }
 }
 
 void emit_defer_cleanup(i32 min_d) {
@@ -62,6 +68,13 @@ void gen_block() {
         if (blk_term == 0) {
             str fp = fresh_tmp(); emit("  %" + fp + " = load ptr, ptr %" + fr)
             emit("  call void @free(ptr %" + fp + ")")
+        }
+    }
+    while (len(scope_arenas) > 0 && scope_arena_depths[len(scope_arena_depths) - 1] == cur_depth) {
+        str ar = pop(scope_arenas)
+        pop(scope_arena_depths)
+        if (blk_term == 0) {
+            emit("  call void @__ar_free(ptr " + ar + ")")
         }
     }
     cur_depth--
@@ -361,6 +374,17 @@ void gen_decl() {
         return
     }
     str rval = "zeroinitializer"
+    str scope_arena_reg = ""
+    str scope_saved_arena = ""
+    if (is_scope == 1) {
+        str na = fresh_tmp()
+        emit("  %" + na + " = call ptr @__ar_new()")
+        str old = fresh_tmp()
+        emit("  %" + old + " = load ptr, ptr @current_arena")
+        emit("  store ptr %" + na + ", ptr @current_arena")
+        scope_arena_reg = "%" + na
+        scope_saved_arena = "%" + old
+    }
     if (accept("=") == 1) {
         if (is_c_decl == 1) {
             i32 sv_c = tk_pos
@@ -376,6 +400,9 @@ void gen_decl() {
             if (lty == "ptr" && len(res_val(init_e)) > 5 && str_sub(res_val(init_e), 0, 5) == "@__la") { ety = "del:i64" }
         }
         rval = cast_val(res_val(init_e), res_ty(init_e), lty)
+        if (is_scope == 1) {
+            emit("  store ptr " + scope_saved_arena + ", ptr @current_arena")
+        }
     }
     accept(";")
     str reg = fresh_tmp()
@@ -383,8 +410,13 @@ void gen_decl() {
     emit("  store " + lty + " " + rval + ", ptr %" + reg)
     push(var_names, vname); push(var_regs, reg); push(var_tys, lty); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, ety)
     if (is_scope == 1) {
-        push(scope_frees, reg)
-        push(scope_depths, cur_depth)
+        if (scope_arena_reg == "") {
+            push(scope_frees, reg)
+            push(scope_depths, cur_depth)
+        } else {
+            push(scope_arenas, scope_arena_reg)
+            push(scope_arena_depths, cur_depth)
+        }
     }
 }
 
