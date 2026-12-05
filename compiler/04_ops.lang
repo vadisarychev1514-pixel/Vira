@@ -1025,11 +1025,23 @@ str gen_and() {
     str e = gen_cmp()
     while (at("&&") == 1) {
         tk_pos++
-        str r = gen_cmp()
         str av = cast_val(res_val(e), res_ty(e), "i1")
+        str slot = fresh_tmp()
+        emit("  %" + slot + " = alloca i1")
+        emit("  store i1 " + av + ", ptr %" + slot)
+        str lb_rhs = fresh_lbl("andT")
+        str lb_end = fresh_lbl("andE")
+        emit("  br i1 " + av + ", label %" + lb_rhs + ", label %" + lb_end)
+        emit(lb_rhs + ":")
+        blk_term = 0
+        str r = gen_cmp()
         str bv = cast_val(res_val(r), res_ty(r), "i1")
+        emit("  store i1 " + bv + ", ptr %" + slot)
+        emit("  br label %" + lb_end)
+        emit(lb_end + ":")
+        blk_term = 0
         str res = fresh_tmp()
-        emit("  %" + res + " = and i1 " + av + ", " + bv)
+        emit("  %" + res + " = load i1, ptr %" + slot)
         e = "i1:%" + res
     }
     return e
@@ -1039,11 +1051,23 @@ str gen_or() {
     str e = gen_and()
     while (at("||") == 1) {
         tk_pos++
-        str r = gen_and()
         str av = cast_val(res_val(e), res_ty(e), "i1")
+        str slot = fresh_tmp()
+        emit("  %" + slot + " = alloca i1")
+        emit("  store i1 " + av + ", ptr %" + slot)
+        str lb_rhs = fresh_lbl("orT")
+        str lb_end = fresh_lbl("orE")
+        emit("  br i1 " + av + ", label %" + lb_end + ", label %" + lb_rhs)
+        emit(lb_rhs + ":")
+        blk_term = 0
+        str r = gen_and()
         str bv = cast_val(res_val(r), res_ty(r), "i1")
+        emit("  store i1 " + bv + ", ptr %" + slot)
+        emit("  br label %" + lb_end)
+        emit(lb_end + ":")
+        blk_term = 0
         str res = fresh_tmp()
-        emit("  %" + res + " = or i1 " + av + ", " + bv)
+        emit("  %" + res + " = load i1, ptr %" + slot)
         e = "i1:%" + res
     }
     while (at("??") == 1) {
