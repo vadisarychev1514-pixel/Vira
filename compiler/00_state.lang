@@ -10,6 +10,8 @@ global i32 cur_lex_line = 1
 
 global i32 tk_pos = 0
 
+global i32 cur_fn_ir_pos = -1
+
 global i32 parse_depth = 0
 
 global dyn str[] imp_seen = []

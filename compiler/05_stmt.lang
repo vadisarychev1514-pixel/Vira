@@ -406,7 +406,11 @@ void gen_decl() {
     }
     accept(";")
     str reg = fresh_tmp()
-    emit("  %" + reg + " = alloca " + lty)
+    if (cur_fn_ir_pos >= 0 && cur_fn_ir_pos + 1 < len(ir)) {
+        ir[cur_fn_ir_pos + 1] = ir[cur_fn_ir_pos + 1] + "\n  %" + reg + " = alloca " + lty
+    } else {
+        emit("  %" + reg + " = alloca " + lty)
+    }
     emit("  store " + lty + " " + rval + ", ptr %" + reg)
     push(var_names, vname); push(var_regs, reg); push(var_tys, lty); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, ety)
     if (is_scope == 1) {

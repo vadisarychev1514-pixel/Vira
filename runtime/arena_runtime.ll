@@ -34,14 +34,16 @@ entry:
 
 define internal ptr @__ar_chunk_new(i64 %size) {
 entry:
-  %total = add i64 %size, 32
+  %min = icmp ult i64 %size, 65536
+  %cs = select i1 %min, i64 65536, i64 %size
+  %total = add i64 %cs, 32
   %c = call ptr @malloc(i64 %total)
   %base = getelementptr inbounds i8, ptr %c, i64 32
   store ptr %base, ptr %c, align 8
   %bp = getelementptr inbounds i8, ptr %c, i64 8
   store ptr %base, ptr %bp, align 8
   %ep = getelementptr inbounds i8, ptr %c, i64 16
-  %end = getelementptr inbounds i8, ptr %base, i64 %size
+  %end = getelementptr inbounds i8, ptr %base, i64 %cs
   store ptr %end, ptr %ep, align 8
   %pp = getelementptr inbounds i8, ptr %c, i64 24
   store ptr null, ptr %pp, align 8

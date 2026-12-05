@@ -1180,6 +1180,7 @@ void compile_prog() {
             }
             cur_fn_sym = fname
             i32 fn_ir_pos = len(ir)
+            cur_fn_ir_pos = fn_ir_pos
             if (is_async == 1) {
                 emit("define dso_local i64 @__async_body_" + fname + "(" + plist + ") {")
                 cur_ret_ty = "i64"
