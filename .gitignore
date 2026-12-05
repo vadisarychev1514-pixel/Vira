@@ -24,3 +24,13 @@ tempCodeRunnerFile*
 !.vscode/tasks.json
 # Локальные планы и конфиг Kilo
 .kilo/
+
+# Бенчмарки
+bench/*.v
+bench/*.c
+bench/*.o
+
+# Ступени
+stage/*.bin
+stage/*.v
+stage/*.c

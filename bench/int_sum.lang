@@ -1,0 +1,13 @@
+# bench/int_sum.lang — целочисленный цикл (i64), n из stdin (~40M)
+# modulo не даёт LLVM свернуть цикл в арифметическую прогрессию
+
+i32 main() {
+    i64 n = 0
+    read(n)
+    i64 s = 0
+    for i in (i64 j = 1; j <= n; j++) {
+        s = (s + j) % 1000000007
+    }
+    print(s)
+    return 0
+}

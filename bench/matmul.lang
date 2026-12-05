@@ -1,0 +1,37 @@
+# bench/matmul.lang — умножение матриц 256x256 (i32), seed из stdin
+
+i32 main() {
+    i32 seed = 0
+    read(seed)
+    i32 n = 256
+    i32 total = n * n
+
+    i32[] a = []
+    i32[] b = []
+    i32[] c = []
+
+    for i in (i32 j = 0; j < total; j++) {
+        push(a, (j * 7 + seed) % 100)
+        push(b, (j * 13 + seed) % 100)
+        push(c, 0)
+    }
+
+    i32 i = 0
+    while (i < n) {
+        i32 k = 0
+        while (k < n) {
+            i32 j = 0
+            i32 s = 0
+            while (j < n) {
+                s += a[i * n + j] * b[j * n + k]
+                j++
+            }
+            c[i * n + k] = s
+            k++
+        }
+        i++
+    }
+
+    print(c[total / 2], len(c))
+    return 0
+}

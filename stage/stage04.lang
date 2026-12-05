@@ -1,0 +1,9 @@
+# 04: float
+i32 main() {
+    i64 n = 0
+    read(n)
+    double s = 0.0
+    for i in (i64 j = 1; j <= n; j++) { s = s + 1.0 / (j * 1.0) }
+    print(s)
+    return 0
+}

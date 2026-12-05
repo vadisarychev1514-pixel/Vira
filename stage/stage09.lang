@@ -1,0 +1,20 @@
+# 09: ADT
+enum E { A(i32), B(i32, i32) }
+
+i32 h(E e) {
+    return match e {
+        A(x) => x,
+        B(x, y) => x + y
+    };
+}
+
+i32 main() {
+    i32 n = 0
+    read(n)
+    i64 s = 0
+    for i in (i32 j = 0; j < n; j++) {
+        if (j % 2 == 0) { s += h(E.A(j)) } else { s += h(E.B(j, 1)) }
+    }
+    print(s)
+    return 0
+}

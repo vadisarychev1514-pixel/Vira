@@ -337,7 +337,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     if (str_find(body, "@__dict_") >= 0 || str_find(body, "@__str_split") >= 0 || str_find(body, "@__str_join") >= 0 || str_find(body, "@__str_trim") >= 0 || str_find(body, "@__str_find") >= 0 || str_find(body, "@__str_replace") >= 0 || str_find(body, "@__str_to_") >= 0) {
         rt = rt + read_rt("sd_runtime.ll")
     }
-    if (str_find(body, "@__ar_") >= 0) {
+    if (str_find(body, "@__ar_") >= 0 || str_find(body, "@__sb_") >= 0) {
         rt = rt + read_rt("arena_runtime.ll")
     }
     if (str_find(body, "@__net_") >= 0 || str_find(body, "@__json_") >= 0) {
@@ -399,8 +399,10 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         hdr = hdr + "@.fmt_add_hdr = private unnamed_addr constant [11 x i8] c\"%s%s: %s\\0D\\0A\\00\"\n"
         rt = rt + read_rt("net_runtime.ll")
     }
-    hdr = hdr + "@current_arena = internal global ptr null\n"
     str out = hdr + rt + body
+    if (str_find(out, "@current_arena =") < 0) {
+        out = "@current_arena = internal global ptr null\n" + out
+    }
 
     if (keep_ll == 1) {
         file_write(llpath, out)

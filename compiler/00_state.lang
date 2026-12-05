@@ -208,7 +208,6 @@ global dyn str[] ovl_args = []
 global dyn i32[] ovl_p0 = []
 global dyn i32[] ovl_np = []
 global str cur_fn_sym = ""
-global ptr current_arena = null
 global dyn str[] scope_arenas = []
 global dyn i32[] scope_arena_depths = []
 global dyn str[] top_ir = []

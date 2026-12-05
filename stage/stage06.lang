@@ -1,0 +1,12 @@
+# 06: вложенные циклы
+i32 main() {
+    i32 n = 0
+    read(n)
+    i32 k = n / 1000
+    i64 s = 0
+    for i in (i32 a = 0; a < k; a++) {
+        for j in (i32 b = 0; b < 1000; b++) { s += a * b }
+    }
+    print(s)
+    return 0
+}

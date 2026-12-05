@@ -1,0 +1,18 @@
+# 08: match
+i32 f(i32 x) {
+    return match x {
+        0 => 1,
+        1 => 3,
+        2 => 5,
+        _ => 7
+    };
+}
+
+i32 main() {
+    i32 n = 0
+    read(n)
+    i64 s = 0
+    for i in (i32 j = 0; j < n; j++) { s += f(j % 4) }
+    print(s)
+    return 0
+}

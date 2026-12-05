@@ -48,7 +48,7 @@ entry:
   ret ptr %c
 }
 
-define dso_local ptr @__ar_alloc(ptr %a, i64 %size, i64 %align) {
+define dso_local ptr @__ar_alloc(ptr %a, i64 %size, i64 %align) alwaysinline {
 entry:
   %head0 = load ptr, ptr %a, align 8
   %isnull = icmp eq ptr %head0, null
@@ -221,4 +221,55 @@ ok:
 
 bad:
   ret ptr null
+}
+; StrBuf: { data: ptr, len: i64, cap: i64 }
+define dso_local ptr @__sb_new() {
+  %z = call ptr @malloc(i64 24)
+  store ptr null, ptr %z, align 8
+  %zp = getelementptr inbounds i8, ptr %z, i64 8
+  store i64 0, ptr %zp, align 8
+  %zcp = getelementptr inbounds i8, ptr %z, i64 16
+  store i64 0, ptr %zcp, align 8
+  ret ptr %z
+}
+
+
+
+define dso_local void @__sb_append(ptr %b, ptr %s) {
+  %dp = getelementptr inbounds i8, ptr %b, i64 0
+  %lp = getelementptr inbounds i8, ptr %b, i64 8
+  %cp = getelementptr inbounds i8, ptr %b, i64 16
+  %len = load i64, ptr %lp
+  %cap = load i64, ptr %cp
+  %sl = call i64 @strlen(ptr %s)
+  %need = add i64 %len, %sl
+  %need1 = add i64 %need, 1
+  %fits = icmp ule i64 %need1, %cap
+  br i1 %fits, label %copy, label %grow
+grow:
+  %nc = mul i64 %cap, 2
+  %big = icmp ult i64 %nc, %need1
+  %nc2 = select i1 %big, i64 %need1, i64 %nc
+  %data = load ptr, ptr %dp
+  %nd = call ptr @realloc(ptr %data, i64 %nc2)
+  store ptr %nd, ptr %dp
+  store i64 %nc2, ptr %cp
+  br label %copy
+copy:
+  %d2 = load ptr, ptr %dp
+  %off = getelementptr inbounds i8, ptr %d2, i64 %len
+  call ptr @memcpy(ptr %off, ptr %s, i64 %sl)
+  %nn = add i64 %len, %sl
+  store i64 %nn, ptr %lp
+  ret void
+}
+
+define dso_local ptr @__sb_str(ptr %b) {
+  %lp = getelementptr inbounds i8, ptr %b, i64 8
+  %len = load i64, ptr %lp
+  %dp = getelementptr inbounds i8, ptr %b, i64 0
+  %d = load ptr, ptr %dp
+  %ep = getelementptr inbounds i8, ptr %d, i64 %len
+  store i8 0, ptr %ep
+  ret ptr %d
 }
