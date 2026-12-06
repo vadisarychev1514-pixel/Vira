@@ -860,7 +860,7 @@ i32 main(i32 argc, str* argv) {
         if (run_test_file(argv[0], tdir + "hello.lang") != 0) { print("Failed:", tdir + "hello.lang Passed:", passed); return 1 }
         passed++
         i32 ti = 1
-        while (ti <= 69) {
+        while (ti <= 70) {
             str tf = tdir + "t" + str_from_i64(ti) + ".lang"
             if (run_test_file(argv[0], tf) != 0) {
                 print("Failed:", tf, "Passed:", passed)

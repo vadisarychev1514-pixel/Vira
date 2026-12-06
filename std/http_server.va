@@ -1,0 +1,60 @@
+# std/http_server.va — высокоуровневый HTTP-сервер-модуль Vira.
+# Самодостаточный модуль (без import): обёртка над tcp_listen / tcp_accept / http_reply.
+
+module http_server {
+
+    pub class Request {
+        str method;
+        str path;
+        str host;
+        i32 content_length;
+        i32 keep_alive;
+    }
+
+    pub class Response {
+        i32 status;
+        str content_type;
+        str body;
+    }
+
+    pub interface IHandler {
+        Response handle(Request req);
+    }
+
+    # TODO: keep-alive после Stage 3
+    pub Result<i32, str> listen(i32 port, IHandler h) {
+        i32 srv = tcp_listen(port)
+        if (srv < 0) { return Err("tcp_listen failed") }
+        while (true) {
+            i32 fd = tcp_accept(srv)
+            if (fd < 0) { return Err("tcp_accept failed") }
+            str raw = tcp_recv(fd, 8192)
+            Request req = new Request()
+            req.method = http_method(raw)
+            req.path = http_path(raw)
+            req.host = ""
+            req.content_length = 0
+            req.keep_alive = 0
+            Response resp = h.handle(req)
+            http_reply_status(fd, resp.status, resp.content_type, resp.body)
+            tcp_close(fd)
+        }
+        return Ok(0)
+    }
+
+    pub Response ok(str body) {
+        Response r = new Response()
+        r.status = 200
+        r.content_type = "text/html; charset=utf-8"
+        r.body = body
+        return r
+    }
+
+    pub Response not_found() {
+        Response r = new Response()
+        r.status = 404
+        r.content_type = "text/html; charset=utf-8"
+        r.body = "404 Not Found"
+        return r
+    }
+}
