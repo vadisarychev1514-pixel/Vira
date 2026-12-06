@@ -1,0 +1,19 @@
+# Тест двух арен: connection + request (keep-alive)
+
+int main() {
+    ptr conn = arena_new()
+    ptr req = arena_new()
+
+    i32 i = 0
+    while (i < 100) {
+        ptr p = arena_alloc(req, 64, 8)
+        if (p == null) { return 1 }
+        arena_reset(req)
+        i++
+    }
+
+    arena_free(conn)
+    arena_free(req)
+    print("two arenas ok")
+    return 0
+}
