@@ -449,6 +449,23 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         hdr = hdr + "  ret i32 %r\n"
         hdr = hdr + "}\n"
     }
+    if (str_find(body, "@__net_epoll") >= 0) {
+        hdr = hdr + "define dso_local i32 @__net_wait_fd(i32 %ep, i32 %fd, i32 %ev, i32 %ms) {\n"
+        hdr = hdr + "entry:\n"
+        hdr = hdr + "  %e = call ptr @malloc(i64 16)\n"
+        hdr = hdr + "  %p = getelementptr inbounds i8, ptr %e, i64 0\n"
+        hdr = hdr + "  store i32 %ev, ptr %p, align 4\n"
+        hdr = hdr + "  %d = getelementptr inbounds i8, ptr %e, i64 8\n"
+        hdr = hdr + "  %fd64 = sext i32 %fd to i64\n"
+        hdr = hdr + "  store i64 %fd64, ptr %d, align 8\n"
+        hdr = hdr + "  %r0 = call i32 @epoll_ctl(i32 %ep, i32 3, i32 %fd, ptr %e)\n"
+        hdr = hdr + "  %buf = call ptr @malloc(i64 4096)\n"
+        hdr = hdr + "  %n = call i32 @epoll_wait(i32 %ep, ptr %buf, i32 1, i32 %ms)\n"
+        hdr = hdr + "  call void @free(ptr %buf)\n"
+        hdr = hdr + "  call void @free(ptr %e)\n"
+        hdr = hdr + "  ret i32 %n\n"
+        hdr = hdr + "}\n"
+    }
     str out = hdr + rt + body
     if (str_find(out, "@current_arena =") < 0) {
         out = "@current_arena = internal global ptr null\n" + out
@@ -910,7 +927,7 @@ i32 main(i32 argc, str* argv) {
         if (run_test_file(argv[0], tdir + "hello.lang") != 0) { print("Failed:", tdir + "hello.lang Passed:", passed); return 1 }
         passed++
         i32 ti = 1
-        while (ti <= 70) {
+        while (ti <= 71) {
             str tf = tdir + "t" + str_from_i64(ti) + ".lang"
             if (run_test_file(argv[0], tf) != 0) {
                 print("Failed:", tf, "Passed:", passed)
