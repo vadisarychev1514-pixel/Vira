@@ -741,6 +741,26 @@ void gen_stmt() {
     if (v == "{") { gen_block(); return }
     while (at("[") == 1) { tk_pos++; while (at("]") == 0 && pk_kind(0) != 0) { tk_pos++ } accept("]") }
     v = pk_val(0)
+    if (v == "do") {
+        tk_pos++
+        str lb_body = fresh_lbl("doB")
+        str lb_end = fresh_lbl("doE")
+        emit("  br label %" + lb_body)
+        emit(lb_body + ":")
+        blk_term = 0
+        push(brk_lbls, lb_end); push(cnt_lbls, lb_body); push(loop_depths, cur_depth)
+        cur_depth++
+        gen_stmt()
+        cur_depth--
+        pop(loop_depths); pop(cnt_lbls); pop(brk_lbls)
+        expect("while"); expect("(")
+        str dcv = gen_expr(); expect(")"); accept(";")
+        str dcvi = cast_val(res_val(dcv), res_ty(dcv), "i1")
+        emit("  br i1 " + dcvi + ", label %" + lb_body + ", label %" + lb_end)
+        emit(lb_end + ":")
+        blk_term = 0
+        return
+    }
     if (v == "switch") { tk_pos++; gen_switch(0); return }
     if (v == "cswitch") { tk_pos++; gen_switch(1); return }
     if (v == "checked") { i32 pv = in_checked; in_checked = 1; tk_pos++; gen_block(); in_checked = pv; return }

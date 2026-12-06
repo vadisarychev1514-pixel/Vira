@@ -919,6 +919,34 @@ str gen_cmp() {
         if (ov != "") { e = ov; cont }
         str lt = res_ty(e)
         str rt = res_ty(r)
+        if (res_val(r) == "null" && str_sub(lt, 0, 6) == "{ i1, ") {
+            str tag = fresh_tmp(); emit("  %" + tag + " = extractvalue " + lt + " " + res_val(e) + ", 0")
+            str nres = fresh_tmp(); emit("  %" + nres + " = icmp eq i1 %" + tag + ", zeroinitializer")
+            if (op == "!=") { str xr = fresh_tmp(); emit("  %" + xr + " = xor i1 %" + nres + ", true"); nres = xr }
+            e = "i1:%" + nres
+            cont
+        }
+        if (res_val(e) == "null" && str_sub(rt, 0, 6) == "{ i1, ") {
+            str tag2 = fresh_tmp(); emit("  %" + tag2 + " = extractvalue " + rt + " " + res_val(r) + ", 0")
+            str nres2 = fresh_tmp(); emit("  %" + nres2 + " = icmp eq i1 %" + tag2 + ", zeroinitializer")
+            if (op == "!=") { str xr2 = fresh_tmp(); emit("  %" + xr2 + " = xor i1 %" + nres2 + ", true"); nres2 = xr2 }
+            e = "i1:%" + nres2
+            cont
+        }
+        if (res_val(r) == "null" && str_sub(lt, 0, 6) == "{ i1, ") {
+            str tag = fresh_tmp(); emit("  %" + tag + " = extractvalue " + lt + " " + res_val(e) + ", 0")
+            str nres = fresh_tmp(); emit("  %" + nres + " = icmp eq i1 %" + tag + ", zeroinitializer")
+            if (op == "!=") { str xr = fresh_tmp(); emit("  %" + xr + " = xor i1 %" + nres + ", true"); nres = xr }
+            e = "i1:%" + nres
+            cont
+        }
+        if (res_val(e) == "null" && str_sub(rt, 0, 6) == "{ i1, ") {
+            str tag2 = fresh_tmp(); emit("  %" + tag2 + " = extractvalue " + rt + " " + res_val(r) + ", 0")
+            str nres2 = fresh_tmp(); emit("  %" + nres2 + " = icmp eq i1 %" + tag2 + ", zeroinitializer")
+            if (op == "!=") { str xr2 = fresh_tmp(); emit("  %" + xr2 + " = xor i1 %" + nres2 + ", true"); nres2 = xr2 }
+            e = "i1:%" + nres2
+            cont
+        }
         if (lt == "%__Bi*" || rt == "%__Bi*") {
             str da = cast_val(res_val(e), lt, "%__Bi*")
             str db = cast_val(res_val(r), rt, "%__Bi*")
