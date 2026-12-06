@@ -1,0 +1,17 @@
+# Тест async-обёрток: accept/write с таймаутом
+
+int main() {
+    i32 ep = epoll_create()
+    if (ep < 0) { return 1 }
+
+    i32 fd = tcp_listen(9444)
+    if (fd < 0) { return 2 }
+
+    net_set_nonblock(fd)
+
+    i32 a = tcp_async_accept(ep, fd, 0)
+    if (a != -1) { return 3 }
+
+    print("async ok")
+    return 0
+}
