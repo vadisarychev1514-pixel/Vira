@@ -248,8 +248,8 @@ extern "C" int lang_compile_ir(const char *ir_text, const char *out_path,
     if (pass_err) { LLVMDisposeErrorMessage(LLVMGetErrorMessage(pass_err)); }
   } else {
     LLVMPassBuilderOptionsRef pb_opts = LLVMCreatePassBuilderOptions();
-    LLVMErrorRef pass_err =
-        LLVMRunPasses(mod, opt_level >= 2 ? "default<O3>" : "default<O2>", tm, pb_opts);
+    std::string pipeline = (opt_level >= 2 ? "default<O3>" : "default<O2>");
+    LLVMErrorRef pass_err = LLVMRunPasses(mod, pipeline.c_str(), tm, pb_opts);
     LLVMDisposePassBuilderOptions(pb_opts);
     if (pass_err) {
       char *msg = LLVMGetErrorMessage(pass_err);

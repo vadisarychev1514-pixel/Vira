@@ -211,12 +211,12 @@ Keep-alive определяется по версии (`HTTP/1.1` → keep-alive
 
 | Этап | Содержание | Статус | Чекбоксы |
 |---|---|---|---|
-| 1 | Неблокирующий I/O + epoll-ядро + воркеры | 🟡 частично | `[x]` epoll-обёртки (`v_epoll_*`, `__net_epoll_*`) · `[x]` `net_set_nonblock` · `[x]` builtins `epoll_*` · `[x]` `tests/t70.lang` · `[ ]` `accept4`/`readv`/`writev` · `[ ]` `SO_REUSEPORT` + N воркеров |
-| 2 | Async TCP + async/await | ⚪ не начат | `[ ]` `__net_async_read/write/accept` · `[ ]` `await tcp_*` · `[ ]` `tests/t71.lang` |
-| 3 | HTTP/1.1 сервер (keep-alive, chunked, sendfile, арены) | 🟡 частично | `[x]` HTTP/1.1 парсер в `net/net.c` (keep-alive/chunked) · `[ ]` `sendfile` · `[ ]` `connection_arena`+`request_arena` · `[ ]` `std/http.va` `Server` · `[ ]` `tests/t72.lang` |
-| 4 | HTTP-клиент (пул, async, TLS) | 🟡 частично | `[x]` `__net_client_*` (базовый клиент) · `[ ]` пул соединений · `[ ]` async `http_get` · `[ ]` `tests/t73.lang` |
-| 5 | UDP (`recvmmsg`/`sendmmsg`) | 🟡 частично | `[x]` `__net_udp_open/send/recv` · `[ ]` `recvmmsg`/`sendmmsg` · `[ ]` builtins `udp_*` · `[ ]` `tests/t74.lang` |
-| 6 | Бенчмарки и тюнинг | ⚪ не начат | `[ ]` `bench/net/` `wrk`-сценарии + Go-сервер · `[ ]` `SO_REUSEPORT`/`TCP_NODELAY`/`SO_BUSY_POLL` · `[ ]` таблица Vira vs Go |
+| 1 | Неблокирующий I/O + epoll-ядро + воркеры | 🟡 частично | `[x]` epoll-обёртки (`__net_epoll_*` в заголовке драйвера) · `[x]` `net_set_nonblock` · `[x]` builtins `epoll_*` · `[x]` `accept4` (`__net_async_accept`) · `[x]` `SO_REUSEPORT` + N воркеров (`bench/net/vira_server.lang`) · `[x]` `tests/t70.lang`, `tests/t71.lang` · `[ ]` `readv`/`writev` |
+| 2 | Async TCP + async/await | 🟡 частично | `[x]` `__net_async_accept`/`__net_async_write`, `net_wait_fd` с таймаутом · `[x]` `tests/t72.lang` · `[ ]` синтаксис `await tcp_*` |
+| 3 | HTTP/1.1 сервер (keep-alive, chunked, sendfile, арены) | 🟡 частично | `[x]` HTTP/1.1 парсер в `net/net.c` (keep-alive/chunked) · `[x]` keep-alive в рантайме: `tcp_recv_request`/`tcp_recv_request_i` (per-fd пользовательский буфер, pipelining) + `http_reply_keepalive` (`Connection: keep-alive`) · `[x]` `std/http.va` `Server`, переписанный `std/http_server.va` · `[x]` арены (`runtime/arena_runtime.ll`, `tests/t73.lang`) · `[x]` `tests/t74.lang` (100 запросов по одному соединению) · `[ ]` `sendfile` |
+| 4 | HTTP-клиент (пул, async, TLS) | 🟡 частично | `[x]` `__net_client_*` (базовый клиент) · `[x]` `Client` в `std/http.va` с повторным использованием соединения · `[ ]` пул соединений · `[ ]` async `http_get` · `[ ]` TLS |
+| 5 | UDP (`recvmmsg`/`sendmmsg`) | 🟡 частично | `[x]` `__net_udp_open/send/recv` + builtin `udp_*` · `[ ]` `recvmmsg`/`sendmmsg` · `[ ]` тест в `tests/` |
+| 6 | Бенчмарки и тюнинг | 🟡 частично | `[x]` `bench/net/` (`loadgen.c`, `ref_server.c`, `go_server.go`, `run.sh`) · `[x]` Vira-сервер: epoll + `SO_REUSEPORT` + `TCP_NODELAY` (`net_set_nodelay`) · `[x]` замер на этой машине: ~1.47M req/s, p50 ~0.25 ms (50 соединений, pipeline 10, 10 с) · `[ ]` `SO_BUSY_POLL` · `[ ]` таблица Vira vs Go на одной машине |
 | 7 | io_uring (опционально) | ⚪ не начат | `[ ]` `io_uring_setup/enter` · `[ ]` флаг `--net-backend` |
 
 Легенда: `[x]` сделано · `[ ]` нет · 🟡 частично · ⚪ не начат.

@@ -314,6 +314,13 @@ void compile_prog() {
             i32 fidx = 0
             i32 first_f = 1
             i32 existing_st = find_struct(sname)
+            if (existing_st < 0) {
+                # регистрируем структуру ДО парсинга членов: само-ссылочные типы
+                # (поле/возврат своего же класса) должны разрешаться в "%Имя", а не "i32"
+                push(st_names, sname); push(st_raw, is_raw); push(st_base, base)
+                push(st_llvm, "{ }")
+                existing_st = len(st_names) - 1
+            }
             if (existing_st >= 0) {
                 i32 k = 0
                 while (k < len(fld_st)) {
@@ -388,6 +395,7 @@ void compile_prog() {
                 i32 is_ro = accept("readonly")
                 if (is_st == 0) { is_st = accept("static") }
                 dyn str[] fel = []
+                str ifc0 = pk_val(0)
                 str fty = parse_ty_str(fel)
                 str fnm = pk_val(0); tk_pos++
                 if (is_priv == 1) { push(priv_members, sname + "__" + fnm) }
@@ -442,6 +450,7 @@ void compile_prog() {
                         push(union_f_st, sname); push(union_f_nm, fnm); push(union_f_ty, fty)
                     } else {
                         push(fld_st, sname); push(fld_nm, fnm); push(fld_ty, fty); push(fld_idx, fidx)
+                        if (is_iface(ifc0) == 1) { push(iface_fld_cls, sname); push(iface_fld_nm, fnm) }
                         if (first_f == 0) { flist = flist + ", " }
                         flist = flist + fty
                         first_f = 0
@@ -451,7 +460,8 @@ void compile_prog() {
             }
             expect("}"); accept(";")
             if (existing_st >= 0) {
-                if (is_raw == 1) { st_llvm[existing_st] = "{ " + flist + " }" } else { st_llvm[existing_st] = "<{ " + flist + " }>" }
+                if (is_uni == 1) { st_llvm[existing_st] = "[16 x i8]" }
+                elif (is_raw == 1) { st_llvm[existing_st] = "{ " + flist + " }" } else { st_llvm[existing_st] = "<{ " + flist + " }>" }
             } else {
                 push(st_names, sname); push(st_raw, is_raw); push(st_base, base)
                 if (is_uni == 1) { push(st_llvm, "[16 x i8]") }
@@ -763,6 +773,12 @@ void compile_prog() {
                     if (accept(",") == 0) { break }
                 }
                 expect(")")
+                i32 rpi = 0
+                while (rpi < len(p_tys)) {
+                    push(fn_p_fn, mname + "__" + mfn); push(fn_p_nm, p_nms[rpi]); push(fn_p_ty, p_tys[rpi]); push(fn_p_ety, p_etys[rpi])
+                    push(fn_p_def, -1); push(fn_p_ref, 0); push(fn_p_par, 0)
+                    rpi++
+                }
                 emit("define dso_local " + mrty + " @" + mname + "__" + mfn + "(" + plist + ") {")
                 emit("entry:")
                 cur_ret_ty = mrty
@@ -1017,6 +1033,12 @@ void compile_prog() {
                         if (accept(",") == 0) { break }
                     }
                     expect(idx_end)
+                    i32 mpi = 0
+                    while (mpi < len(p_tys)) {
+                        push(fn_p_fn, cname + "__" + mname); push(fn_p_nm, p_nms[mpi]); push(fn_p_ty, p_tys[mpi]); push(fn_p_ety, "")
+                        push(fn_p_def, -1); push(fn_p_ref, 0); push(fn_p_par, 0)
+                        mpi++
+                    }
                     emit("define dso_local " + rty + " @" + cname + "__" + mname + "(" + plist + ") {")
                     emit("entry:")
                     cur_ret_ty = rty; cur_class = cname; blk_term = 0
@@ -1181,6 +1203,14 @@ void compile_prog() {
             cur_fn_sym = fname
             i32 fn_ir_pos = len(ir)
             cur_fn_ir_pos = fn_ir_pos
+            i32 fpi = 0
+            while (fpi < len(p_tys)) {
+                str fpt = p_tys[fpi]
+                if (p_refs[fpi] == 1) { fpt = "ptr" }
+                push(fn_p_fn, fname); push(fn_p_nm, p_nms[fpi]); push(fn_p_ty, fpt); push(fn_p_ety, p_etys[fpi])
+                push(fn_p_def, -1); push(fn_p_ref, p_refs[fpi]); push(fn_p_par, 0)
+                fpi++
+            }
             if (is_async == 1) {
                 emit("define dso_local i64 @__async_body_" + fname + "(" + plist + ") {")
                 cur_ret_ty = "i64"

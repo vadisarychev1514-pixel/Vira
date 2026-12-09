@@ -26,7 +26,7 @@ if [ ! -f "$BRIDGE_OBJ" ]; then
     echo "Сборка моста: $BRIDGE_OBJ"
     c++ -std=c++17 -O2 -c "$BRIDGE_SRC" \
         $( "$LLVM_CONFIG" --cxxflags ) \
-        -I"$LLVM_PREFIX/build/include" -I"$LLVM_PREFIX/src" -o "$BRIDGE_OBJ"
+        -I"$LLVM_PREFIX/build/include" -I"$LLVM_PREFIX/install/include" -I"$LLVM_PREFIX/src" -o "$BRIDGE_OBJ"
 fi
 
 echo "1/2  генерация объектника компилятора"

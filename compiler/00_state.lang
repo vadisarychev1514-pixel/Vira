@@ -115,10 +115,13 @@ global dyn str[] cls_if_cls = []
 global dyn str[] cls_if_nm = []
 
 global dyn str[] iface_names = []
-
 global dyn str[] iface_m_if = []
 
 global dyn str[] iface_m_nm = []
+
+# поля классов, имеющие interface-тип (слот ptr на heap-бокс)
+global dyn str[] iface_fld_cls = []
+global dyn str[] iface_fld_nm = []
 
 global dyn str[] uns_vars = []
 
@@ -352,6 +355,16 @@ i32 is_iface(str name) {
     i32 i = 0
     while (i < len(iface_names)) {
         if (iface_names[i] == name) { return 1 }
+        i++
+    }
+    return 0
+}
+
+# объявляет ли интерфейс метод с данным именем
+i32 iface_declares(str ifn, str m) {
+    i32 i = 0
+    while (i < len(iface_m_if)) {
+        if (iface_m_if[i] == ifn && iface_m_nm[i] == m) { return 1 }
         i++
     }
     return 0
@@ -603,6 +616,24 @@ i32 ovl_np_of(str sym) {
         i++
     }
     return 0
+}
+
+# прямой поиск в fn_p_* (класс-методы не регистрируются в ovl-таблице)
+i32 fn_p0_of(str sym) {
+    i32 i = 0
+    while (i < len(fn_p_fn)) {
+        if (fn_p_fn[i] == sym) { return i }
+        i++
+    }
+    return -1
+}
+
+i32 fn_np_of(str sym) {
+    i32 p0 = fn_p0_of(sym)
+    if (p0 < 0) { return 0 }
+    i32 n = 0
+    while (p0 + n < len(fn_p_fn) && fn_p_fn[p0 + n] == sym) { n++ }
+    return n
 }
 
 i32 ovl_arg_match(str from, str to) {

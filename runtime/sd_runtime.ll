@@ -182,6 +182,60 @@ define dso_local i64 @__dict_len(ptr noundef readonly %0) local_unnamed_addr {
   ret i64 %4
 }
 
+define internal noalias noundef ptr @__str_split_fast(ptr noundef nonnull %0, ptr noundef nonnull readonly %1, i64 noundef %2, i64 noundef %3) local_unnamed_addr {
+entry:
+  %hdr = tail call noalias dereferenceable_or_null(32) ptr @malloc(i64 noundef 32)
+  %an = add nuw nsw i64 %3, 1
+  %arena = tail call noalias noundef ptr @malloc(i64 noundef %an)
+  tail call void @llvm.memcpy.p0.p0.i64(ptr align 1 %arena, ptr nonnull align 1 %0, i64 %an, i1 false)
+  %arr0 = tail call noalias noundef ptr @malloc(i64 noundef 64)
+  br label %fill
+fill:
+  %fs = phi i64 [ 0, %entry ], [ %fnext, %nosep ]
+  %fi = phi i64 [ 0, %entry ], [ %fi1, %nosep ]
+  %cap = phi i64 [ 8, %entry ], [ %capn, %nosep ]
+  %arr = phi ptr [ %arr0, %entry ], [ %arrn, %nosep ]
+  %fsge = getelementptr i8, ptr %0, i64 %fs
+  %fp = tail call ptr @strstr(ptr noundef nonnull %fsge, ptr noundef nonnull readonly %1)
+  %fnull = icmp eq ptr %fp, null
+  br i1 %fnull, label %ftail, label %fsep
+fsep:
+  %fdst = ptrtoint ptr %fp to i64
+  %fsrc = ptrtoint ptr %0 to i64
+  %foff = sub i64 %fdst, %fsrc
+  %fi1 = add nuw nsw i64 %fi, 1
+  %full = icmp uge i64 %fi1, %cap
+  br i1 %full, label %grow, label %nosep
+grow:
+  %cap2 = shl i64 %cap, 1
+  %as2 = shl i64 %cap2, 3
+  %arr2 = tail call ptr @realloc(ptr %arr, i64 %as2)
+  br label %nosep
+nosep:
+  %capn = phi i64 [ %cap, %fsep ], [ %cap2, %grow ]
+  %arrn = phi ptr [ %arr, %fsep ], [ %arr2, %grow ]
+  %fslot = getelementptr ptr, ptr %arrn, i64 %fi
+  %fa = getelementptr i8, ptr %arena, i64 %fs
+  store ptr %fa, ptr %fslot, align 8
+  %fz = getelementptr i8, ptr %arena, i64 %foff
+  store i8 0, ptr %fz, align 1
+  %fnext = add i64 %foff, %2
+  br label %fill
+ftail:
+  %tfa = getelementptr i8, ptr %arena, i64 %fs
+  %fslot2 = getelementptr ptr, ptr %arr, i64 %fi
+  store ptr %tfa, ptr %fslot2, align 8
+  %cnt = add nuw nsw i64 %fi, 1
+  store ptr %arr, ptr %hdr, align 8
+  %h8 = getelementptr i8, ptr %hdr, i64 8
+  store i64 %cnt, ptr %h8, align 8
+  %h16 = getelementptr i8, ptr %hdr, i64 16
+  store i64 %cnt, ptr %h16, align 8
+  %h24 = getelementptr i8, ptr %hdr, i64 24
+  store i64 1, ptr %h24, align 8
+  ret ptr %hdr
+}
+
 define dso_local noalias noundef ptr @__str_split(ptr noundef %0, ptr noundef readonly %1) local_unnamed_addr {
   %3 = tail call noalias dereferenceable_or_null(32) ptr @malloc(i64 noundef 32)
   %4 = tail call noalias dereferenceable_or_null(64) ptr @malloc(i64 noundef 64)
@@ -194,7 +248,12 @@ define dso_local noalias noundef ptr @__str_split(ptr noundef %0, ptr noundef re
   store i64 1, ptr %7, align 8
   %8 = tail call i64 @strlen(ptr noundef nonnull dereferenceable(1) %1)
   %9 = icmp eq i64 %8, 0
-  br i1 %9, label %13, label %10
+  br i1 %9, label %13, label %FAST
+
+FAST:
+  %fsn = tail call i64 @strlen(ptr noundef nonnull %0)
+  %fsr = tail call noalias noundef ptr @__str_split_fast(ptr noundef nonnull %0, ptr noundef nonnull readonly %1, i64 noundef %8, i64 noundef %fsn)
+  ret ptr %fsr
 
 10:                                               ; preds = %2
   %11 = tail call ptr @strstr(ptr noundef nonnull dereferenceable(1) %0, ptr noundef nonnull dereferenceable(1) %1)

@@ -212,6 +212,8 @@ str to_llvm_ty(str w) {
         if (gen_sub_k[si] == w) { return gen_sub_v[si] }
         si--
     }
+    # interface-слоты представляются ptr на heap-бокс с копией класса
+    if (is_iface(w) == 1) { return "ptr" }
     if (w == "i1" || w == "bool") { return "i1" }
     if (w == "i8" || w == "u8") { return "i8" }
     if (w == "i16" || w == "u16") { return "i16" }

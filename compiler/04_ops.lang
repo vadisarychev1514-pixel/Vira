@@ -53,7 +53,18 @@ str gen_lvalue() {
             vp = "%" + bptr
         }
         str fp = fresh_tmp(); emit("  %" + fp + " = getelementptr inbounds %" + stname + ", ptr " + vp + ", i32 0, i32 " + str_from_i64(fidx))
-        vt = fty; vp = "%" + fp
+        # interface-поле: слот ptr; gen_lvalue обязан вернуть АДРЕС слота
+        # (потребители делают load/store ptr по этому адресу)
+        i32 kif = 0
+        i32 ifm = 0
+        while (kif < len(iface_fld_cls)) {
+            if (iface_fld_cls[kif] == stname && iface_fld_nm[kif] == fname && ifm == 0) {
+                ifm = 1
+                vt = "ptr"; vp = "%" + fp
+            }
+            kif++
+        }
+        if (ifm == 0) { vt = fty; vp = "%" + fp }
     }
     return vt + ":" + vp
 }
@@ -379,19 +390,63 @@ str gen_postfix() {
                     cont
                 }
                 # Вызов метода класса: obj.method(args)
+                # interface-приёмник (bt == "ptr", слот-бокс): девиртуализация whole-program
+                str ifc = ""
+                if (mfn == "" && bt == "ptr") {
+                    i32 q = 0
+                    while (q < len(cls_if_cls)) {
+                        str ic = cls_if_cls[q]
+                        if (iface_declares(cls_if_nm[q], fname) == 1 && find_fn_exists(ic + "__" + fname) == 1) {
+                            if (len(ifc) == 0) { ifc = ic } elif (ifc != ic) { ifc = "?" }
+                        }
+                        q++
+                    }
+                    if (ifc == "?") {
+                        parse_errs++
+                        print("Error: ambiguous interface method", fname, "- multiple implementers")
+                        return "i32:0"
+                    }
+                    if (len(ifc) > 0) { mfn = ifc + "__" + fname }
+                }
+                if (mfn == "" && bt == "ptr") {
+                    parse_errs++
+                    print("Error: no class implementing method", fname, "for interface receiver")
+                    return "i32:0"
+                }
                 str obj_ptr = res_val(e)
-                if (bt[len(bt) - 1] != 42) {
+                if (len(ifc) > 0) {
+                    # receiver уже ptr на heap-бокс класса
+                } elif (bt[len(bt) - 1] != 42) {
                     # Нужно передать адрес переменной obj
                     str vname = tk_val[tk_pos - 4]
                     obj_ptr = get_var_ptr_ref(vname)
                 }
-                str args = "ptr " + obj_ptr
+                dyn str[] mc_aty = []
+                dyn str[] mc_aval = []
                 while (at(")") == 0 && pk_kind(0) != 0) {
                     str ae = gen_expr()
-                    args = args + ", " + res_ty(ae) + " " + res_val(ae)
+                    push(mc_aty, res_ty(ae))
+                    push(mc_aval, res_val(ae))
                     if (accept(",") == 0) { break }
                 }
                 expect(")")
+                str args = "ptr " + obj_ptr
+                # аргументы приводим к типам параметров (в т.ч. боксирование class→interface)
+                i32 mp0 = fn_p0_of(mfn)
+                i32 mnp = fn_np_of(mfn)
+                i32 mvalid = 0
+                if (mnp > 0 && mp0 >= 0) { mvalid = 1 }
+                i32 mai = 0
+                while (mai < len(mc_aty)) {
+                    str mav = mc_aval[mai]
+                    str mat = mc_aty[mai]
+                    if (mvalid == 1 && mai + 1 < mnp) {
+                        str met = fn_p_ty[mp0 + mai + 1]
+                        if (met != mat && len(met) > 0) { mav = cast_val(mav, mat, met); mat = met }
+                    }
+                    args = args + ", " + mat + " " + mav
+                    mai++
+                }
                 str rt = find_fn_ret(mfn)
                 if (rt == "void") {
                     emit("  call void @" + mfn + "(" + args + ")")

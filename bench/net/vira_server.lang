@@ -1,0 +1,169 @@
+# bench/net/vira_server.lang — многопоточный epoll HTTP/1.1 keep-alive сервер.
+# Usage:
+#   vira_server [port]            — адаптивный режим (по умолчанию)
+#   vira_server [port] [workers]  — фиксированное число воркеров (>0)
+# Каждый воркер: свой epoll + свой SO_REUSEPORT listen fd (ядро балансирует
+# новые соединения между воркерами), TCP_NODELAY, accept-луп, drain pipelined
+# запросов из per-fd буфера.
+#
+# Адаптивный режим: supervisor (main-поток) раз в секунду смотрит прирост
+# счётчика обработанных запросов g_reqs и держит число воркеров около
+#   target = clamp(req_per_sec / 60000, min_workers, num_cores)
+# наращивая не более чем по 4 и отпуская лишних по одному «билету» g_exit.
+# Воркер берёт билет только в простое (epoll timeout) и без открытых
+# соединений, и никогда не опускает общее число ниже g_min_w.
+# Счётчики g_reqs/g_workers/g_exit разделяются без локов: инкременты могут
+# теряться при гонке, но для эвристики масштабирования это безвредно
+# (ошибка подсчёта не больше пары воркеров и самокорректируется supervisor-ом).
+# Потоки сверх num_cores не создаём: воркеры не блокируются (epoll_wait),
+# лишние потоки только добавляли бы контеншн планировщика. Для эксперимента
+# фиксированный режим по аргументу позволяет больше (до 256).
+
+global i32 g_port = 8080
+global i32 g_ready = 0
+global i32 g_workers = 0
+global i32 g_min_w = 1
+global i32 g_exit = 0
+global i64 g_reqs = 0
+
+void spawn_worker() {
+    Thread t = Thread(worker)
+    t.start()
+    g_workers = g_workers + 1
+}
+
+void worker() {
+    i32 ep = epoll_create()
+    if (ep < 0) { return }
+
+    i32 lfd = tcp_listen_reuseport(g_port)
+    if (lfd < 0) { return }
+    net_set_nonblock(lfd)
+    net_set_nodelay(lfd)
+    epoll_add(ep, lfd, 1)
+
+    g_ready = g_ready + 1
+
+    i32* fds = mall(i32, 64)
+    i32 bufsize = 8192
+    i32 conns = 0
+
+    while (true) {
+        i32 n = epoll_wait(ep, fds, 64, 250)
+        if (n <= 0 && conns == 0 && g_exit > 0 && g_workers > g_min_w) {
+            g_exit = g_exit - 1
+            g_workers = g_workers - 1
+            tcp_close(lfd)
+            tcp_close(ep)
+            return
+        }
+        i32 i = 0
+        while (i < n) {
+            i32 fd = fds[i]
+            if (fd == lfd) {
+                while (true) {
+                    i32 cfd = tcp_async_accept(ep, lfd, 0)
+                    if (cfd < 0) { break }
+                    net_set_nonblock(cfd)
+                    net_set_nodelay(cfd)
+                    epoll_add(ep, cfd, 8193)
+                    conns++
+                }
+            } else {
+                # дренируем все полные запросы из буфера fd: pipelined-остаток
+                # в пользовательском буфере не retrigger-ит level-triggered epoll
+                while (true) {
+                    i32 r = tcp_recv_request_i(fd, bufsize)
+                    if (r > 0) {
+                        http_reply_keepalive(fd, 200, "text/plain", "ok")
+                        g_reqs = g_reqs + 1
+                    } elif (r < 0) {
+                        tcp_close(fd)
+                        conns--
+                        break
+                    } else {
+                        break
+                    }
+                }
+            }
+            i++
+        }
+    }
+}
+
+i32 main(i32 argc, str* argv) {
+    i32 port = 8080
+    if (argc >= 2) { port = str_to_i(argv[1]) }
+
+    i64 cores = num_cores()
+    if (cores < 1) { cores = 1 }
+
+    i32 fixed_workers = 0
+    if (argc >= 3) { fixed_workers = str_to_i(argv[2]) }
+
+    g_port = port
+
+    if (fixed_workers > 0) {
+        # фиксированный режим: ровно N воркеров без масштабирования
+        if (fixed_workers > 256) { fixed_workers = 256 }
+        g_min_w = fixed_workers
+        i32 i = 0
+        while (i < fixed_workers) {
+            spawn_worker()
+            i++
+        }
+        i64 t0 = now_ms()
+        while (g_ready < fixed_workers && now_ms() - t0 < 5000) {
+            wait(1)
+        }
+        print("vira_server listening port", port, "fixed workers", fixed_workers, "ready:", g_ready)
+        while (true) {
+            wait(1000)
+        }
+        return 0
+    }
+
+    # адаптивный режим: старт с min_w, потолок — все ядра
+    i64 min_w = 4
+    if (cores < min_w) { min_w = cores }
+    i64 max_w = cores
+    g_min_w = min_w
+    i64 k0 = 0
+    while (k0 < min_w) {
+        spawn_worker()
+        k0++
+    }
+
+    i64 t0 = now_ms()
+    while (g_ready < min_w && now_ms() - t0 < 5000) {
+        wait(1)
+    }
+    print("vira_server listening port", port, "adaptive min", min_w, "max", max_w, "ready:", g_ready)
+
+    i64 prev_reqs = g_reqs
+    while (true) {
+        wait(1000)
+        i64 cur_reqs = g_reqs
+        i64 dreq = cur_reqs - prev_reqs
+        prev_reqs = cur_reqs
+
+        i64 target = dreq / 60000
+        if (target < min_w) { target = min_w }
+        if (target > max_w) { target = max_w }
+
+        i64 cur = g_workers
+        if (cur < target) {
+            i64 add = target - cur
+            if (add > 4) { add = 4 }
+            i64 k = 0
+            while (k < add) {
+                spawn_worker()
+                k++
+            }
+        } elif (cur > target && g_exit == 0) {
+            # отпускаем одного лишнего: билет подберёт простой воркер без коннектов
+            g_exit = g_exit + 1
+        }
+    }
+    return 0
+}

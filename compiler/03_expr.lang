@@ -3,6 +3,20 @@
 str cast_val(str v, str ft, str tt) {
     if (ft == tt) { return v }
     if (v == "0" && (tt[0] == 37 || tt[0] == 123)) { return "zeroinitializer" }
+    # класс (значение) -> interface-слот (ptr): упаковать копию класса в heap-бокс
+    if (tt == "ptr" && len(ft) > 1 && ft[0] == 37 && find_struct(str_sub(ft, 1, len(ft))) >= 0) {
+        str cn0 = str_sub(ft, 1, len(ft))
+        if (is_iface(cn0) == 0) {
+            str sp0 = fresh_tmp()
+            emit("  %" + sp0 + " = getelementptr inbounds " + ft + ", ptr null, i32 1")
+            str sz0 = fresh_tmp()
+            emit("  %" + sz0 + " = ptrtoint ptr %" + sp0 + " to i64")
+            str bx0 = fresh_tmp()
+            emit("  %" + bx0 + " = call ptr @malloc(i64 %" + sz0 + ")")
+            emit("  store " + ft + " " + v + ", ptr %" + bx0)
+            return "%" + bx0
+        }
+    }
     str cfn = "__conv_" + clean_ty(ft) + "_to_" + clean_ty(tt)
     if (find_fn_exists(cfn) == 1) {
         str r = fresh_tmp(); emit("  %" + r + " = call " + tt + " @" + cfn + "(" + ft + " " + v + ")")
@@ -314,11 +328,29 @@ str gen_builtin(str fn) {
     }
     if (fn == "epoll_wait") {
         str a = gen_expr(); expect(",")
-        str b = gen_expr(); expect(",")
+        # fix-массив (напр. `fix i32[4] fds`) нельзя грузить по значению: LLVM-тип агрегата
+        # не приводится к ptr. Если аргумент — голый идентификатор fix-массива, передаём адрес.
+        str bty = ""
+        str bv = ""
+        if (pk_kind(0) == 3) {
+            str bn = pk_val(0)
+            str bvt = get_var_ty(bn)
+            if (is_fix_ty(bvt) == 1) {
+                tk_pos++
+                bty = "ptr"
+                bv = get_var_ptr_ref(bn)
+            }
+        }
+        if (len(bv) == 0) {
+            str b = gen_expr()
+            bty = res_ty(b)
+            bv = res_val(b)
+        }
+        expect(",")
         str c = gen_expr(); expect(",")
         str d = gen_expr(); expect(")")
         str av = cast_val(res_val(a), res_ty(a), "i32")
-        str bv = cast_val(res_val(b), res_ty(b), "ptr")
+        bv = cast_val(bv, bty, "ptr")
         str cv = cast_val(res_val(c), res_ty(c), "i32")
         str dv = cast_val(res_val(d), res_ty(d), "i32")
         str r = fresh_tmp()
@@ -330,6 +362,13 @@ str gen_builtin(str fn) {
         str av = cast_val(res_val(a), res_ty(a), "i32")
         str r = fresh_tmp()
         emit("  %" + r + " = call i32 @__net_set_nonblock(i32 " + av + ")")
+        return "i32:%" + r
+    }
+    if (fn == "net_set_nodelay") {
+        str a = gen_expr(); expect(")")
+        str av = cast_val(res_val(a), res_ty(a), "i32")
+        str r = fresh_tmp()
+        emit("  %" + r + " = call i32 @__net_set_nodelay(i32 " + av + ")")
         return "i32:%" + r
     }
     if (fn == "arena_new") {
@@ -712,6 +751,17 @@ str gen_builtin(str fn) {
         str r = fresh_tmp(); emit("  %" + r + " = call i32 @__net_tcp_listen(i32 " + pv + ")")
         return "i32:%" + r
     }
+    if (fn == "tcp_listen_reuseport") {
+        str p = gen_expr(); expect(")")
+        str pv = cast_val(res_val(p), res_ty(p), "i32")
+        str r = fresh_tmp(); emit("  %" + r + " = call i32 @__net_tcp_listen_reuseport(i32 " + pv + ")")
+        return "i32:%" + r
+    }
+    if (fn == "num_cores") {
+        expect(")")
+        str r = fresh_tmp(); emit("  %" + r + " = call i32 @__net_num_cores()")
+        return "i32:%" + r
+    }
     if (fn == "tcp_accept") {
         str s = gen_expr(); expect(")")
         str sv = cast_val(res_val(s), res_ty(s), "i32")
@@ -781,6 +831,32 @@ str gen_builtin(str fn) {
         str cv = cast_val(res_val(cd), res_ty(cd), "i32")
         emit("  call void @__net_http_reply_ex(i32 " + fv + ", i32 " + cv + ", ptr " + res_val(ct) + ", ptr " + res_val(b) + ")")
         return "i32:0"
+    }
+    if (fn == "http_reply_keepalive") {
+        str fd = gen_expr(); expect(",")
+        str cd = gen_expr(); expect(",")
+        str ct = gen_expr(); expect(",")
+        str b = gen_expr(); expect(")")
+        str fv = cast_val(res_val(fd), res_ty(fd), "i32")
+        str cv = cast_val(res_val(cd), res_ty(cd), "i32")
+        str r = fresh_tmp(); emit("  %" + r + " = call i32 @__net_http_reply_keepalive(i32 " + fv + ", i32 " + cv + ", ptr " + res_val(ct) + ", ptr " + res_val(b) + ")")
+        return "i32:%" + r
+    }
+    if (fn == "tcp_recv_request") {
+        str fd = gen_expr(); expect(",")
+        str mb = gen_expr(); expect(")")
+        str fv = cast_val(res_val(fd), res_ty(fd), "i32")
+        str mv = cast_val(res_val(mb), res_ty(mb), "i64")
+        str r = fresh_tmp(); emit("  %" + r + " = call ptr @__net_tcp_recv_request(i32 " + fv + ", i64 " + mv + ")")
+        return "i8*:%" + r
+    }
+    if (fn == "tcp_recv_request_i") {
+        str fd = gen_expr(); expect(",")
+        str mb = gen_expr(); expect(")")
+        str fv = cast_val(res_val(fd), res_ty(fd), "i32")
+        str mv = cast_val(res_val(mb), res_ty(mb), "i64")
+        str r = fresh_tmp(); emit("  %" + r + " = call i32 @__net_tcp_recv_request_i(i32 " + fv + ", i64 " + mv + ")")
+        return "i32:%" + r
     }
     if (fn == "http_method") {
         str q = gen_expr(); expect(")")
@@ -1774,17 +1850,33 @@ str gen_primary() {
             tk_pos++
             str mem = pk_val(0); tk_pos++
             if (accept("(") == 1) {
+                str mfn = v + "__" + mem
+                i32 sp0 = fn_p0_of(mfn)
+                i32 snp = fn_np_of(mfn)
+                i32 svalid = 0
+                if (snp > 0 && sp0 >= 0) { svalid = 1 }
                 str args = ""
                 i32 first = 1
+                i32 sai = 0
                 while (at(")") == 0 && pk_kind(0) != 0) {
                     str ae = gen_expr()
+                    # аргументы приводим к типам параметров (в т.ч. боксирование class→interface)
+                    str aaty = res_ty(ae)
+                    str aaval = res_val(ae)
+                    if (svalid == 1 && sai < snp) {
+                        str set = fn_p_ty[sp0 + sai]
+                        if (set != aaty && len(set) > 0) {
+                            aaval = cast_val(aaval, aaty, set)
+                            aaty = set
+                        }
+                    }
                     if (first == 0) { args = args + ", " }
-                    args = args + res_ty(ae) + " " + res_val(ae)
+                    args = args + aaty + " " + aaval
                     first = 0
+                    sai++
                     if (accept(",") == 0) { break }
                 }
                 expect(")")
-                str mfn = v + "__" + mem
                 str rt = find_fn_ret(mfn)
                 if (rt == "void") {
                     emit("  call void @" + mfn + "(" + args + ")")
@@ -1833,7 +1925,7 @@ str gen_primary() {
         if (v == "null") { return "ptr:null" }
         if (v == "default") { return "i32:0" }
         if (pk_val(0) == "(") {
-            if (v == "strbuf_new" || v == "strbuf_append" || v == "strbuf_str" || v == "net_wait_fd" || v == "tcp_async_accept" || v == "tcp_async_write" || v == "epoll_create" || v == "epoll_add" || v == "epoll_wait" || v == "net_set_nonblock" || v == "arena_new" || v == "arena_alloc" || v == "arena_handle" || v == "arena_at" || v == "arena_reset" || v == "arena_free" || v == "arena_contains" || v == "__tostr" || v == "getchar" || v == "mkdir_one" || v == "write_stdout" || v == "stdout_flush" || v == "tcp_connect" || v == "tcp_listen" || v == "tcp_accept" || v == "tcp_send" || v == "tcp_recv" || v == "tcp_close" || v == "http_get" || v == "http_post" || v == "http_reply" || v == "http_reply_json" || v == "http_reply_status" || v == "http_method" || v == "http_path" || v == "http_body" || v == "json_get" || v == "mall" || v == "reall" || v == "len" || v == "push" || v == "pop" || v == "str_sub" || v == "str_from_i64" || v == "str_split" || v == "str_join" || v == "str_trim" || v == "str_find" || v == "str_replace" || v == "str_to_upper" || v == "str_to_lower" || v == "file_read" || v == "file_write" || v == "sys_exec" || v == "remove_file" || v == "llvm_compile" || v == "print" || v == "typeof" || v == "get_fields" || v == "now_ms" || v == "clear" || v == "min" || v == "max" || v == "abs" || v == "sqrt" || v == "floor" || v == "ceil" || v == "round" || v == "fabs" || v == "sin" || v == "cos" || v == "tan" || v == "log" || v == "exp" || v == "pow" || v == "str_to_i" || v == "str_to_f" || v == "exit" || v == "rand" || v == "srand" || v == "time" || v == "sizeof" || v == "nameof" || v == "swap" || v == "read" || v == "sort" || v == "map_new" || v == "map_set" || v == "map_get" || v == "map_has" || v == "dict_new" || v == "dict_set" || v == "dict_get" || v == "dict_has" || v == "list_new" || v == "pq_new" || v == "pq_push" || v == "pq_pop" || v == "pq_top" || v == "pq_len") {
+            if (v == "strbuf_new" || v == "strbuf_append" || v == "strbuf_str" || v == "net_wait_fd" || v == "tcp_async_accept" || v == "tcp_async_write" || v == "epoll_create" || v == "epoll_add" || v == "epoll_wait" || v == "net_set_nonblock" || v == "net_set_nodelay" || v == "arena_new" || v == "arena_alloc" || v == "arena_handle" || v == "arena_at" || v == "arena_reset" || v == "arena_free" || v == "arena_contains" || v == "__tostr" || v == "getchar" || v == "mkdir_one" || v == "write_stdout" || v == "stdout_flush" || v == "tcp_connect" || v == "tcp_listen" || v == "tcp_listen_reuseport" || v == "num_cores" || v == "tcp_accept" || v == "tcp_send" || v == "tcp_recv" || v == "tcp_close" || v == "http_get" || v == "http_post" || v == "http_reply" || v == "http_reply_json" || v == "http_reply_status" || v == "http_reply_keepalive" || v == "tcp_recv_request" || v == "tcp_recv_request_i" || v == "http_method" || v == "http_path" || v == "http_body" || v == "json_get" || v == "mall" || v == "reall" || v == "len" || v == "push" || v == "pop" || v == "str_sub" || v == "str_from_i64" || v == "str_split" || v == "str_join" || v == "str_trim" || v == "str_find" || v == "str_replace" || v == "str_to_upper" || v == "str_to_lower" || v == "file_read" || v == "file_write" || v == "sys_exec" || v == "remove_file" || v == "llvm_compile" || v == "print" || v == "typeof" || v == "get_fields" || v == "now_ms" || v == "clear" || v == "min" || v == "max" || v == "abs" || v == "sqrt" || v == "floor" || v == "ceil" || v == "round" || v == "fabs" || v == "sin" || v == "cos" || v == "tan" || v == "log" || v == "exp" || v == "pow" || v == "str_to_i" || v == "str_to_f" || v == "exit" || v == "rand" || v == "srand" || v == "time" || v == "sizeof" || v == "nameof" || v == "swap" || v == "read" || v == "sort" || v == "map_new" || v == "map_set" || v == "map_get" || v == "map_has" || v == "dict_new" || v == "dict_set" || v == "dict_get" || v == "dict_has" || v == "list_new" || v == "pq_new" || v == "pq_push" || v == "pq_pop" || v == "pq_top" || v == "pq_len") {
                 return gen_builtin(v)
             }
             if (is_type_kw(v) == 1 && find_struct(v) < 0) {

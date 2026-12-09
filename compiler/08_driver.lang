@@ -61,6 +61,67 @@ void load_proj_deps(str ptxt, str pdir) {
     }
 }
 
+str hoist_allocas(str body) {
+    dyn str[] lines
+    lines = str_split(body, "\n")
+    dyn str[] out
+    dyn str[] fnbuf
+    dyn str[] allocs
+    i32 in_fn = 0
+    i64 entry_idx = -1
+    i64 i = 0
+    while (i < len(lines)) {
+        str ln = lines[i]
+        str tr = str_trim(ln)
+        if (in_fn == 0) {
+            if (len(tr) >= 7 && str_sub(tr, 0, 7) == "define ") {
+                in_fn = 1
+                entry_idx = 0
+                push(fnbuf, ln)
+            } else {
+                push(out, ln)
+            }
+            i++
+            cont
+        }
+        if (tr == "}") {
+            i64 k = 0
+            while (k <= entry_idx) { push(out, fnbuf[k]); k++ }
+            k = 0
+            while (k < len(allocs)) { push(out, allocs[k]); k++ }
+            k = entry_idx + 1
+            while (k < len(fnbuf)) { push(out, fnbuf[k]); k++ }
+            push(out, ln)
+            while (len(fnbuf) > 0) { pop(fnbuf) }
+            while (len(allocs) > 0) { pop(allocs) }
+            in_fn = 0
+            entry_idx = -1
+            i++
+            cont
+        }
+        if (tr == "entry:") {
+            entry_idx = len(fnbuf)
+            push(fnbuf, ln)
+            i++
+            cont
+        }
+        if (str_find(ln, "= alloca ") >= 0 && str_find(ln, ", i64 %") < 0) {
+            push(allocs, ln)
+            i++
+            cont
+        }
+        push(fnbuf, ln)
+        i++
+    }
+    if (in_fn == 1) {
+        i64 k = 0
+        while (k < len(fnbuf)) { push(out, fnbuf[k]); k++ }
+        k = 0
+        while (k < len(allocs)) { push(out, allocs[k]); k++ }
+    }
+    return str_join(out, "\n")
+}
+
 i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit_obj, str out_override) {
     i64 t0 = now_ms()
     g_opt_lvl = opt_lvl
@@ -83,7 +144,8 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     if (emit_obj == 1) { out_path = base + ".o" }
     while (len(imp_seen) > 0) { pop(imp_seen) }
     str prep_src = preprocess(src)
-    str chash = str_hash64_hex(prep_src + "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple)
+    # cv: бампить при изменениях header-шаблонов драйвера (epoll/net) и рантаймов
+    str chash = str_hash64_hex(prep_src + "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=8|" + read_rt("net_runtime.ll") + "|" + read_rt("sd_runtime.ll") + "|" + read_rt("bi_runtime.ll") + "|" + read_rt("dec_runtime.ll") + "|" + read_rt("arena_runtime.ll"))
     str cdir = cur_src_dir + ".vira_cache"
     if (len(cur_src_dir) == 0) { cdir = ".vira_cache" }
     str cfile = cdir + "/" + base + ".hash"
@@ -122,6 +184,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     hdr = hdr + "declare ptr @realloc(ptr, i64) nounwind\n"
     hdr = hdr + "declare void @free(ptr) nounwind\n"
     hdr = hdr + "declare ptr @memcpy(ptr, ptr, i64) nounwind\n"
+    hdr = hdr + "declare ptr @memmove(ptr, ptr, i64) nounwind\n"
     hdr = hdr + "declare i64 @strlen(ptr) readonly nounwind\n"
     hdr = hdr + "declare i32 @strcmp(ptr, ptr)\n"
     hdr = hdr + "declare i32 @system(ptr)\n"
@@ -243,6 +306,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         body = body + str_util.join_lines_fast(gen_ir)
         while (len(gen_ir) > 0) { pop(gen_ir) }
     }
+    body = hoist_allocas(body)
     if (g_opt_lvl >= 2 && g_emit_obj == 0) {
         body = str_replace(body, "define dso_local ", "define internal ")
         body = str_replace(body, "define internal i32 @main(", "define dso_local i32 @main(")
@@ -351,6 +415,8 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         hdr = hdr + "declare i64 @recv(i32, ptr, i64, i32)\n"
         hdr = hdr + "declare i64 @sendto(i32, ptr, i64, i32, ptr, i32)\n"
         hdr = hdr + "declare i64 @recvfrom(i32, ptr, i64, i32, ptr, ptr)\n"
+        hdr = hdr + "declare ptr @__errno_location() nounwind\n"
+        hdr = hdr + "declare i64 @sysconf(i32)\n"
         hdr = hdr + "declare i32 @inet_addr(ptr)\n"
         hdr = hdr + "declare i32 @close(i32)\n"
         hdr = hdr + "declare i32 @setsockopt(i32, i32, i32, ptr, i32)\n"
@@ -387,6 +453,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         hdr = hdr + "@.fmt_http_req_b = private unnamed_addr constant [96 x i8] c\"%s %s HTTP/1.1\\0D\\0AHost: %s\\0D\\0AUser-Agent: Vira/2.0\\0D\\0A%sContent-Length: %lld\\0D\\0AConnection: close\\0D\\0A\\0D\\0A%s\\00\"\n"
         hdr = hdr + "@.fmt_http_reply = private unnamed_addr constant [103 x i8] c\"HTTP/1.1 200 OK\\0D\\0AContent-Length: %lld\\0D\\0AContent-Type: text/html; charset=utf-8\\0D\\0AConnection: close\\0D\\0A\\0D\\0A%s\\00\"\n"
         hdr = hdr + "@.fmt_http_reply_ex = private unnamed_addr constant [80 x i8] c\"HTTP/1.1 %d OK\\0D\\0AContent-Type: %s\\0D\\0AContent-Length: %lld\\0D\\0AConnection: close\\0D\\0A\\0D\\0A%s\\00\"\n"
+        hdr = hdr + "@.fmt_http_reply_ka = private unnamed_addr constant [85 x i8] c\"HTTP/1.1 %d OK\\0D\\0AContent-Type: %s\\0D\\0AContent-Length: %lld\\0D\\0AConnection: keep-alive\\0D\\0A\\0D\\0A%s\\00\"\n"
         hdr = hdr + "@.fmt_bearer = private unnamed_addr constant [10 x i8] c\"Bearer %s\\00\"\n"
         hdr = hdr + "@.str_auth_hdr = private unnamed_addr constant [14 x i8] c\"Authorization\\00\"\n"
         hdr = hdr + "@.str_ct_hdr = private unnamed_addr constant [13 x i8] c\"Content-Type\\00\"\n"
@@ -416,9 +483,9 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         hdr = hdr + "  %e = call ptr @malloc(i64 16)\n"
         hdr = hdr + "  %p = getelementptr inbounds i8, ptr %e, i64 0\n"
         hdr = hdr + "  store i32 %ev, ptr %p, align 4\n"
-        hdr = hdr + "  %d = getelementptr inbounds i8, ptr %e, i64 8\n"
+        hdr = hdr + "  %d = getelementptr inbounds i8, ptr %e, i64 4\n"
         hdr = hdr + "  %fd64 = sext i32 %fd to i64\n"
-        hdr = hdr + "  store i64 %fd64, ptr %d, align 8\n"
+        hdr = hdr + "  store i64 %fd64, ptr %d, align 4\n"
         hdr = hdr + "  %r = call i32 @epoll_ctl(i32 %ep, i32 1, i32 %fd, ptr %e)\n"
         hdr = hdr + "  call void @free(ptr %e)\n"
         hdr = hdr + "  ret i32 %r\n"
@@ -434,7 +501,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         hdr = hdr + "  br i1 %done, label %exit, label %body\n"
         hdr = hdr + "body:\n"
         hdr = hdr + "  %ep2 = getelementptr inbounds %epoll_event, ptr %buf, i32 %c, i32 1\n"
-        hdr = hdr + "  %fdv = load i64, ptr %ep2, align 8\n"
+        hdr = hdr + "  %fdv = load i64, ptr %ep2, align 1\n"
         hdr = hdr + "  %fdi = trunc i64 %fdv to i32\n"
         hdr = hdr + "  %op = getelementptr inbounds i32, ptr %out, i32 %c\n"
         hdr = hdr + "  store i32 %fdi, ptr %op, align 4\n"
@@ -456,9 +523,9 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         hdr = hdr + "  %e = call ptr @malloc(i64 16)\n"
         hdr = hdr + "  %p = getelementptr inbounds i8, ptr %e, i64 0\n"
         hdr = hdr + "  store i32 %ev, ptr %p, align 4\n"
-        hdr = hdr + "  %d = getelementptr inbounds i8, ptr %e, i64 8\n"
+        hdr = hdr + "  %d = getelementptr inbounds i8, ptr %e, i64 4\n"
         hdr = hdr + "  %fd64 = sext i32 %fd to i64\n"
-        hdr = hdr + "  store i64 %fd64, ptr %d, align 8\n"
+        hdr = hdr + "  store i64 %fd64, ptr %d, align 4\n"
         hdr = hdr + "  %r0 = call i32 @epoll_ctl(i32 %ep, i32 3, i32 %fd, ptr %e)\n"
         hdr = hdr + "  %buf = call ptr @malloc(i64 4096)\n"
         hdr = hdr + "  %n = call i32 @epoll_wait(i32 %ep, ptr %buf, i32 1, i32 %ms)\n"
@@ -953,7 +1020,7 @@ i32 main(i32 argc, str* argv) {
         if (run_test_file(argv[0], tdir + "hello.lang") != 0) { print("Failed:", tdir + "hello.lang Passed:", passed); return 1 }
         passed++
         i32 ti = 1
-        while (ti <= 73) {
+        while (ti <= 74) {
             str tf = tdir + "t" + str_from_i64(ti) + ".lang"
             if (run_test_file(argv[0], tf) != 0) {
                 print("Failed:", tf, "Passed:", passed)

@@ -78,6 +78,50 @@ fail:
   ret i32 -1
 }
 
+define internal i32 @__net_tcp_listen_reuseport(i32 %port) {
+entry:
+  %fd = call i32 @socket(i32 2, i32 1, i32 0)
+  %sok = icmp sge i32 %fd, 0
+  br i1 %sok, label %do_opt, label %fail
+do_opt:
+  %opt = alloca i32
+  store i32 1, ptr %opt
+  call i32 @setsockopt(i32 %fd, i32 1, i32 2, ptr %opt, i32 4)
+  call i32 @setsockopt(i32 %fd, i32 1, i32 15, ptr %opt, i32 4)
+  %sa = alloca [16 x i8]
+  call void @llvm.memset.p0.i64(ptr %sa, i8 0, i64 16, i1 false)
+  store i16 2, ptr %sa
+  %p16 = trunc i32 %port to i16
+  %hp = call i16 @htons(i16 %p16)
+  %sp = getelementptr inbounds i8, ptr %sa, i64 2
+  store i16 %hp, ptr %sp
+  %brc = call i32 @bind(i32 %fd, ptr %sa, i32 16)
+  %bok = icmp eq i32 %brc, 0
+  br i1 %bok, label %do_listen, label %fail_close
+do_listen:
+  %lrc = call i32 @listen(i32 %fd, i32 1024)
+  %lok = icmp eq i32 %lrc, 0
+  br i1 %lok, label %ok, label %fail_close
+ok:
+  ret i32 %fd
+fail_close:
+  call i32 @close(i32 %fd)
+  ret i32 -1
+fail:
+  ret i32 -1
+}
+
+define internal i32 @__net_num_cores() {
+entry:
+  %n = call i64 @sysconf(i32 84)
+  %ok = icmp sgt i64 %n, 0
+  %v = select i1 %ok, i64 %n, i64 1
+  %big = icmp sgt i64 %v, 1024
+  %v2 = select i1 %big, i64 1024, i64 %v
+  %r = trunc i64 %v2 to i32
+  ret i32 %r
+}
+
 define internal i32 @__net_tcp_accept(i32 %sfd) {
   %cfd = call i32 @accept(i32 %sfd, ptr null, ptr null)
   ret i32 %cfd
@@ -101,8 +145,43 @@ define internal ptr @__net_tcp_recv(i32 %fd, i64 %max_b) {
 }
 
 define internal void @__net_tcp_close(i32 %fd) {
+  call void @__net_ka_drop(i32 %fd)
   call i32 @close(i32 %fd)
   ret void
+}
+
+define internal void @__net_ka_drop(i32 %fd) {
+entry:
+  %ge0 = icmp sge i32 %fd, 0
+  %lt = icmp slt i32 %fd, 65536
+  %inr = and i1 %ge0, %lt
+  br i1 %inr, label %main, label %done
+main:
+  %f = sext i32 %fd to i64
+  %slotp = getelementptr inbounds [65536 x ptr], ptr @__ka_ptr, i64 0, i64 %f
+  %lenp = getelementptr inbounds [65536 x i64], ptr @__ka_len, i64 0, i64 %f
+  %capp = getelementptr inbounds [65536 x i64], ptr @__ka_cap, i64 0, i64 %f
+  %buf = load ptr, ptr %slotp
+  %isnull = icmp eq ptr %buf, null
+  br i1 %isnull, label %clear, label %freeit
+freeit:
+  call void @free(ptr %buf)
+  br label %clear
+clear:
+  store ptr null, ptr %slotp
+  store i64 0, ptr %lenp
+  store i64 0, ptr %capp
+  br label %done
+done:
+  ret void
+}
+
+define internal i32 @__net_set_nodelay(i32 %fd) {
+entry:
+  %opt = alloca i32
+  store i32 1, ptr %opt
+  %r = call i32 @setsockopt(i32 %fd, i32 6, i32 1, ptr %opt, i32 4)
+  ret i32 %r
 }
 
 define internal i32 @__net_parse_url(ptr %url, ptr %host_out, ptr %port_out, ptr %path_out) {
@@ -675,6 +754,384 @@ entry:
   call i64 @__net_tcp_send(i32 %fd, ptr %resp)
   call void @free(ptr %resp)
   ret void
+}
+
+@__ka_cl_hdr = private unnamed_addr constant [16 x i8] c"content-length:\00"
+@__ka_ptr = private global [65536 x ptr] zeroinitializer
+@__ka_len = private global [65536 x i64] zeroinitializer
+@__ka_cap = private global [65536 x i64] zeroinitializer
+
+define internal i8 @__net_lower(i8 %c) {
+  %ge = icmp sge i8 %c, 65
+  %le = icmp sle i8 %c, 90
+  %isup = and i1 %ge, %le
+  %lo = add i8 %c, 32
+  %r = select i1 %isup, i8 %lo, i8 %c
+  ret i8 %r
+}
+
+define internal i64 @__net_find_hdr_end(ptr %buf, i64 %len) {
+entry:
+  %lt4 = icmp slt i64 %len, 4
+  br i1 %lt4, label %toosmall, label %loop
+toosmall:
+  ret i64 -1
+loop:
+  %i = phi i64 [ 0, %entry ], [ %ni, %adv ]
+  %lim = sub i64 %len, 3
+  %inb = icmp slt i64 %i, %lim
+  br i1 %inb, label %chk, label %notfound
+chk:
+  %p0 = getelementptr inbounds i8, ptr %buf, i64 %i
+  %c0 = load i8, ptr %p0
+  %i1 = add i64 %i, 1
+  %p1 = getelementptr inbounds i8, ptr %buf, i64 %i1
+  %c1 = load i8, ptr %p1
+  %i2 = add i64 %i, 2
+  %p2 = getelementptr inbounds i8, ptr %buf, i64 %i2
+  %c2v = load i8, ptr %p2
+  %i3 = add i64 %i, 3
+  %p3 = getelementptr inbounds i8, ptr %buf, i64 %i3
+  %c3 = load i8, ptr %p3
+  %m0 = icmp eq i8 %c0, 13
+  %m1 = icmp eq i8 %c1, 10
+  %m2 = icmp eq i8 %c2v, 13
+  %m3 = icmp eq i8 %c3, 10
+  %a01 = and i1 %m0, %m1
+  %a23 = and i1 %m2, %m3
+  %all = and i1 %a01, %a23
+  br i1 %all, label %found, label %adv
+adv:
+  %ni = add i64 %i, 1
+  br label %loop
+found:
+  ret i64 %i
+notfound:
+  ret i64 -1
+}
+
+define internal i64 @__net_hdr_content_length(ptr %buf, i64 %hdr_len) {
+entry:
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %ni, %adv ]
+  %i15 = add i64 %i, 15
+  %inb = icmp sle i64 %i15, %hdr_len
+  br i1 %inb, label %inner_init, label %none
+inner_init:
+  br label %inner
+inner:
+  %j = phi i64 [ 0, %inner_init ], [ %nj, %inner_body ]
+  %done15 = icmp sge i64 %j, 15
+  br i1 %done15, label %parse, label %inner_body
+inner_body:
+  %ij = add i64 %i, %j
+  %pb = getelementptr inbounds i8, ptr %buf, i64 %ij
+  %cb = load i8, ptr %pb
+  %lc = call i8 @__net_lower(i8 %cb)
+  %pn = getelementptr inbounds i8, ptr @__ka_cl_hdr, i64 %j
+  %cn = load i8, ptr %pn
+  %eqv = icmp eq i8 %lc, %cn
+  %nj = add i64 %j, 1
+  br i1 %eqv, label %inner, label %adv
+adv:
+  %ni = add i64 %i, 1
+  br label %loop
+none:
+  ret i64 0
+parse:
+  %p = add i64 %i, 15
+  br label %skipws
+skipws:
+  %k = phi i64 [ %p, %parse ], [ %nk, %skip_body ]
+  %inb2 = icmp slt i64 %k, %hdr_len
+  br i1 %inb2, label %skip_chk, label %digits_init
+skip_chk:
+  %ps = getelementptr inbounds i8, ptr %buf, i64 %k
+  %cs = load i8, ptr %ps
+  %issp = icmp eq i8 %cs, 32
+  %istab = icmp eq i8 %cs, 9
+  %isws = or i1 %issp, %istab
+  br i1 %isws, label %skip_body, label %digits_init
+skip_body:
+  %nk = add i64 %k, 1
+  br label %skipws
+digits_init:
+  %k0 = phi i64 [ %k, %skipws ], [ %k, %skip_chk ]
+  br label %digits
+digits:
+  %k2 = phi i64 [ %k0, %digits_init ], [ %nk2, %dig_body ]
+  %val = phi i64 [ 0, %digits_init ], [ %nval, %dig_body ]
+  %inb3 = icmp slt i64 %k2, %hdr_len
+  br i1 %inb3, label %dig_chk, label %retv
+dig_chk:
+  %pd = getelementptr inbounds i8, ptr %buf, i64 %k2
+  %cd = load i8, ptr %pd
+  %ge48 = icmp sge i8 %cd, 48
+  %le57 = icmp sle i8 %cd, 57
+  %isdig = and i1 %ge48, %le57
+  br i1 %isdig, label %dig_body, label %retv2
+dig_body:
+  %dsub = sub i8 %cd, 48
+  %dv = sext i8 %dsub to i64
+  %v10 = mul i64 %val, 10
+  %nval = add i64 %v10, %dv
+  %nk2 = add i64 %k2, 1
+  br label %digits
+retv:
+  ret i64 %val
+retv2:
+  ret i64 %val
+}
+
+define internal i64 @__net_complete_len(ptr %buf, i64 %len) {
+entry:
+  %he = call i64 @__net_find_hdr_end(ptr %buf, i64 %len)
+  %neg = icmp slt i64 %he, 0
+  br i1 %neg, label %incomp, label %chk
+incomp:
+  ret i64 0
+chk:
+  %hl = add i64 %he, 4
+  %cl = call i64 @__net_hdr_content_length(ptr %buf, i64 %hl)
+  %tot = add i64 %hl, %cl
+  %ok = icmp sge i64 %len, %tot
+  %r = select i1 %ok, i64 %tot, i64 0
+  ret i64 %r
+}
+
+define internal ptr @__net_ka_ensure(i32 %fd, i64 %need) {
+entry:
+  %needlt1 = icmp slt i64 %need, 1
+  %nd = select i1 %needlt1, i64 1, i64 %need
+  %f = sext i32 %fd to i64
+  %slotp = getelementptr inbounds [65536 x ptr], ptr @__ka_ptr, i64 0, i64 %f
+  %capp = getelementptr inbounds [65536 x i64], ptr @__ka_cap, i64 0, i64 %f
+  %cur = load ptr, ptr %slotp
+  %isnull = icmp eq ptr %cur, null
+  br i1 %isnull, label %grow, label %chk
+chk:
+  %cap = load i64, ptr %capp
+  %ok = icmp sge i64 %cap, %nd
+  br i1 %ok, label %have, label %grow
+have:
+  ret ptr %cur
+grow:
+  %cap2 = load i64, ptr %capp
+  %dbl = mul i64 %cap2, 2
+  %is0 = icmp eq i64 %cap2, 0
+  %nc1 = select i1 %is0, i64 %nd, i64 %dbl
+  %ge = icmp sge i64 %nc1, %nd
+  %newcap = select i1 %ge, i64 %nc1, i64 %nd
+  %nb = call ptr @realloc(ptr %cur, i64 %newcap)
+  store ptr %nb, ptr %slotp
+  store i64 %newcap, ptr %capp
+  ret ptr %nb
+}
+
+define internal i32 @__net_ka_fill_blk(i32 %fd, i64 %max_b) {
+entry:
+  %f = sext i32 %fd to i64
+  %lenp = getelementptr inbounds [65536 x i64], ptr @__ka_len, i64 0, i64 %f
+  %m1 = add i64 %max_b, 1
+  %buf = call ptr @__net_ka_ensure(i32 %fd, i64 %m1)
+  %len0 = load i64, ptr %lenp
+  br label %loop
+loop:
+  %len = phi i64 [ %len0, %entry ], [ %nlen, %got ], [ %len, %retry ]
+  %tot = call i64 @__net_complete_len(ptr %buf, i64 %len)
+  %has = icmp sgt i64 %tot, 0
+  br i1 %has, label %done1, label %chkcap
+chkcap:
+  %full = icmp sge i64 %len, %max_b
+  br i1 %full, label %done0, label %dorecv
+dorecv:
+  %dst = getelementptr inbounds i8, ptr %buf, i64 %len
+  %room = sub i64 %max_b, %len
+  %n = call i64 @recv(i32 %fd, ptr %dst, i64 %room, i32 0)
+  %pos = icmp sgt i64 %n, 0
+  br i1 %pos, label %got, label %nonpos
+got:
+  %nlen = add i64 %len, %n
+  br label %loop
+nonpos:
+  %is0 = icmp eq i64 %n, 0
+  br i1 %is0, label %eof, label %errchk
+eof:
+  store i64 %len, ptr %lenp
+  %hasd = icmp sgt i64 %len, 0
+  %r1 = select i1 %hasd, i32 0, i32 -1
+  ret i32 %r1
+errchk:
+  %ep = call ptr @__errno_location()
+  %ev = load i32, ptr %ep
+  %eintr = icmp eq i32 %ev, 4
+  br i1 %eintr, label %retry, label %err
+retry:
+  br label %loop
+err:
+  store i64 %len, ptr %lenp
+  %hasd2 = icmp sgt i64 %len, 0
+  %r2 = select i1 %hasd2, i32 0, i32 -1
+  ret i32 %r2
+done1:
+  store i64 %len, ptr %lenp
+  ret i32 1
+done0:
+  store i64 %len, ptr %lenp
+  ret i32 0
+}
+
+define internal ptr @__net_ka_take(i32 %fd) {
+entry:
+  %f = sext i32 %fd to i64
+  %slotp = getelementptr inbounds [65536 x ptr], ptr @__ka_ptr, i64 0, i64 %f
+  %lenp = getelementptr inbounds [65536 x i64], ptr @__ka_len, i64 0, i64 %f
+  %buf = load ptr, ptr %slotp
+  %len = load i64, ptr %lenp
+  %tot0 = call i64 @__net_complete_len(ptr %buf, i64 %len)
+  %has = icmp sgt i64 %tot0, 0
+  %tot = select i1 %has, i64 %tot0, i64 %len
+  %sz = add i64 %tot, 1
+  %out = call ptr @malloc(i64 %sz)
+  call ptr @memcpy(ptr %out, ptr %buf, i64 %tot)
+  %zp = getelementptr inbounds i8, ptr %out, i64 %tot
+  store i8 0, ptr %zp
+  %left = sub i64 %len, %tot
+  %hasleft = icmp sgt i64 %left, 0
+  br i1 %hasleft, label %shift, label %fin
+shift:
+  %sp = getelementptr inbounds i8, ptr %buf, i64 %tot
+  call ptr @memmove(ptr %buf, ptr %sp, i64 %left)
+  br label %fin
+fin:
+  store i64 %left, ptr %lenp
+  ret ptr %out
+}
+
+define internal ptr @__net_tcp_recv_request(i32 %fd, i64 %max_b) {
+entry:
+  %ge0 = icmp sge i32 %fd, 0
+  %lt = icmp slt i32 %fd, 65536
+  %inr = and i1 %ge0, %lt
+  br i1 %inr, label %main, label %fallback
+fallback:
+  %p0 = call ptr @__net_tcp_recv(i32 %fd, i64 %max_b)
+  ret ptr %p0
+main:
+  %st = call i32 @__net_ka_fill_blk(i32 %fd, i64 %max_b)
+  %f = sext i32 %fd to i64
+  %lenp = getelementptr inbounds [65536 x i64], ptr @__ka_len, i64 0, i64 %f
+  %len = load i64, ptr %lenp
+  %isempty = icmp eq i64 %len, 0
+  br i1 %isempty, label %empty, label %takeit
+empty:
+  %e = call ptr @malloc(i64 1)
+  store i8 0, ptr %e
+  ret ptr %e
+takeit:
+  %p = call ptr @__net_ka_take(i32 %fd)
+  ret ptr %p
+}
+
+define internal i32 @__net_ka_fill_nb(i32 %fd, i64 %max_b) {
+entry:
+  %f = sext i32 %fd to i64
+  %lenp = getelementptr inbounds [65536 x i64], ptr @__ka_len, i64 0, i64 %f
+  %m1 = add i64 %max_b, 1
+  %buf = call ptr @__net_ka_ensure(i32 %fd, i64 %m1)
+  %len = load i64, ptr %lenp
+  %tot = call i64 @__net_complete_len(ptr %buf, i64 %len)
+  %has = icmp sgt i64 %tot, 0
+  br i1 %has, label %done1, label %chkcap
+chkcap:
+  %full = icmp sge i64 %len, %max_b
+  br i1 %full, label %done0, label %dorecv
+dorecv:
+  %dst = getelementptr inbounds i8, ptr %buf, i64 %len
+  %room = sub i64 %max_b, %len
+  %n = call i64 @recv(i32 %fd, ptr %dst, i64 %room, i32 0)
+  %pos = icmp sgt i64 %n, 0
+  br i1 %pos, label %got, label %nonpos
+got:
+  %nlen = add i64 %len, %n
+  store i64 %nlen, ptr %lenp
+  %tot2 = call i64 @__net_complete_len(ptr %buf, i64 %nlen)
+  %has2 = icmp sgt i64 %tot2, 0
+  %r = select i1 %has2, i32 1, i32 0
+  ret i32 %r
+nonpos:
+  %is0 = icmp eq i64 %n, 0
+  br i1 %is0, label %closed, label %errchk
+closed:
+  ret i32 -1
+errchk:
+  %ep = call ptr @__errno_location()
+  %ev = load i32, ptr %ep
+  %eagain = icmp eq i32 %ev, 11
+  %eintr = icmp eq i32 %ev, 4
+  %retry = or i1 %eagain, %eintr
+  %r2 = select i1 %retry, i32 0, i32 -1
+  ret i32 %r2
+done1:
+  ret i32 1
+done0:
+  ret i32 0
+}
+
+define internal i32 @__net_tcp_recv_request_i(i32 %fd, i64 %max_b) {
+entry:
+  %ge0 = icmp sge i32 %fd, 0
+  %lt = icmp slt i32 %fd, 65536
+  %inr = and i1 %ge0, %lt
+  br i1 %inr, label %main, label %fallback
+fallback:
+  %p0 = call ptr @__net_tcp_recv(i32 %fd, i64 %max_b)
+  %b0 = load i8, ptr %p0
+  %is0 = icmp eq i8 %b0, 0
+  %r0 = select i1 %is0, i32 -1, i32 1
+  call void @free(ptr %p0)
+  ret i32 %r0
+main:
+  %st = call i32 @__net_ka_fill_nb(i32 %fd, i64 %max_b)
+  %done = icmp eq i32 %st, 1
+  br i1 %done, label %takeit, label %retst
+retst:
+  ret i32 %st
+takeit:
+  %p = call ptr @__net_ka_take(i32 %fd)
+  call void @free(ptr %p)
+  ret i32 1
+}
+
+define internal i32 @__net_http_reply_keepalive(i32 %fd, i32 %code, ptr %ctype, ptr %body) {
+entry:
+  %blen = call i64 @strlen(ptr %body)
+  %rsize = add i64 %blen, 512
+  %resp = call ptr @malloc(i64 %rsize)
+  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %resp, i64 %rsize, ptr @.fmt_http_reply_ka, i32 %code, ptr %ctype, i64 %blen, ptr %body)
+  %rlen = call i64 @strlen(ptr %resp)
+  br label %loop
+loop:
+  %off = phi i64 [ 0, %entry ], [ %noff, %sent ]
+  %more = icmp slt i64 %off, %rlen
+  br i1 %more, label %dowrite, label %fin
+dowrite:
+  %p = getelementptr inbounds i8, ptr %resp, i64 %off
+  %rem = sub i64 %rlen, %off
+  %n = call i64 @send(i32 %fd, ptr %p, i64 %rem, i32 16384)
+  %pos = icmp sgt i64 %n, 0
+  br i1 %pos, label %sent, label %fin
+sent:
+  %noff = add i64 %off, %n
+  br label %loop
+fin:
+  %off2 = phi i64 [ %off, %loop ], [ %off, %dowrite ]
+  call void @free(ptr %resp)
+  %full = icmp sge i64 %off2, %rlen
+  %offi = trunc i64 %off2 to i32
+  %r = select i1 %full, i32 %offi, i32 -1
+  ret i32 %r
 }
 
 define internal ptr @__net_http_method(ptr %req) {
