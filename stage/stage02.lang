@@ -1,9 +1,0 @@
-# 02: арифметика
-i32 main() {
-    i64 n = 0
-    read(n)
-    i64 a = n
-    for i in (i64 j = 0; j < n; j++) { a = (a * 33 + 7) % 1000003 }
-    print(a)
-    return 0
-}

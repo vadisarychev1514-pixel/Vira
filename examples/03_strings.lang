@@ -1,0 +1,10 @@
+int main() {
+    str s = "hello, vira world"
+    print(str_to_upper(s))
+    print(str_count(s, "l"))
+    str[] parts = str_split(s, " ")
+    print(len(parts), parts[1])
+    print(str_at(s, 0), str_at(s, 7))
+    print(str_repeat("ab", 3))
+    return 0
+}

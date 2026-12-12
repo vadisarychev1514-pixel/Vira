@@ -1,0 +1,227 @@
+# === tools/gen_ipynb.lang — нативный генератор docs/УЧЕБНИК.ipynb ===
+# Без Python и без Jupyter-kernel: программа на самом языке Vira.
+# Читает markdown-документ (по умолчанию docs/УЧЕБНИК.md), находит блоки
+# ```lang / ```vira, компилирует и запускает каждый блок бинарем ./lang --
+# точно как режим book в compiler/08_driver.lang, -- и пишет nbformat-4
+# ноутбук: markdown-ячейки из текста между блоками и code-ячейки с
+# фактически исполненным stdout-выводом.
+# Служебные блоки вывода <!-- vira:output --> ... <!-- /vira:output -->
+# из markdown исключаются: вывод попадает в outputs code-ячейки.
+# Сборка и запуск из корня репозитория:
+#   ./lang build tools/gen_ipynb.lang -o /tmp/gen_ipynb
+#   /tmp/gen_ipynb [doc.md [out.ipynb [./lang]]]
+# Код возврата 1 при ошибке любого блока; ноутбук при этом не пишется.
+
+global str g_nb_out = ""
+global str g_nb_err = ""
+
+i32 nb_is_open(str ln) {
+    str t = str_trim(ln)
+    if (t == "```lang") { return 1 }
+    if (t == "```vira") { return 1 }
+    return 0
+}
+
+str nb_rtrim(str s) {
+    while (len(s) > 0 && (s[len(s) - 1] == 32 || s[len(s) - 1] == 9 || s[len(s) - 1] == 13)) { s = str_sub(s, 0, len(s) - 1) }
+    return s
+}
+
+str nb_strip_eol(str s) {
+    while (len(s) > 0 && s[len(s) - 1] == 10) { s = str_sub(s, 0, len(s) - 1) }
+    while (len(s) > 0 && s[len(s) - 1] == 13) { s = str_sub(s, 0, len(s) - 1) }
+    return s
+}
+
+str nb_norm(str s) {
+    dyn str[] ls = str_split(s, "\n")
+    str r = ""
+    i64 i = 0
+    while (i < len(ls)) {
+        if (i > 0) { r = r + "\n" }
+        r = r + nb_rtrim(ls[i])
+        i++
+    }
+    return nb_strip_eol(r)
+}
+
+str nb_dir(str path) {
+    i64 i = len(path) - 1
+    while (i >= 0) {
+        if (path[i] == 47) { return str_sub(path, 0, i + 1) }
+        i--
+    }
+    return ""
+}
+
+str nb_escape(str s) {
+    str out = ""
+    str digits = "0123456789abcdef"
+    i64 i = 0
+    i64 n = len(s)
+    while (i < n) {
+        i64 code = s[i]
+        if (code < 0) { code = code + 256 }
+        if (code == 34) { out = out + "\\\"" }
+        elif (code == 92) { out = out + "\\\\" }
+        elif (code == 10) { out = out + "\\n" }
+        elif (code == 13) { out = out + "\\r" }
+        elif (code == 9) { out = out + "\\t" }
+        elif (code < 32) {
+            out = out + "\\u00" + str_at(digits, code / 16) + str_at(digits, code % 16)
+        } else {
+            out = out + str_at(s, i)
+        }
+        i++
+    }
+    return out
+}
+
+str nb_md_text(dyn str[] lines) {
+    i64 first = -1
+    i64 last = -1
+    i64 i = 0
+    while (i < len(lines)) {
+        if (len(str_trim(lines[i])) > 0) {
+            if (first < 0) { first = i }
+            last = i
+        }
+        i++
+    }
+    if (first < 0) { return "" }
+    str r = ""
+    i = first
+    while (i <= last) {
+        if (i > first) { r = r + "\n" }
+        r = r + lines[i]
+        i++
+    }
+    return r
+}
+
+str nb_lines_json(str s) {
+    if (len(s) == 0) { return "[]" }
+    dyn str[] ls = str_split(s, "\n")
+    i64 n = len(ls)
+    str r = "["
+    i64 first = 1
+    i64 i = 0
+    while (i < n) {
+        str ln = ls[i]
+        if (i == n - 1 && ln == "" && n > 1) {
+            i++
+            cont
+        }
+        if (first == 0) { r = r + ", " }
+        first = 0
+        r = r + "\"" + nb_escape(ln)
+        if (i < n - 1) { r = r + "\\n" }
+        r = r + "\""
+        i++
+    }
+    return r + "]"
+}
+
+str nb_md_cell(str mdtext) {
+    return "  {\n   \"cell_type\": \"markdown\",\n   \"metadata\": {},\n   \"source\": " + nb_lines_json(mdtext) + "\n  }"
+}
+
+str nb_code_cell(str code, str raw_out, i64 exec_no) {
+    str out_text = nb_norm(raw_out)
+    str outputs = "[]"
+    if (len(out_text) > 0) {
+        outputs = "[\n    {\n     \"name\": \"stdout\",\n     \"output_type\": \"stream\",\n     \"text\": " + nb_lines_json(out_text + "\n") + "\n    }\n   ]"
+    }
+    return "  {\n   \"cell_type\": \"code\",\n   \"execution_count\": " + str_from_i64(exec_no) + ",\n   \"metadata\": {},\n   \"outputs\": " + outputs + ",\n   \"source\": " + nb_lines_json(nb_strip_eol(code)) + "\n  }"
+}
+
+i32 nb_run_one(str lang_bin, str tmpdir, i64 num, str code) {
+    str tag = str_from_i64(num)
+    str srcp = tmpdir + "block" + tag + ".lang"
+    str binp = tmpdir + "block" + tag + ".bin"
+    str logp = tmpdir + "block" + tag + ".log"
+    str outp = tmpdir + "block" + tag + ".out"
+    str errp = tmpdir + "block" + tag + ".err"
+    file_write(srcp, code)
+    g_nb_out = ""
+    g_nb_err = ""
+    i32 brc = sys_exec("\"" + lang_bin + "\" build \"" + srcp + "\" -o \"" + binp + "\" > \"" + logp + "\" 2>&1")
+    if (brc != 0) { g_nb_err = file_read(logp); return 1 }
+    i32 rrc = sys_exec("\"" + binp + "\" > \"" + outp + "\" 2> \"" + errp + "\" < /dev/null")
+    if (rrc != 0) {
+        g_nb_err = file_read(logp) + file_read(errp)
+        if (len(g_nb_err) == 0) { g_nb_err = "block " + tag + " failed rc=" + str_from_i64(rrc) }
+        return 1
+    }
+    g_nb_out = file_read(outp)
+    return 0
+}
+
+i32 main(i32 argc, str* argv) {
+    str docpath = "docs/УЧЕБНИК.md"
+    str outpath = "docs/УЧЕБНИК.ipynb"
+    str lang_bin = "./lang"
+    if (argc > 1) { docpath = argv[1] }
+    if (argc > 2) { outpath = argv[2] }
+    if (argc > 3) { lang_bin = argv[3] }
+    elif (len(file_read("lang")) > 0) { lang_bin = "./lang" }
+    elif (len(file_read("../lang")) > 0) { lang_bin = "../lang" }
+    elif (len(file_read("../../lang")) > 0) { lang_bin = "../../lang" }
+    str text = file_read(docpath)
+    if (len(text) == 0) { print("gen_ipynb: cannot read", docpath); return 1 }
+    dyn str[] lines = str_split(text, "\n")
+    dyn str[] cells
+    dyn str[] md
+    str tmpdir = nb_dir(docpath) + ".vira_ipynb_tmp/"
+    sys_exec("mkdir -p \"" + tmpdir + "\"")
+    i64 nb = 0
+    i64 exec_no = 0
+    i64 fails = 0
+    i64 i = 0
+    while (i < len(lines)) {
+        str tr = str_trim(lines[i])
+        if (tr == "<!-- vira:output -->") {
+            while (i < len(lines) && str_trim(lines[i]) != "<!-- /vira:output -->") { i++ }
+            if (i < len(lines)) { i++ }
+            cont
+        }
+        if (nb_is_open(lines[i]) == 1) {
+            str mdt = nb_md_text(md)
+            if (len(mdt) > 0) { push(cells, nb_md_cell(mdt)) }
+            while (len(md) > 0) { pop(md) }
+            i++
+            str code = ""
+            while (i < len(lines) && str_trim(lines[i]) != "```") {
+                code = code + lines[i] + "\n"
+                i++
+            }
+            if (i < len(lines)) { i++ }
+            nb++
+            exec_no++
+            i32 rc = nb_run_one(lang_bin, tmpdir, nb, code)
+            if (rc != 0) {
+                fails++
+                print("gen_ipynb: block", nb, "FAILED")
+                print(g_nb_err)
+            } else {
+                push(cells, nb_code_cell(code, g_nb_out, exec_no))
+                print("gen_ipynb: block", nb, "OK")
+            }
+            cont
+        }
+        push(md, lines[i])
+        i++
+    }
+    str tail_md = nb_md_text(md)
+    if (len(tail_md) > 0) { push(cells, nb_md_cell(tail_md)) }
+    sys_exec("rm -rf \"" + tmpdir + "\"")
+    if (fails > 0) {
+        print("gen_ipynb:", fails, "block(s) failed; notebook not written")
+        return 1
+    }
+    if (nb == 0) { print("gen_ipynb: no lang blocks in", docpath); return 1 }
+    str json = "{\n \"cells\": [\n" + str_join(cells, ",\n") + "\n ],\n \"metadata\": {\n  \"kernelspec\": {\n   \"display_name\": \"Vira\",\n   \"language\": \"vira\",\n   \"name\": \"vira\"\n  },\n  \"language_info\": {\n   \"file_extension\": \".lang\",\n   \"name\": \"vira\"\n  }\n },\n \"nbformat\": 4,\n \"nbformat_minor\": 4\n}\n"
+    file_write(outpath, json)
+    print("gen_ipynb: wrote", outpath, "(" + str_from_i64(nb) + " code cells, " + str_from_i64(len(cells)) + " cells)")
+    return 0
+}
