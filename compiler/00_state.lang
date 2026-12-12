@@ -327,6 +327,8 @@ global dyn i64[] g_lsp_m_col = []
 global dyn str[] g_lsp_m_ipath = []
 global dyn str[] g_lsp_m_fspath = []
 global i32 g_lsp_md_ready = 0
+global dyn str[] g_lsp_imp_alias = []
+global dyn str[] g_lsp_imp_real = []
 # Текущий квалифицированный контекст (mod.member) у курсора.
 global str g_lsp_q_kind = ""
 global str g_lsp_q_mod = ""

@@ -141,7 +141,7 @@ async function main() {
   const hov = hoverProvider.provideHover(doc, { line: 1, character: col });
   assert.ok(hov, 'hover result for prelude function');
   assert.match(hov.contents.value, /```vira\ndyn i64\[\] frac_make_i64/);
-  assert.ok(byLabel.has('frac'), 'std module name in general completion');
+  assert.ok(!byLabel.has('frac'), 'unimported std module not in general completion');
 
   // --- Модули std: квалифицированный доступ mod.member ---
   const modText = 'import "std/frac.va"\nint main() {\n    dyn i64[] a = frac.frac_make_i64(1, 2)\n    return 0\n}\n';
@@ -155,6 +155,9 @@ async function main() {
   assert.ok(memLabels.includes('frac_make_i64'), 'qualified completion has module member: ' + memLabels.join(','));
   assert.ok(!memLabels.includes('factorial'), 'qualified completion is module-only');
   assert.ok(memLabels.includes('frac_add_i64'), 'qualified completion has other frac members');
+
+  const genItems = compProvider.provideCompletionItems(modDoc, { line: 2, character: 5 });
+  assert.ok(genItems.some(i => i.label === 'frac'), 'imported std module in general completion');
 
   const impItems = compProvider.provideCompletionItems(modDoc, { line: 0, character: 8 });
   assert.ok(impItems.some(i => i.label === 'std/frac.va'), 'import-path completion lists std files');
@@ -173,6 +176,35 @@ async function main() {
   assert.ok(loc, 'definition for qualified member');
   assert.ok(/std[\/\\]frac\.va$/.test(loc.uri.fsPath), 'definition points into std/frac.va: ' + loc.uri.fsPath);
   assert.strictEqual(typeof loc.range.line, 'number');
+
+  // --- Алиас импорта: import "std/frac.va" as f; ---
+  const aliasText = 'import "std/frac.va" as f;\nint main() {\n    dyn i64[] a = f.frac_make_i64(1, 2)\n    return 0\n}\n';
+  const aliasDoc = makeDoc(aliasText, path.join(repoRoot, 'aliasprobe' + process.pid + '.va'));
+  const aliasLine = aliasText.split('\n')[2];
+  const aliasAfterDot = aliasLine.indexOf('f.') + 2;
+  const aliasMemItems = compProvider.provideCompletionItems(aliasDoc, { line: 2, character: aliasAfterDot });
+  const aliasMemLabels = aliasMemItems.map(i => i.label);
+  assert.ok(aliasMemLabels.includes('frac_make_i64'), 'aliased member completion has frac_make_i64: ' + aliasMemLabels.join(','));
+  assert.ok(aliasMemLabels.includes('frac_add_i64'), 'aliased member completion has other frac members');
+
+  const aliasGenItems = compProvider.provideCompletionItems(aliasDoc, { line: 2, character: 5 });
+  assert.ok(aliasGenItems.some(i => i.label === 'f'), 'alias std module in general completion');
+  assert.ok(!aliasGenItems.some(i => i.label === 'frac'), 'real module name not in general completion when only aliased');
+
+  const aliasCol = aliasLine.indexOf('frac_make_i64') + 3;
+  const aliasHov = hoverProvider.provideHover(aliasDoc, { line: 2, character: aliasCol });
+  assert.ok(aliasHov, 'hover on aliased member');
+  assert.match(aliasHov.contents.value, /dyn i64\[\] frac_make_i64\(i64 n, i64 d\)/);
+
+  const aliasLoc = defProvider.provideDefinition(aliasDoc, { line: 2, character: aliasCol });
+  assert.ok(aliasLoc, 'definition for aliased member');
+  assert.ok(/std[\/\\]frac\.va$/.test(aliasLoc.uri.fsPath), 'aliased definition points into std/frac.va: ' + aliasLoc.uri.fsPath);
+  assert.strictEqual(typeof aliasLoc.range.line, 'number');
+
+  // Документ без импортов: std-модулей в общем completion нет.
+  const noImpItems = compProvider.provideCompletionItems(doc, { line: 1, character: 5 });
+  assert.ok(!noImpItems.some(i => i.label === 'olymp'), 'no std module labels without imports (olymp)');
+  assert.ok(!noImpItems.some(i => i.label === 'frac'), 'no std module labels without imports (frac)');
 
   // Непубличный/несуществующий член: hover и definition дают ничего.
   const badMem = 'int main() {\n    dyn i64[] a = frac.no_such_fn(1, 2)\n    return 0\n}\n';

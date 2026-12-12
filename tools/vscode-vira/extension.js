@@ -737,6 +737,43 @@ function stdFind(idx, mod, name) {
 function stdFindBare(idx, name) {
   return idx.members.find(m => m.name === name && (m.pub || m.kind === 'class')) || null;
 }
+const STD_SPECIAL_IMPORTS = new Set(['slow', 'future', '__future__', 'gc', 'hyprland', 'pep8']);
+// Карта алиас -> реальный модуль из import-строк документа
+// (import "std/frac.va" as f; / import frac as f;). Зеркалит
+// lsp_scan_imports/lsp_real_mod в compiler/08_driver.lang.
+function scanStdImports(text, idx) {
+  const map = new Map();
+  for (const raw of String(text || '').split('\n')) {
+    const t = raw.trim();
+    if (!(t.startsWith('import ') || t.startsWith('#include'))) continue;
+    let spec = '';
+    if (t.startsWith('#include')) {
+      const m = t.match(/"([^"]+)"/);
+      spec = m ? m[1] : '';
+    } else {
+      const rest = t.slice(7).trim();
+      if (rest.startsWith('"')) {
+        const m = rest.match(/"([^"]+)"/);
+        spec = m ? m[1] : '';
+      } else {
+        const wm = rest.match(/^[A-Za-z0-9_.\/]+/);
+        spec = wm ? wm[0] : '';
+      }
+    }
+    if (!spec || STD_SPECIAL_IMPORTS.has(spec)) continue;
+    let real = spec;
+    const md = idx.modules.find(m => m.ipath === spec);
+    if (md) real = md.name;
+    else if (spec.includes('/')) real = spec.split('/').pop().replace(/\.va$/, '');
+    const am = t.match(/\bas\s+([A-Za-z_][A-Za-z0-9_]*)/);
+    const alias = am ? am[1] : real;
+    if (alias && real && !map.has(alias)) map.set(alias, real);
+  }
+  return map;
+}
+function stdRealMod(imports, mod) {
+  return imports && imports.has(mod) ? imports.get(mod) : mod;
+}
 
 function activateLangconc(context) {
   const provider = vscode.languages.registerCompletionItemProvider(
@@ -755,11 +792,13 @@ function activateLangconc(context) {
               return it;
             });
           }
-          if (q.kind === 'member' && stdModKnown(stdIdx, q.mod)) {
-            return stdIdx.members.filter(m => m.mod === q.mod && m.pub).map(m => {
+          const imports0 = scanStdImports(text0, stdIdx);
+          const rmod0 = stdRealMod(imports0, q.mod);
+          if (q.kind === 'member' && stdModKnown(stdIdx, rmod0)) {
+            return stdIdx.members.filter(m => m.mod === rmod0 && m.pub).map(m => {
               const it = new vscode.CompletionItem(m.name, m.kind === 'class' ? vscode.CompletionItemKind.Class : vscode.CompletionItemKind.Function);
               it.detail = m.sig;
-              it.documentation = new vscode.MarkdownString("```vira\n" + m.sig + "\n```\n\nПубличный член модуля `" + q.mod + "` (`" + m.ipath + "`).");
+              it.documentation = new vscode.MarkdownString("```vira\n" + m.sig + "\n```\n\nПубличный член модуля `" + rmod0 + "` (`" + m.ipath + "`).");
               return it;
             });
           }
@@ -788,16 +827,30 @@ function activateLangconc(context) {
           items.push(item);
         }
 
-        for (const md of stdIdx.modules) {
-          const item = new vscode.CompletionItem(md.name, moduleKind());
-          item.detail = 'модуль Vira (' + md.ipath + ')';
+        // Только импортированные модули/алиасы — иначе список из всех
+        // std-модулей шумит при каждом вводе (зеркало native LSP).
+        const fullText = document.getText();
+        const imports = scanStdImports(fullText, stdIdx);
+        for (const [alias, real] of imports) {
+          const md = stdIdx.modules.find(m => m.name === real);
+          const item = new vscode.CompletionItem(alias, moduleKind());
+          item.detail = md ? 'модуль Vira (' + md.ipath + ')' : 'модуль Vira';
           items.push(item);
         }
 
-        // Функции прелюдии (1864): подпись — в detail, полный вид — в documentation
+        // Функции прелюдии (1864): подпись — в detail, полный вид — в documentation.
+        // В общий список попадают только упомянутые в документе, совпадающие
+        // с текущим префиксом (>= 2 символов) или pub-члены импортов.
+        const curPrefix = position ? qualAt(fullText, position.line, position.character).mem : '';
+        const importedReals = [...imports.values()];
         const sigs = loadPreludeSigs();
         for (const [name, sig] of sigs) {
           if (DOCS.has(name)) continue;
+          const mentioned = fullText.includes(name);
+          const byPrefix = curPrefix.length >= 2 && name.startsWith(curPrefix);
+          const byImport = !mentioned && !byPrefix &&
+            importedReals.some(rm => stdIdx.members.some(m => m.mod === rm && m.pub && m.name === name));
+          if (!mentioned && !byPrefix && !byImport) continue;
           const item = new vscode.CompletionItem(name, vscode.CompletionItemKind.Function);
           item.detail = sig;
           item.documentation = new vscode.MarkdownString("```vira\n" + sig + "\n```\n\nФункция прелюдии Vira.");
@@ -845,16 +898,18 @@ function activateLangconc(context) {
       const word = document.getText(range);
       const stdIdx = loadStdIndex();
       const q = qualAt(document.getText(), position.line, position.character);
-      if (q.kind === 'member' && stdModKnown(stdIdx, q.mod)) {
-        const m = stdFind(stdIdx, q.mod, q.mem);
+      const importsH = scanStdImports(document.getText(), stdIdx);
+      const rmodH = stdRealMod(importsH, q.mod);
+      if (q.kind === 'member' && stdModKnown(stdIdx, rmodH)) {
+        const m = stdFind(stdIdx, rmodH, q.mem);
         if (!m) return undefined;
         return new vscode.Hover(
-          new vscode.MarkdownString("```vira\n" + m.sig + "\n```\n\nПубличный член модуля `" + q.mod + "` (`" + m.ipath + "`)."),
+          new vscode.MarkdownString("```vira\n" + m.sig + "\n```\n\nПубличный член модуля `" + rmodH + "` (`" + m.ipath + "`)."),
           new vscode.Range(position.line, q.memcol, position.line, q.memcol + q.mem.length)
         );
       }
       if (q.kind === 'module') {
-        const md = stdIdx.modules.find(x => x.name === q.mod);
+        const md = stdIdx.modules.find(x => x.name === rmodH);
         if (md) {
           const cnt = stdIdx.members.filter(x => x.mod === q.mod && x.pub).length;
           return new vscode.Hover(
@@ -1114,15 +1169,17 @@ function activateLangconc(context) {
       const text = document.getText();
       const stdIdx = loadStdIndex();
       const q = qualAt(text, position.line, position.character);
-      if (q.kind === 'member' && stdModKnown(stdIdx, q.mod)) {
-        const m = stdFind(stdIdx, q.mod, q.mem);
+      const importsD = scanStdImports(text, stdIdx);
+      const rmodD = stdRealMod(importsD, q.mod);
+      if (q.kind === 'member' && stdModKnown(stdIdx, rmodD)) {
+        const m = stdFind(stdIdx, rmodD, q.mem);
         if (m) {
           return new vscode.Location(vscode.Uri.file(m.fspath), new vscode.Position(m.line, m.col));
         }
         return null;
       }
       if (q.kind === 'module') {
-        const md = stdIdx.modules.find(x => x.name === q.mod);
+        const md = stdIdx.modules.find(x => x.name === rmodD);
         if (md) return new vscode.Location(vscode.Uri.file(md.fspath), new vscode.Position(md.line, md.col));
       }
       const lines = text.split('\n');

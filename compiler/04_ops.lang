@@ -892,7 +892,15 @@ str gen_pow() {
         str a64 = cast_val(res_val(e), res_ty(e), "i64")
         str b64 = cast_val(res_val(r), res_ty(r), "i64")
         str res = fresh_tmp()
-        emit("  %" + res + " = call i64 @__pow_i64(i64 " + a64 + ", i64 " + b64 + ")")
+        str pfn = "__pow_i64"
+        if (in_checked == 1) { pfn = "__vira_pow_chk" }
+        emit("  %" + res + " = call i64 @" + pfn + "(i64 " + a64 + ", i64 " + b64 + ")")
+        if (in_checked == 1 && t == "i32") {
+            str plt = fresh_tmp(); emit("  %" + plt + " = icmp slt i64 %" + res + ", -2147483648")
+            str pgt = fresh_tmp(); emit("  %" + pgt + " = icmp sgt i64 %" + res + ", 2147483647")
+            str po32 = fresh_tmp(); emit("  %" + po32 + " = or i1 %" + plt + ", %" + pgt)
+            emit_rt_raise_if("%" + po32, ".rt_name_ovf")
+        }
         return t + ":" + cast_val("%" + res, "i64", t)
     }
     return e
@@ -1015,6 +1023,7 @@ str emit_checked_bin(str intr, str t, str av, str bv) {
     str ovb = fresh_lbl("chkov"); str okb = fresh_lbl("chkok")
     emit("  br i1 " + bad + ", label %" + ovb + ", label %" + okb)
     emit(ovb + ":")
+    emit("  store ptr @.rt_name_ovf, ptr @__exc_str")
     emit("  store i64 -999, ptr @__exc_val")
     str sp = fresh_tmp(); emit("  %" + sp + " = load i32, ptr @__exc_sp")
     str hh = fresh_tmp(); emit("  %" + hh + " = icmp sgt i32 %" + sp + ", 0")

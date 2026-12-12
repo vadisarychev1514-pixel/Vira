@@ -38,6 +38,82 @@ str resolve_import_src(str inc_p) {
     return ""
 }
 
+# Имя модуля из текста библиотеки: первая строка вида "module <name> ...".
+str pp_mod_name_of(str s) {
+    dyn str[] ls = str_split(s, "\n")
+    i32 i = 0
+    while (i < len(ls)) {
+        str t = str_trim(ls[i])
+        if (len(t) >= 7 && str_sub(t, 0, 7) == "module ") {
+            str rest = str_trim(str_sub(t, 7, len(t)))
+            i32 j = 0
+            while (j < len(rest) && is_alnum(rest[j]) == 1) { j++ }
+            if (j > 0) { return str_sub(rest, 0, j) }
+        }
+        i++
+    }
+    return ""
+}
+
+str pp_base_name(str p) {
+    i64 n = len(p)
+    i64 i = n - 1
+    str nm = p
+    while (i >= 0) {
+        if (p[i] == 47) { nm = str_sub(p, i + 1, n); break }
+        i--
+    }
+    if (len(nm) >= 3 && str_sub(nm, len(nm) - 3, len(nm)) == ".va") { nm = str_sub(nm, 0, len(nm) - 3) }
+    return nm
+}
+
+# Переписывает alias. -> realmodule. в строке (только вне строк и комментариев,
+# алиас — целое слово, сразу после него обязательна точка).
+str pp_apply_alias(str ln, dyn str[] an, dyn str[] ar) {
+    if (len(an) == 0) { return ln }
+    str out = ""
+    i64 i = 0
+    i64 n = len(ln)
+    while (i < n) {
+        i8 c = ln[i]
+        if (c == 35) {
+            out = out + str_sub(ln, i, n)
+            break
+        }
+        if (c == 34) {
+            out = out + "\""
+            i++
+            while (i < n) {
+                i8 sc = ln[i]
+                out = out + str_sub(ln, i, i + 1)
+                i++
+                if (sc == 92) {
+                    if (i < n) { out = out + str_sub(ln, i, i + 1); i++ }
+                } elif (sc == 34) { break }
+            }
+            cont
+        }
+        i32 matched = 0
+        if (i == 0 || (is_alnum(ln[i - 1]) == 0 && ln[i - 1] != 95)) {
+            i32 ai = 0
+            while (ai < len(an)) {
+                str a = an[ai]
+                if (len(a) > 0 && i + len(a) < n && str_sub(ln, i, i + len(a)) == a && ln[i + len(a)] == 46) {
+                    out = out + ar[ai]
+                    i = i + len(a)
+                    matched = 1
+                    break
+                }
+                ai++
+            }
+        }
+        if (matched == 1) { cont }
+        out = out + str_sub(ln, i, i + 1)
+        i++
+    }
+    return out
+}
+
 str preprocess(str src) {
     if (str_find(src, "#define") < 0 && str_find(src, "#include") < 0 && str_find(src, "#if") < 0 && str_find(src, "import ") < 0) {
         return src
@@ -45,6 +121,8 @@ str preprocess(str src) {
     dyn str[] lines = str_split(src, "\n")
     dyn str[] out = []
     dyn i32[] stk = []
+    dyn str[] al_no = []
+    dyn str[] al_re = []
     i64 li = 0
     while (li < len(lines)) {
         str ln = lines[li]
@@ -87,11 +165,24 @@ str preprocess(str src) {
                 i64 q2 = str_find(rest, "\"")
                 if (q2 >= 0) {
                     str inc_p = str_sub(rest, 0, q2)
-                    if (is_in_list(imp_seen, inc_p) == 0) {
-                        push(imp_seen, inc_p)
-                        str inc_src = resolve_import_src(inc_p)
-                        if (len(inc_src) > 0) {
+                    str tail = str_trim(str_sub(rest, q2 + 1, len(rest)))
+                    if (len(tail) > 0 && tail[len(tail) - 1] == 59) { tail = str_trim(str_sub(tail, 0, len(tail) - 1)) }
+                    str alias_nm = ""
+                    if (len(tail) >= 3 && str_sub(tail, 0, 2) == "as") {
+                        alias_nm = str_trim(str_sub(tail, 2, len(tail)))
+                    }
+                    str inc_src = resolve_import_src(inc_p)
+                    if (len(inc_src) > 0) {
+                        if (is_in_list(imp_seen, inc_p) == 0) {
+                            push(imp_seen, inc_p)
                             push(out, preprocess(inc_src))
+                        }
+                        if (len(alias_nm) > 0) {
+                            str real_nm = pp_mod_name_of(inc_src)
+                            if (len(real_nm) == 0) { real_nm = pp_base_name(inc_p) }
+                            if (len(real_nm) > 0 && real_nm != alias_nm) {
+                                push(al_no, alias_nm); push(al_re, real_nm)
+                            }
                         }
                     }
                 }
@@ -101,8 +192,14 @@ str preprocess(str src) {
             if (len(mod_nm) > 0 && mod_nm[len(mod_nm) - 1] == 59) {
                 mod_nm = str_trim(str_sub(mod_nm, 0, len(mod_nm) - 1))
             }
+            str alias_nm = ""
+            i64 asp = str_find(mod_nm, " as ")
+            if (asp >= 0) {
+                alias_nm = str_trim(str_sub(mod_nm, asp + 4, len(mod_nm)))
+                mod_nm = str_trim(str_sub(mod_nm, 0, asp))
+            }
             if (mod_nm == "slow" || mod_nm == "future" || mod_nm == "__future__" || mod_nm == "gc" || mod_nm == "hyprland" || mod_nm == "pep8") {
-                push(out, ln)
+                push(out, "import " + mod_nm + ";")
             } else {
                 str inc_p = "std/" + mod_nm + ".va"
                 str inc_src = resolve_import_src(inc_p)
@@ -115,6 +212,13 @@ str preprocess(str src) {
                         push(imp_seen, inc_p)
                         push(out, preprocess(inc_src))
                     }
+                    if (len(alias_nm) > 0) {
+                        str real_nm = pp_mod_name_of(inc_src)
+                        if (len(real_nm) == 0) { real_nm = pp_base_name(mod_nm) }
+                        if (len(real_nm) > 0 && real_nm != alias_nm) {
+                            push(al_no, alias_nm); push(al_re, real_nm)
+                        }
+                    }
                 } else {
                     va_err("VA208", "import not found: " + mod_nm)
                     push(out, ln)
@@ -126,6 +230,7 @@ str preprocess(str src) {
                 ln = str_replace(ln, pp_names[k], pp_vals[k])
                 k++
             }
+            ln = pp_apply_alias(ln, al_no, al_re)
             push(out, ln)
         }
         li++

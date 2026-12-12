@@ -2020,6 +2020,7 @@ str emit_lambda(dyn str[] pnames) {
     lam_id++
     str lname = "__lam_" + str_from_i64(lam_id)
     i32 sv_ir = len(ir)
+    i32 sv_top = len(top_ir)
     str sv_ret = cur_ret_ty
     i32 sv_term = blk_term
     i32 sv_vn = len(var_names)
@@ -2054,6 +2055,12 @@ str emit_lambda(dyn str[] pnames) {
         li++
     }
     while (len(ir) > sv_ir) { pop(ir) }
+    i32 tli = sv_top
+    while (tli < len(top_ir)) {
+        lblock = lblock + top_ir[tli] + "\n"
+        tli++
+    }
+    while (len(top_ir) > sv_top) { pop(top_ir) }
     push(lam_ir, lblock)
     cur_ret_ty = sv_ret
     blk_term = sv_term
@@ -2127,6 +2134,7 @@ str gen_primary() {
             tk_pos++
             dyn str[] lpnames = []
             while (at(")") == 0 && pk_kind(0) != 0) {
+                if (is_type_kw(pk_val(0)) == 1 && pk_kind(1) == 3) { tk_pos++ }
                 push(lpnames, pk_val(0)); tk_pos++
                 if (accept(",") == 0) { break }
             }
@@ -2834,7 +2842,13 @@ str gen_primary() {
             expect("(")
             i32 is_evcall = 0
             if (len(cur_class) > 0 && is_in_list(evt_fields, cur_class + "__" + v) == 1) { is_evcall = 1 }
-            if (find_var(v) >= 0 || is_evcall == 1) {
+            i32 is_delcall = 0
+            if (find_var(v) >= 0 || is_evcall == 1) { is_delcall = 1 }
+            elif (find_global(v) >= 0) {
+                str g_et = get_elem_ty(v)
+                if (len(g_et) > 4 && str_sub(g_et, 0, 4) == "del:") { is_delcall = 1 }
+            }
+            if (is_delcall == 1) {
                 str v_ety = get_elem_ty(v)
                 if (v_ety != "ptr" && !(len(v_ety) > 4 && str_sub(v_ety, 0, 4) == "del:") && is_evcall == 0) { va_err("VA306", "calling non-function " + v) }
                 if (v_ety == "ptr" || (len(v_ety) > 4 && str_sub(v_ety, 0, 4) == "del:")) {

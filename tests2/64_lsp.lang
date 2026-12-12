@@ -36,7 +36,7 @@ int main() {
     print("diag-msg", str_find(out, "undefined variable y at line 3") >= 0)
     print("hover-sig", str_find(out, "dyn i64[] frac_make_i64(i64 n, i64 d)") >= 0)
     print("compl-builtin", str_find(out, "\"label\":\"factorial\"") >= 0 && str_find(out, "\"label\":\"epoll_create\"") >= 0)
-    print("compl-prelude", str_find(out, "\"label\":\"frac_make_i64\"") >= 0 && str_find(out, "\"label\":\"gcd2_i64\"") >= 0)
+    print("compl-prelude", str_find(out, "\"label\":\"frac_make_i64\"") >= 0 && str_find(out, "\"label\":\"gcd2_i64\"") < 0)
     print("compl-keyword", str_find(out, "\"label\":\"while\"") >= 0)
     return 0
 }

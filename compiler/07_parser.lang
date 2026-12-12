@@ -29,6 +29,21 @@ void emit_globals_init() {
     }
 }
 
+i32 is_lambda_at(i32 p) {
+    if (pk_kind(p) == 3 && pk_val(p + 1) == "=>") { return 1 }
+    if (pk_val(p) == "(") {
+        i32 d = 1
+        i32 k = p + 1
+        while (pk_kind(k) != 0 && d > 0) {
+            if (pk_val(k) == "(") { d++ }
+            elif (pk_val(k) == ")") { d-- }
+            if (d > 0) { k++ }
+        }
+        if (pk_val(k) == ")" && pk_val(k + 1) == "=>") { return 1 }
+    }
+    return 0
+}
+
 i32 is_decl_start() {
     if (pk_kind(0) == 0) { return 1 }
     if (is_fn_def() == 1) { return 1 }
@@ -614,6 +629,9 @@ void compile_prog() {
                     ek++
                 }
             }
+        } elif (at("var") == 1 && pk_kind(1) == 3 && pk_val(2) == "=" && find_global(pk_val(1)) < 0 && is_lambda_at(tk_pos + 3) == 1) {
+            push(g_names, pk_val(1)); push(g_tys, "ptr"); push(g_is_dyn, 0); push(g_elem_tys, "del:i64"); push(g_init_pos, tk_pos + 3); push(g_is_tls, 0)
+            tk_pos++
         } elif (at("global") == 1 || at("const") == 1 || at("threadlocal") == 1) {
             i32 is_c = accept("const")
             i32 is_tls = accept("threadlocal")
