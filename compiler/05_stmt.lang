@@ -34,11 +34,12 @@ void emit_defer_cleanup(i32 min_d) {
 void gen_block() {
     if (cur_depth > 128) {
         parse_errs++
-        print("Syntax error: block nesting limit exceeded")
+        print("VA102: syntax error: block nesting limit exceeded")
         return
     }
     expect("{")
     cur_depth++
+    push(blk_var_bases, len(var_names))
     i32 saved_n = len(var_names)
     while (at("}") == 0 && pk_kind(0) != 0) {
         if (blk_term == 1) {
@@ -78,6 +79,7 @@ void gen_block() {
         }
     }
     cur_depth--
+    if (len(blk_var_bases) > 0) { pop(blk_var_bases) }
     while (len(var_names) > saved_n) {
         str vn = pop(var_names); str vr = pop(var_regs); str vt = pop(var_tys)
         pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys)
@@ -137,6 +139,7 @@ void gen_decl() {
     tk_pos++
     set_var_uns(vname, decl_uns)
     if (is_vol == 1) { push(volatile_vars, vname) }
+    if (lty == "i8*" && raw_kw != "str" && raw_kw != "string" && raw_kw != "var" && raw_kw != "var_type" && raw_kw != "var_int") { push(raw_ptr_vars, vname) }
     if (is_wk == 1) {
         str reg = fresh_tmp(); emit("  %" + reg + " = alloca ptr")
         str tgt_ptr = "null"
@@ -215,8 +218,11 @@ void gen_decl() {
         emit("  %" + szp + " = getelementptr inbounds " + ety + ", ptr null, i32 1")
         str szi = fresh_tmp()
         emit("  %" + szi + " = ptrtoint ptr %" + szp + " to i64")
+        i64 lcnt = count_ahead_elems("]")
+        i64 lcap = 8
+        if (lcnt > lcap) { lcap = lcnt }
         str hdr = fresh_tmp()
-        emit("  %" + hdr + " = call ptr @__dynarr_new(i64 %" + szi + ", i64 8)")
+        emit("  %" + hdr + " = call ptr @__dynarr_new(i64 %" + szi + ", i64 " + str_from_i64(lcap) + ")")
         str reg = fresh_tmp()
         emit("  %" + reg + " = alloca ptr")
         emit("  store ptr %" + hdr + ", ptr %" + reg)
@@ -323,23 +329,31 @@ void gen_decl() {
     }
     if (lty == "dynarr2") {
         str base = el[0]
+        accept("=")
+        i64 ocnt = 0
+        if (at("[") == 1) { tk_pos++; ocnt = count_ahead_elems("]"); tk_pos-- }
+        i64 ocap = 8
+        if (ocnt > ocap) { ocap = ocnt }
         str szp = fresh_tmp()
         emit("  %" + szp + " = getelementptr inbounds " + base + ", ptr null, i32 1")
         str szi = fresh_tmp()
         emit("  %" + szi + " = ptrtoint ptr %" + szp + " to i64")
         str hdr = fresh_tmp()
-        emit("  %" + hdr + " = call ptr @__dynarr_new(i64 %" + szi + ", i64 8)")
+        emit("  %" + hdr + " = call ptr @__dynarr_new(i64 %" + szi + ", i64 " + str_from_i64(ocap) + ")")
         str reg = fresh_tmp()
         emit("  %" + reg + " = alloca ptr")
         emit("  store ptr %" + hdr + ", ptr %" + reg)
         push(var_names, vname); push(var_regs, reg); push(var_tys, "ptr"); push(var_is_2d, 1); push(var_is_dyn, 1); push(var_elem_tys, base)
-        accept("=")
         if (at("[") == 1) {
             tk_pos++
             while (at("]") == 0 && pk_kind(0) != 0) {
                 # inner list
+                i64 icnt = 0
+                if (at("[") == 1) { tk_pos++; icnt = count_ahead_elems("]"); tk_pos-- }
+                i64 icap = 8
+                if (icnt > icap) { icap = icnt }
                 str ih = fresh_tmp()
-                emit("  %" + ih + " = call ptr @__dynarr_new(i64 %" + szi + ", i64 8)")
+                emit("  %" + ih + " = call ptr @__dynarr_new(i64 %" + szi + ", i64 " + str_from_i64(icap) + ")")
                 str idp = fresh_tmp(); emit("  %" + idp + " = getelementptr inbounds %__DynArr, ptr %" + ih + ", i32 0, i32 0")
                 str idd = fresh_tmp(); emit("  %" + idd + " = load ptr, ptr %" + idp)
                 i64 idx = 0
@@ -358,6 +372,7 @@ void gen_decl() {
                 emit("  store i64 " + str_from_i64(idx) + ", ptr %" + ilp)
                 # store inner ptr into outer
                 str oh = fresh_tmp(); emit("  %" + oh + " = load ptr, ptr " + get_var_ptr_ref(vname))
+                emit("  call void @__dynarr_ensure(ptr %" + oh + ", i64 8)")
                 str odp = fresh_tmp(); emit("  %" + odp + " = getelementptr inbounds %__DynArr, ptr %" + oh + ", i32 0, i32 0")
                 str odd = fresh_tmp(); emit("  %" + odd + " = load ptr, ptr %" + odp)
                 str olp = fresh_tmp(); emit("  %" + olp + " = getelementptr inbounds %__DynArr, ptr %" + oh + ", i32 0, i32 1")
@@ -386,6 +401,7 @@ void gen_decl() {
         scope_saved_arena = "%" + old
     }
     if (accept("=") == 1) {
+        if (at(";") == 1) { va_err("VA111", "empty expression in declaration of " + vname) }
         if (is_c_decl == 1) {
             i32 sv_c = tk_pos
             i64 cv = eval_const_add()
@@ -399,12 +415,22 @@ void gen_decl() {
             lty = res_ty(init_e)
             if (lty == "ptr" && len(res_val(init_e)) > 5 && str_sub(res_val(init_e), 0, 5) == "@__la") { ety = "del:i64" }
         }
+        if (raw_kw != "var" && raw_kw != "var_type" && raw_kw != "var_int" && va_compat_ty(res_ty(init_e), lty, res_val(init_e)) == 0) { va_err("VA301", "type mismatch in declaration of " + vname) }
+        if (len(blk_var_bases) > 0) {
+            i32 dbi = len(var_names) - 1
+            i32 dbb = blk_var_bases[len(blk_var_bases) - 1]
+            while (dbi >= dbb) {
+                if (var_names[dbi] == vname) { va_err("VA211", "duplicate variable " + vname) }
+                dbi--
+            }
+        }
         rval = cast_val(res_val(init_e), res_ty(init_e), lty)
         if (is_scope == 1) {
             emit("  store ptr " + scope_saved_arena + ", ptr @current_arena")
         }
     }
     accept(";")
+    if (lty == "i8*" && len(rval) > 5 && str_sub(rval, 0, 5) == "@.str") { ety = "__rostr" }
     str reg = fresh_tmp()
     emit("  %" + reg + " = alloca " + lty)
     emit("  store " + lty + " " + rval + ", ptr %" + reg)
@@ -434,7 +460,10 @@ void gen_if() {
     emit(el + ":")
     blk_term = 0
     if (accept("elif") == 1) {
+        i32 sv_sa = if_suppr_also
+        if_suppr_also = 1
         gen_if()
+        if_suppr_also = sv_sa
         if (blk_term == 0) { emit("  br label %" + en) }
     } elif (accept("else") == 1) {
         gen_block()
@@ -444,7 +473,9 @@ void gen_if() {
     }
     emit(en + ":")
     blk_term = 0
-    while (accept("also") == 1) {
+    while (1 == 1) {
+        if (if_suppr_also == 1) { break }
+        if (accept("also") == 0) { break }
         expect("if")
         gen_if()
     }
@@ -653,11 +684,15 @@ void gen_foreach_str(str xname, str sptr, str slen) {
 }
 
 void gen_switch_body(str en, i32 is_c) {
-    while (at("case") == 0 && at("else") == 0 && at("}") == 0 && pk_kind(0) != 0) {
+    while (at("case") == 0 && at("else") == 0 && at("default") == 0 && at("}") == 0 && pk_kind(0) != 0) {
         if (at("b") == 1) { tk_pos++; accept(";"); emit("  br label %" + en); blk_term = 1; return }
         i32 before = tk_pos
         gen_stmt()
-        if (tk_pos == before && at("case") == 0 && at("else") == 0 && at("}") == 0 && pk_kind(0) != 0) { tk_pos++ }
+        if (blk_term == 1) {
+            while (at("case") == 0 && at("else") == 0 && at("default") == 0 && at("}") == 0 && pk_kind(0) != 0) { tk_pos++ }
+            return
+        }
+        if (tk_pos == before && at("case") == 0 && at("else") == 0 && at("default") == 0 && at("}") == 0 && pk_kind(0) != 0) { tk_pos++ }
     }
 }
 
@@ -665,6 +700,9 @@ void gen_switch(i32 is_c) {
     expect("(")
     str se = gen_expr()
     expect(")")
+    if (va_is_ptr_like(res_ty(se)) == 1 && res_ty(se) != "ptr") { va_err("VA309", "switch expression type mismatch") }
+    elif (va_is_str_ty(res_ty(se)) == 1) { va_err("VA309", "switch expression type mismatch") }
+    dyn str[] sw_seen = []
     str s64 = cast_val(res_val(se), res_ty(se), "i64")
     str swr = fresh_tmp()
     emit("  %" + swr + " = alloca i64")
@@ -683,6 +721,8 @@ void gen_switch(i32 is_c) {
         tk_pos++
         str cv = gen_expr()
         expect(":")
+        if (is_in_list(sw_seen, res_val(cv)) == 1) { va_err("VA214", "duplicate case value") }
+        push(sw_seen, res_val(cv))
         str cl = fresh_lbl("scase")
         str nx = fresh_lbl("snext")
         str c64 = cast_val(res_val(cv), res_ty(cv), "i64")
@@ -709,7 +749,7 @@ void gen_switch(i32 is_c) {
         emit("  br i1 %" + mm + ", label %" + en + ", label %" + dflt)
         emit(dflt + ":")
         blk_term = 0
-        if (accept("else") == 1) {
+        if (accept("else") == 1 || accept("default") == 1) {
             expect(":")
             push(brk_lbls, en)
             gen_switch_body(en, is_c)
@@ -718,7 +758,7 @@ void gen_switch(i32 is_c) {
         if (blk_term == 0) { emit("  br label %" + en) }
     } else {
         blk_term = 0
-        if (accept("else") == 1) {
+        if (accept("else") == 1 || accept("default") == 1) {
             expect(":")
             push(brk_lbls, en)
             gen_switch_body(en, is_c)
@@ -884,6 +924,7 @@ void gen_stmt() {
                 str tnsp = fresh_tmp(); emit("  %" + tnsp + " = sub i32 %" + tsp + ", " + str_from_i64(try_depth))
                 emit("  store i32 %" + tnsp + ", ptr @__exc_sp")
             }
+            if (yield_reg == "" && cur_ret_ty != "void" && cur_ret_ty != "") { va_err("VA317", "bare return in value-returning function") }
             emit_defer_cleanup(1)
             emit_scope_cleanup(1)
             if (yield_reg != "") {
@@ -932,8 +973,21 @@ void gen_stmt() {
             str tnsp = fresh_tmp(); emit("  %" + tnsp + " = sub i32 %" + tsp + ", " + str_from_i64(try_depth))
             emit("  store i32 %" + tnsp + ", ptr @__exc_sp")
         }
+        str dyn_elem = find_fn_elem(cur_fn_sym)
+        if (at("[") == 1 && dyn_elem != "") {
+            str slot = fresh_tmp(); emit("  %" + slot + " = alloca ptr")
+            str hdr = gen_dyn_literal("%" + slot, dyn_elem)
+            accept(";")
+            emit_defer_cleanup(1)
+            emit_scope_cleanup(1)
+            emit("  ret " + cur_ret_ty + " " + res_val(hdr))
+            blk_term = 1
+            return
+        }
         str e = gen_expr()
         accept(";")
+        if (cur_ret_ty == "void") { va_err("VA316", "return with expression in void function") }
+        elif (va_compat_ty(res_ty(e), cur_ret_ty, res_val(e)) == 0) { va_err("VA303", "return type mismatch") }
         str rv = cast_val(res_val(e), res_ty(e), cur_ret_ty)
         emit_defer_cleanup(1)
         emit_scope_cleanup(1)
@@ -943,6 +997,7 @@ void gen_stmt() {
     }
     if (accept("break") == 1) {
         accept(";")
+        if (len(brk_lbls) == 0) { va_err("VA226", "break outside loop"); emit("  unreachable"); blk_term = 1; return }
         if (len(loop_depths) > 0) {
             emit_defer_cleanup(loop_depths[len(loop_depths) - 1] + 1)
             emit_scope_cleanup(loop_depths[len(loop_depths) - 1] + 1)
@@ -953,6 +1008,7 @@ void gen_stmt() {
     }
     if (accept("cont") == 1) {
         accept(";")
+        if (len(cnt_lbls) == 0) { va_err("VA227", "continue outside loop"); emit("  unreachable"); blk_term = 1; return }
         if (len(loop_depths) > 0) {
             emit_defer_cleanup(loop_depths[len(loop_depths) - 1] + 1)
             emit_scope_cleanup(loop_depths[len(loop_depths) - 1] + 1)
@@ -989,10 +1045,72 @@ void gen_stmt() {
     if (accept("print") == 1) {
         expect("(")
         while (at(")") == 0 && pk_kind(0) != 0) {
+            str parr_ety = ""
+            str parr_name = ""
+            i32 parr_fix = 0
+            str parr_fixlen = "0"
+            g_lv_elem = ""
+            if (pk_kind(0) == 3 && pk_val(1) == "(" && ovl_ret_of(pk_val(0)) == "void") { va_err("VA307", "void value used as print() argument") }
+            if (pk_kind(0) == 3 && pk_val(1) == "." && pk_kind(2) == 3 && pk_val(3) == "(") {
+                str pvost = get_var_ty(pk_val(0))
+                if (len(pvost) > 1 && pvost[0] == 37) {
+                    str pvost2 = str_sub(pvost, 1, len(pvost))
+                    if (len(pvost2) > 0 && pvost2[len(pvost2) - 1] == 42) { pvost2 = str_sub(pvost2, 0, len(pvost2) - 1) }
+                    if (ovl_ret_of(pvost2 + "__" + pk_val(2)) == "void") { va_err("VA307", "void value used as print() argument") }
+                }
+            }
+            if (pk_kind(0) == 3 && (pk_val(1) == "," || pk_val(1) == ")")) {
+                str pnm = pk_val(0)
+                str pet = get_elem_ty(pnm)
+                str pvt = get_var_ty(pnm)
+                if (is_fix_ty(pvt) == 1 && len(pet) > 0) {
+                    i32 psp = str_find(pvt, " ")
+                    if (psp > 1) {
+                        parr_fix = 1
+                        parr_ety = pet
+                        parr_name = pnm
+                        parr_fixlen = str_sub(pvt, 1, psp)
+                    }
+                } elif (pvt == "ptr" && len(pet) > 0 && pet != "__dict" && pet != "__dict_s" && get_var_is_2d(pnm) == 0 && pet[0] != 119) {
+                    parr_ety = pet
+                    parr_name = pnm
+                }
+            } elif (pk_kind(0) == 3 && pk_val(1) == "." && pk_kind(2) == 3 && (pk_val(3) == "," || pk_val(3) == ")")) {
+                str ost = get_var_ty(pk_val(0))
+                if (len(ost) > 1 && ost[0] == 37) {
+                    str ost2 = str_sub(ost, 1, len(ost))
+                    if (len(ost2) > 0 && ost2[len(ost2) - 1] == 42) { ost2 = str_sub(ost2, 0, len(ost2) - 1) }
+                    str fet = find_field_elem(ost2, pk_val(2))
+                    if (len(fet) > 0) { parr_ety = fet }
+                }
+            } elif (pk_kind(0) == 3 && pk_val(1) == "(") {
+                str cfe = find_fn_elem(pk_val(0))
+                if (len(cfe) > 0 && cfe != "__dict" && cfe != "__dict_s") { parr_ety = cfe }
+            } elif (pk_kind(0) == 3 && pk_val(1) == "." && pk_kind(2) == 3 && pk_val(3) == "(") {
+                str ost3 = get_var_ty(pk_val(0))
+                if (len(ost3) > 1 && ost3[0] == 37) {
+                    str ost4 = str_sub(ost3, 1, len(ost3))
+                    if (len(ost4) > 0 && ost4[len(ost4) - 1] == 42) { ost4 = str_sub(ost4, 0, len(ost4) - 1) }
+                    str cfe2 = find_fn_elem(ost4 + "__" + pk_val(2))
+                    if (len(cfe2) > 0 && cfe2 != "__dict" && cfe2 != "__dict_s") { parr_ety = cfe2 }
+                }
+            }
             str e = gen_expr()
             str et = res_ty(e)
             str ev = res_val(e)
-            if (et == "%__Dyn") {
+            if (parr_ety == "" && et == "ptr" && len(g_lv_elem) > 0) { parr_ety = g_lv_elem }
+            if (parr_ety == "" && len(et) > 3 && str_sub(et, 0, 3) == "2d_") { parr_ety = str_sub(et, 3, len(et)) }
+            g_lv_elem = ""
+            str pst_base = et
+            if (len(pst_base) > 0 && pst_base[len(pst_base) - 1] == 42) { pst_base = str_sub(pst_base, 0, len(pst_base) - 1) }
+            i32 pst_struct = 0
+            if (len(pst_base) > 1 && pst_base[0] == 37 && pst_base != "%__Dyn" && pst_base != "%__Bi" && pst_base != "%Dec") {
+                if (find_struct(str_sub(pst_base, 1, len(pst_base))) >= 0) { pst_struct = 1 }
+            }
+            if (len(pst_base) > 0 && pst_base[0] == 123) { pst_struct = 1 }
+            if (et == "void") {
+                va_err("VA307", "void value used as print() argument")
+            } elif (et == "%__Dyn") {
                 emit("  call void @__dyn_print(%__Dyn " + ev + ")")
             } elif (et == "%__Bi*") {
                 str bs = fresh_tmp()
@@ -1011,9 +1129,74 @@ void gen_stmt() {
                 emit("  call i32 (ptr, ...) @printf(ptr @.fmt_lf, x86_fp80 " + ev + ")")
             } elif (is_flt_ty(et) == 1) {
                 str dv = cast_val(ev, et, "double")
-                emit("  call i32 (ptr, ...) @printf(ptr @.fmt_f, double " + dv + ")")
+                emit("  call void @__print_f(double " + dv + ")")
+            } elif (parr_ety != "" && (et == "ptr" || parr_fix == 1 || (len(et) > 3 && str_sub(et, 0, 3) == "2d_"))) {
+                emit("  call i32 (ptr, ...) @printf(ptr @.fmt_arr_open)")
+                str pdata = ""
+                str plen = ""
+                if (parr_fix == 1) {
+                    str pfpd = fresh_tmp()
+                    emit("  %" + pfpd + " = getelementptr inbounds " + parr_ety + ", ptr " + get_var_ptr_ref(parr_name) + ", i64 0")
+                    pdata = "%" + pfpd
+                    plen = parr_fixlen
+                } else {
+                    str pdp = fresh_tmp()
+                    emit("  %" + pdp + " = getelementptr inbounds %__DynArr, ptr " + ev + ", i32 0, i32 0")
+                    str pdat = fresh_tmp()
+                    emit("  %" + pdat + " = load ptr, ptr %" + pdp)
+                    pdata = "%" + pdat
+                    str plp = fresh_tmp()
+                    emit("  %" + plp + " = getelementptr inbounds %__DynArr, ptr " + ev + ", i32 0, i32 1")
+                    str plen2 = fresh_tmp()
+                    emit("  %" + plen2 + " = load i64, ptr %" + plp)
+                    plen = "%" + plen2
+                }
+                str pidx = fresh_tmp()
+                emit("  %" + pidx + " = alloca i64")
+                emit("  store i64 0, ptr %" + pidx)
+                str phd = fresh_lbl("pah"); str pbd = fresh_lbl("pab"); str pse = fresh_lbl("pas"); str pno = fresh_lbl("pan"); str pen = fresh_lbl("pae")
+                emit("  br label %" + phd); emit(phd + ":")
+                str pcr = fresh_tmp(); emit("  %" + pcr + " = load i64, ptr %" + pidx)
+                str pok = fresh_tmp(); emit("  %" + pok + " = icmp slt i64 %" + pcr + ", " + plen)
+                emit("  br i1 %" + pok + ", label %" + pbd + ", label %" + pen)
+                emit(pbd + ":")
+                str pis = fresh_tmp(); emit("  %" + pis + " = icmp sgt i64 %" + pcr + ", 0")
+                emit("  br i1 %" + pis + ", label %" + pse + ", label %" + pno)
+                emit(pse + ":")
+                emit("  call i32 (ptr, ...) @printf(ptr @.fmt_arr_sep)")
+                emit("  br label %" + pno); emit(pno + ":")
+                str pep = fresh_tmp(); emit("  %" + pep + " = getelementptr inbounds " + parr_ety + ", ptr " + pdata + ", i64 %" + pcr)
+                str pev = fresh_tmp(); emit("  %" + pev + " = load " + parr_ety + ", ptr %" + pep)
+                if (parr_ety == "i32") {
+                    emit("  call i32 (ptr, ...) @printf(ptr @.fmt_d0, i32 %" + pev + ")")
+                } elif (parr_ety == "i64") {
+                    emit("  call i32 (ptr, ...) @printf(ptr @.sc_lld, i64 %" + pev + ")")
+                } elif (parr_ety == "u64") {
+                    emit("  call i32 (ptr, ...) @printf(ptr @.fmt_u0, i64 %" + pev + ")")
+                } elif (is_flt_ty(parr_ety) == 1) {
+                    str pdv = cast_val("%" + pev, parr_ety, "double")
+                    emit("  call void @__print_f0(double " + pdv + ")")
+                } elif (parr_ety == "ptr" || parr_ety == "i8*") {
+                    emit("  call i32 (ptr, ...) @printf(ptr @.fmt_raw_s, ptr %" + pev + ")")
+                } elif (parr_ety[len(parr_ety) - 1] == 42) {
+                    str pai = fresh_tmp()
+                    emit("  %" + pai + " = ptrtoint " + parr_ety + " %" + pev + " to i64")
+                    emit("  call i32 (ptr, ...) @printf(ptr @.sc_lld, i64 %" + pai + ")")
+                } elif (parr_ety[0] == 37) {
+                    str pskip = "x"
+                    if (pskip == "__never__") { emit("  call i32 (ptr, ...) @printf(ptr @.fmt_arr_sep)") }
+                } else {
+                    str pev64 = cast_val("%" + pev, parr_ety, "i64")
+                    emit("  call i32 (ptr, ...) @printf(ptr @.sc_lld, i64 " + pev64 + ")")
+                }
+                str pnc = fresh_tmp(); emit("  %" + pnc + " = add i64 %" + pcr + ", 1")
+                emit("  store i64 %" + pnc + ", ptr %" + pidx)
+                emit("  br label %" + phd); emit(pen + ":")
+                emit("  call i32 (ptr, ...) @printf(ptr @.fmt_arr_close)")
             } elif (et == "i8*" || et == "ptr") {
                 emit("  call i32 (ptr, ...) @printf(ptr @.fmt_s, ptr " + ev + ")")
+            } elif (pst_struct == 1) {
+                va_err("VA315", "cannot print value of type " + et)
             } else {
                 if (is_uns_val(ev) == 1) {
                     str ev64 = cast_val(ev, et, "i64")
@@ -1036,27 +1219,27 @@ void gen_stmt() {
             i32 ln = 1
             if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
             parse_errs++
-            print("Error: don't even dream — Vira compiles in 10 ms and runs native! at line", ln)
+            print("VA231: don't even dream — Vira compiles in 10 ms and runs native! at line", ln)
         } elif (mod == "future" || mod == "__future__") {
             i32 ln = 1
             if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
             parse_errs++
-            print("Error: leave it for Python — Vira is the future now! at line", ln)
+            print("VA232: leave it for Python — Vira is the future now! at line", ln)
         } elif (mod == "gc") {
             i32 ln = 1
             if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
             parse_errs++
-            print("Error: no stop-the-world pauses here — Vira uses stack, scope & RAII! at line", ln)
+            print("VA233: no stop-the-world pauses here — Vira uses stack, scope & RAII! at line", ln)
         } elif (mod == "hyprland") {
             i32 ln = 1
             if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
             parse_errs++
-            print("Error: tiling at 144Hz? Vira compiles in 10ms — smooth enough! at line", ln)
+            print("VA234: tiling at 144Hz? Vira compiles in 10ms — smooth enough! at line", ln)
         } elif (mod == "pep8") {
             i32 ln = 1
             if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
             parse_errs++
-            print("Error: no 79-char limit or whitespace police here — use braces {} and enjoy life! at line", ln)
+            print("VA235: no 79-char limit or whitespace police here — use braces {} and enjoy life! at line", ln)
         }
         return
     }
@@ -1137,7 +1320,11 @@ void gen_stmt() {
         emit("  call void @longjmp(ptr %" + jb + ", i32 1)")
         emit("  unreachable")
         emit(ul + ":")
-        emit("  call void @exit(i32 1)")
+        if (tt == "i8*" || tt == "ptr") {
+            emit("  call void @__vira_rt_raise(ptr " + tv + ")")
+        } else {
+            emit("  call void @__vira_rt_raise(ptr @.rt_name_uncaught)")
+        }
         emit("  unreachable")
         blk_term = 1
         return
@@ -1242,8 +1429,7 @@ void gen_stmt() {
             str xname = pk_val(0)
             str sv = pk_val(2)
             tk_pos += 3
-            i32 sidx = len(strs)
-            push(strs, sv)
+            i32 sidx = str_intern(sv)
             gen_foreach_str(xname, "@.str" + str_from_i64(sidx), str_from_i64(len(sv)))
             return
         }
@@ -1426,5 +1612,10 @@ void gen_stmt() {
     if (accept(";") == 1) { return }
     if (at("}") == 1) { return }
     str e = gen_expr()
+    if (at("=") == 1 || at("+=") == 1 || at("-=") == 1 || at("*=") == 1 || at("/=") == 1 || at("%=") == 1) {
+        va_err("VA326", "invalid assignment target")
+        tk_pos++
+        gen_expr()
+    }
     accept(";")
 }

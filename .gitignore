@@ -15,7 +15,11 @@ build/
 
 # Кэш сборки
 .vira_cache/
-tests/.vira_cache/
+.vira_book_tmp/
+tests2/.vira_test2_tmp/
+.vira_ipynb_tmp/
+__pycache__/
+*.py[cod]
 
 # Служебные файлы редакторов
 tempCodeRunnerFile*
@@ -26,19 +30,12 @@ tempCodeRunnerFile*
 .kilo/
 
 # Бенчмарки
-bench/*.v
-bench/*.c
-bench/*.o
-bench/net/go_server
-bench/net/loadgen
-bench/net/ref_server
-bench/net/vira_server
-bench20/
+bench20/*/*_bin
+bench20/*/*_build.log
+bench20/*/cs_out/
+bench20/*/obj/
+bench20/*/bin/
+bench20/*/.vira_cache/
 
 # Дампы падений (valgrind/gdb)
 vgcore.*
-
-# Ступени
-stage/*.bin
-stage/*.v
-stage/*.c

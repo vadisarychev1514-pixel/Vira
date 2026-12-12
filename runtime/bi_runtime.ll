@@ -1595,9 +1595,6 @@ define dso_local void @__bi_print(ptr noundef readonly %0) local_unnamed_addr #1
   ret void
 }
 
-; Function Attrs: mustprogress nofree nounwind willreturn allockind("alloc,zeroed") allocsize(0,1) memory(inaccessiblemem: readwrite)
-declare dso_local noalias noundef ptr @calloc(i64 noundef, i64 noundef) local_unnamed_addr #11
-
 ; Function Attrs: mustprogress nounwind willreturn allockind("realloc") allocsize(1) memory(argmem: readwrite, inaccessiblemem: readwrite)
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
@@ -1673,3 +1670,387 @@ attributes #21 = { nounwind }
 !25 = !{!5, !5, i64 0}
 !26 = distinct !{!26, !15}
 !27 = distinct !{!27, !15}
+
+
+; --- Побитовые операции и сдвиги (двухкомплементная семантика) ---
+define dso_local noalias noundef ptr @__bi_bitop(ptr noundef readonly %0, ptr noundef readonly %1, i64 noundef %2) local_unnamed_addr {
+entry:
+  %as = load i32, ptr %0, align 8
+  %ap = getelementptr inbounds nuw i8, ptr %0, i64 8
+  %na = load i64, ptr %ap, align 8
+  %alp0 = getelementptr inbounds nuw i8, ptr %0, i64 16
+  %al = load ptr, ptr %alp0, align 8
+  %bs = load i32, ptr %1, align 8
+  %bp = getelementptr inbounds nuw i8, ptr %1, i64 8
+  %nb = load i64, ptr %bp, align 8
+  %blp0 = getelementptr inbounds nuw i8, ptr %1, i64 16
+  %bl = load ptr, ptr %blp0, align 8
+  %mx = icmp ugt i64 %na, %nb
+  %maxl = select i1 %mx, i64 %na, i64 %nb
+  %n = add i64 %maxl, 1
+  %buf = call noalias ptr @calloc(i64 %n, i64 4)
+  br label %loop
+
+loop:
+  %i = phi i64 [ 0, %entry ], [ %inext, %joinb ]
+  %ca = phi i64 [ 1, %entry ], [ %ca2s, %joinb ]
+  %cb = phi i64 [ 1, %entry ], [ %cb2s, %joinb ]
+  %more = icmp ult i64 %i, %n
+  br i1 %more, label %body, label %conv
+
+body:
+  %ain = icmp ult i64 %i, %na
+  br i1 %ain, label %loada, label %zeroa
+
+loada:
+  %pa = getelementptr inbounds i32, ptr %al, i64 %i
+  %la = load i32, ptr %pa, align 4
+  %ma0 = zext i32 %la to i64
+  br label %joina
+
+zeroa:
+  br label %joina
+
+joina:
+  %ma = phi i64 [ %ma0, %loada ], [ 0, %zeroa ]
+  %bin = icmp ult i64 %i, %nb
+  br i1 %bin, label %loadb, label %zerob
+
+loadb:
+  %pb = getelementptr inbounds i32, ptr %bl, i64 %i
+  %lb = load i32, ptr %pb, align 4
+  %mb0 = zext i32 %lb to i64
+  br label %joinb
+
+zerob:
+  br label %joinb
+
+joinb:
+  %mb = phi i64 [ %mb0, %loadb ], [ 0, %zerob ]
+  %sa1 = icmp eq i32 %as, 1
+  %nma = sub i64 4294967295, %ma
+  %sma = add i64 %nma, %ca
+  %tca = select i1 %sa1, i64 %sma, i64 %ma
+  %ta = trunc i64 %tca to i32
+  %ca2 = lshr i64 %sma, 32
+  %ca2s = select i1 %sa1, i64 %ca2, i64 0
+  %sb1 = icmp eq i32 %bs, 1
+  %nmb = sub i64 4294967295, %mb
+  %smb = add i64 %nmb, %cb
+  %tcb = select i1 %sb1, i64 %smb, i64 %mb
+  %tb = trunc i64 %tcb to i32
+  %cb2 = lshr i64 %smb, 32
+  %cb2s = select i1 %sb1, i64 %cb2, i64 0
+  %rand = and i32 %ta, %tb
+  %ror = or i32 %ta, %tb
+  %rxor = xor i32 %ta, %tb
+  %is0 = icmp eq i64 %2, 0
+  %is1 = icmp eq i64 %2, 1
+  %r12 = select i1 %is1, i32 %ror, i32 %rxor
+  %res = select i1 %is0, i32 %rand, i32 %r12
+  %dst = getelementptr inbounds i32, ptr %buf, i64 %i
+  store i32 %res, ptr %dst, align 4
+  %inext = add i64 %i, 1
+  br label %loop
+
+conv:
+  %topi = sub i64 %n, 1
+  %tpp = getelementptr inbounds i32, ptr %buf, i64 %topi
+  %top = load i32, ptr %tpp, align 4
+  %neg = icmp slt i32 %top, 0
+  br i1 %neg, label %cvt, label %trim0
+
+trim0:
+  br label %trimhead
+
+cvt:
+  %k = phi i64 [ 0, %conv ], [ %knext, %cvtbody ]
+  %cc = phi i64 [ 1, %conv ], [ %ccnext, %cvtbody ]
+  %km = icmp ult i64 %k, %n
+  br i1 %km, label %cvtbody, label %trim1
+
+cvtbody:
+  %kp = getelementptr inbounds i32, ptr %buf, i64 %k
+  %rv = load i32, ptr %kp, align 4
+  %rv64 = zext i32 %rv to i64
+  %nrv = sub i64 4294967295, %rv64
+  %sm = add i64 %nrv, %cc
+  %mv = trunc i64 %sm to i32
+  store i32 %mv, ptr %kp, align 4
+  %ccnext = lshr i64 %sm, 32
+  %knext = add i64 %k, 1
+  br label %cvt
+
+trim1:
+  br label %trimhead
+
+trimhead:
+  %sg = phi i32 [ 0, %trim0 ], [ 1, %trim1 ]
+  br label %trimloop
+
+trimloop:
+  %tl = phi i64 [ %n, %trimhead ], [ %tlm1, %tdec ]
+  %isz = icmp ule i64 %tl, 1
+  br i1 %isz, label %alloc, label %tcheck
+
+tcheck:
+  %tlm1 = sub i64 %tl, 1
+  %tp = getelementptr inbounds i32, ptr %buf, i64 %tlm1
+  %tv = load i32, ptr %tp, align 4
+  %tis0 = icmp eq i32 %tv, 0
+  br i1 %tis0, label %tdec, label %alloc
+
+tdec:
+  br label %trimloop
+
+alloc:
+  %fin = phi i64 [ %tl, %trimloop ], [ %tl, %tcheck ]
+  %out = call noalias ptr @malloc(i64 24)
+  store i32 %sg, ptr %out, align 8
+  %op = getelementptr inbounds nuw i8, ptr %out, i64 8
+  store i64 %fin, ptr %op, align 8
+  %olp = getelementptr inbounds nuw i8, ptr %out, i64 16
+  store ptr %buf, ptr %olp, align 8
+  ret ptr %out
+}
+
+define dso_local noalias noundef ptr @__bi_and(ptr noundef readonly %0, ptr noundef readonly %1) local_unnamed_addr {
+  %r = call ptr @__bi_bitop(ptr %0, ptr %1, i64 0)
+  ret ptr %r
+}
+
+define dso_local noalias noundef ptr @__bi_or(ptr noundef readonly %0, ptr noundef readonly %1) local_unnamed_addr {
+  %r = call ptr @__bi_bitop(ptr %0, ptr %1, i64 1)
+  ret ptr %r
+}
+
+define dso_local noalias noundef ptr @__bi_xor(ptr noundef readonly %0, ptr noundef readonly %1) local_unnamed_addr {
+  %r = call ptr @__bi_bitop(ptr %0, ptr %1, i64 2)
+  ret ptr %r
+}
+
+define dso_local noalias noundef ptr @__bi_shl(ptr noundef readonly %0, ptr noundef readonly %1) local_unnamed_addr {
+entry:
+  %k128 = call i128 @__bi_to_i128(ptr %1)
+  %k = trunc i128 %k128 to i64
+  %kn = icmp slt i64 %k, 0
+  br i1 %kn, label %copy, label %main
+
+copy:
+  %cp = call ptr @__bi_copy(ptr %0)
+  ret ptr %cp
+
+main:
+  %sg = load i32, ptr %0, align 8
+  %lp = getelementptr inbounds nuw i8, ptr %0, i64 8
+  %na = load i64, ptr %lp, align 8
+  %alp0 = getelementptr inbounds nuw i8, ptr %0, i64 16
+  %al = load ptr, ptr %alp0, align 8
+  %ws = lshr i64 %k, 5
+  %bs = and i64 %k, 31
+  %inv = sub i64 32, %bs
+  %n0 = add i64 %na, %ws
+  %n = add i64 %n0, 1
+  %buf = call noalias ptr @calloc(i64 %n, i64 4)
+  br label %loop
+
+loop:
+  %i = phi i64 [ 0, %main ], [ %inext, %body ]
+  %more = icmp ult i64 %i, %na
+  br i1 %more, label %body, label %trimhead
+
+body:
+  %pp = getelementptr inbounds i32, ptr %al, i64 %i
+  %v32 = load i32, ptr %pp, align 4
+  %v = zext i32 %v32 to i64
+  %lo = shl i64 %v, %bs
+  %hi = lshr i64 %v, %inv
+  %d1 = add i64 %i, %ws
+  %p1 = getelementptr inbounds i32, ptr %buf, i64 %d1
+  %o1 = load i32, ptr %p1, align 4
+  %o1z = zext i32 %o1 to i64
+  %s1 = add i64 %o1z, %lo
+  %s1t = trunc i64 %s1 to i32
+  store i32 %s1t, ptr %p1, align 4
+  %d2 = add i64 %d1, 1
+  %p2 = getelementptr inbounds i32, ptr %buf, i64 %d2
+  %o2 = load i32, ptr %p2, align 4
+  %o2z = zext i32 %o2 to i64
+  %s2 = add i64 %o2z, %hi
+  %s2t = trunc i64 %s2 to i32
+  store i32 %s2t, ptr %p2, align 4
+  %inext = add i64 %i, 1
+  br label %loop
+
+trimhead:
+  br label %trimloop
+
+trimloop:
+  %tl = phi i64 [ %n, %trimhead ], [ %tlm1, %tdec ]
+  %isz = icmp ule i64 %tl, 1
+  br i1 %isz, label %alloc, label %tcheck
+
+tcheck:
+  %tlm1 = sub i64 %tl, 1
+  %tp = getelementptr inbounds i32, ptr %buf, i64 %tlm1
+  %tv = load i32, ptr %tp, align 4
+  %tis0 = icmp eq i32 %tv, 0
+  br i1 %tis0, label %tdec, label %alloc
+
+tdec:
+  br label %trimloop
+
+alloc:
+  %fin = phi i64 [ %tl, %trimloop ], [ %tl, %tcheck ]
+  %sgz = icmp eq i64 %fin, 0
+  %sgf = select i1 %sgz, i32 0, i32 %sg
+  %out = call noalias ptr @malloc(i64 24)
+  store i32 %sgf, ptr %out, align 8
+  %op = getelementptr inbounds nuw i8, ptr %out, i64 8
+  store i64 %fin, ptr %op, align 8
+  %olp = getelementptr inbounds nuw i8, ptr %out, i64 16
+  store ptr %buf, ptr %olp, align 8
+  ret ptr %out
+}
+
+define dso_local noalias noundef ptr @__bi_shr(ptr noundef readonly %0, ptr noundef readonly %1) local_unnamed_addr {
+entry:
+  %k128 = call i128 @__bi_to_i128(ptr %1)
+  %k = trunc i128 %k128 to i64
+  %kn = icmp slt i64 %k, 0
+  br i1 %kn, label %copy, label %main
+
+copy:
+  %cp = call ptr @__bi_copy(ptr %0)
+  ret ptr %cp
+
+main:
+  %sg = load i32, ptr %0, align 8
+  %lp = getelementptr inbounds nuw i8, ptr %0, i64 8
+  %na = load i64, ptr %lp, align 8
+  %alp0 = getelementptr inbounds nuw i8, ptr %0, i64 16
+  %al = load ptr, ptr %alp0, align 8
+  %ws = lshr i64 %k, 5
+  %bs = and i64 %k, 31
+  %inv = sub i64 32, %bs
+  %nsub = sub i64 %na, %ws
+  %nle = icmp sle i64 %nsub, 0
+  br i1 %nle, label %zero, label %go
+
+zero:
+  %zbuf = call noalias ptr @calloc(i64 1, i64 4)
+  %zout = call noalias ptr @malloc(i64 24)
+  store i32 0, ptr %zout, align 8
+  %zop = getelementptr inbounds nuw i8, ptr %zout, i64 8
+  store i64 1, ptr %zop, align 8
+  %zolp = getelementptr inbounds nuw i8, ptr %zout, i64 16
+  store ptr %zbuf, ptr %zolp, align 8
+  ret ptr %zout
+
+go:
+  %npad = add i64 %na, 1
+  %src = call noalias ptr @calloc(i64 %npad, i64 4)
+  %bytes = shl i64 %na, 2
+  call void @llvm.memcpy.p0.p0.i64(ptr align 4 %src, ptr align 4 %al, i64 %bytes, i1 false)
+  %buf = call noalias ptr @calloc(i64 %nsub, i64 4)
+  br label %loop
+
+loop:
+  %i = phi i64 [ 0, %go ], [ %inext, %body ]
+  %more = icmp ult i64 %i, %nsub
+  br i1 %more, label %body, label %disc
+
+body:
+  %s1 = add i64 %i, %ws
+  %p1 = getelementptr inbounds i32, ptr %src, i64 %s1
+  %v1 = load i32, ptr %p1, align 4
+  %v1z = zext i32 %v1 to i64
+  %s2 = add i64 %s1, 1
+  %p2 = getelementptr inbounds i32, ptr %src, i64 %s2
+  %v2 = load i32, ptr %p2, align 4
+  %v2z = zext i32 %v2 to i64
+  %lo = lshr i64 %v1z, %bs
+  %hi = lshr i64 %v2z, %inv
+  %r = or i64 %lo, %hi
+  %rt = trunc i64 %r to i32
+  %dst = getelementptr inbounds i32, ptr %buf, i64 %i
+  store i32 %rt, ptr %dst, align 4
+  %inext = add i64 %i, 1
+  br label %loop
+
+disc:
+  %lim = add i64 %ws, 1
+  br label %loop2
+
+loop2:
+  %d = phi i64 [ 0, %disc ], [ %dnext, %body2 ]
+  %acc = phi i64 [ 0, %disc ], [ %acc2, %body2 ]
+  %dm = icmp ult i64 %d, %lim
+  br i1 %dm, label %body2, label %dcmp
+
+body2:
+  %pd = getelementptr inbounds i32, ptr %src, i64 %d
+  %vd = load i32, ptr %pd, align 4
+  %vdz = zext i32 %vd to i64
+  %islast = icmp eq i64 %d, %ws
+  %mask = shl i64 1, %bs
+  %mm = sub i64 %mask, 1
+  %vm = and i64 %vdz, %mm
+  %vv = select i1 %islast, i64 %vm, i64 %vdz
+  %acc2 = or i64 %acc, %vv
+  %dnext = add i64 %d, 1
+  br label %loop2
+
+dcmp:
+  %discnz = icmp ne i64 %acc, 0
+  %sneg = icmp eq i32 %sg, 1
+  %doinc = and i1 %discnz, %sneg
+  br i1 %doinc, label %incloop, label %trimhead
+
+incloop:
+  %j = phi i64 [ 0, %dcmp ], [ %jnext, %incbody ]
+  %car = phi i64 [ 1, %dcmp ], [ %carnext, %incbody ]
+  %jm = icmp ult i64 %j, %nsub
+  br i1 %jm, label %incbody, label %trimhead
+
+incbody:
+  %pj = getelementptr inbounds i32, ptr %buf, i64 %j
+  %vj = load i32, ptr %pj, align 4
+  %vjz = zext i32 %vj to i64
+  %sj = add i64 %vjz, %car
+  %sjt = trunc i64 %sj to i32
+  store i32 %sjt, ptr %pj, align 4
+  %carnext = lshr i64 %sj, 32
+  %jnext = add i64 %j, 1
+  br label %incloop
+
+trimhead:
+  br label %trimloop
+
+trimloop:
+  %tl = phi i64 [ %nsub, %trimhead ], [ %tlm1, %tdec ]
+  %isz = icmp ule i64 %tl, 1
+  br i1 %isz, label %alloc, label %tcheck
+
+tcheck:
+  %tlm1 = sub i64 %tl, 1
+  %tp = getelementptr inbounds i32, ptr %buf, i64 %tlm1
+  %tv = load i32, ptr %tp, align 4
+  %tis0 = icmp eq i32 %tv, 0
+  br i1 %tis0, label %tdec, label %alloc
+
+tdec:
+  br label %trimloop
+
+alloc:
+  %fin = phi i64 [ %tl, %trimloop ], [ %tl, %tcheck ]
+  %sgz = icmp eq i64 %fin, 0
+  %sgf = select i1 %sgz, i32 0, i32 %sg
+  %out = call noalias ptr @malloc(i64 24)
+  store i32 %sgf, ptr %out, align 8
+  %op = getelementptr inbounds nuw i8, ptr %out, i64 8
+  store i64 %fin, ptr %op, align 8
+  %olp = getelementptr inbounds nuw i8, ptr %out, i64 16
+  store ptr %buf, ptr %olp, align 8
+  ret ptr %out
+}

@@ -8,17 +8,11 @@ str resolve_import_src(str inc_p) {
         if (len(s) > 0) { return s }
     }
     if (len(inc_p) >= 4 && str_sub(inc_p, 0, 4) == "std/") {
+        # read_rt ищет рядом с бинарём (runtime/, share/vira/) и в /usr/local/share/vira —
+        # портативно, без захардкоженных пользовательских путей.
         s = read_rt(inc_p)
         if (len(s) > 0) { return s }
         s = read_rt(inc_p + ".va")
-        if (len(s) > 0) { return s }
-        s = file_read("/home/vadim/.local/share/vira/" + inc_p)
-        if (len(s) > 0) { return s }
-        s = file_read("/home/vadim/.local/share/vira/" + inc_p + ".va")
-        if (len(s) > 0) { return s }
-        s = file_read("/home/vadim/Документы/CT/" + inc_p)
-        if (len(s) > 0) { return s }
-        s = file_read("/home/vadim/Документы/CT/" + inc_p + ".va")
         if (len(s) > 0) { return s }
     }
     i32 pi = 0
@@ -122,6 +116,7 @@ str preprocess(str src) {
                         push(out, preprocess(inc_src))
                     }
                 } else {
+                    va_err("VA208", "import not found: " + mod_nm)
                     push(out, ln)
                 }
             }
@@ -150,21 +145,80 @@ void lex_append(str src) {
         if (c == 35) {
             if (i + 2 < n && src[i + 1] == 35 && src[i + 2] == 35) {
                 i += 3
+                i32 closed114 = 0
                 while (i + 2 < n && !(src[i] == 35 && src[i + 1] == 35 && src[i + 2] == 35)) {
                     if (src[i] == 10) { cur_lex_line++ }
                     i++
                 }
+                if (i + 2 < n) { closed114 = 1 }
+                if (closed114 == 0) { va_err("VA114", "unterminated ### comment") }
                 i += 3
                 cont
             }
             while (i < n && src[i] != 10) { i++ }
             cont
         }
+        if (c == 47 && i + 1 < n && src[i + 1] == 47) {
+            while (i < n && src[i] != 10) { i++ }
+            cont
+        }
         # Числа (int и float)
         if (is_digit(c) == 1) {
+            if (c == 48 && i + 1 < n && (src[i + 1] == 120 || src[i + 1] == 88 || src[i + 1] == 98 || src[i + 1] == 66)) {
+                i32 hb_radix = 16
+                if (src[i + 1] == 98 || src[i + 1] == 66) { hb_radix = 2 }
+                i64 hj = i + 2
+                dyn i32[] hb_dig = []
+                push(hb_dig, 0)
+                i32 hb_any = 0
+                while (hj < n && is_alnum(src[hj]) == 1) {
+                    i8 hc = src[hj]
+                    i32 hv = -1
+                    if (hb_radix == 16) {
+                        if (hc >= 48 && hc <= 57) { hv = hc - 48 }
+                        elif (hc >= 65 && hc <= 70) { hv = hc - 55 }
+                        elif (hc >= 97 && hc <= 102) { hv = hc - 87 }
+                    } else {
+                        if (hc == 48 || hc == 49) { hv = hc - 48 }
+                    }
+                    if (hv < 0) { va_err("VA107", "invalid numeric literal") }
+                    if (hv >= 0) {
+                        hb_any = 1
+                        i32 hb_carry = hv
+                        i32 hb_k = len(hb_dig) - 1
+                        while (hb_k >= 0) {
+                            i32 hb_t = hb_dig[hb_k] * hb_radix + hb_carry
+                            hb_dig[hb_k] = hb_t % 10
+                            hb_carry = hb_t / 10
+                            hb_k--
+                        }
+                        while (hb_carry > 0) {
+                            dyn i32[] hb_nd = []
+                            push(hb_nd, hb_carry % 10)
+                            i32 hb_m = 0
+                            while (hb_m < len(hb_dig)) { push(hb_nd, hb_dig[hb_m]); hb_m++ }
+                            hb_dig = hb_nd
+                            hb_carry = hb_carry / 10
+                        }
+                    }
+                    hj++
+                }
+                if (hb_any == 0) { va_err("VA107", "invalid numeric literal") }
+                str hb_s = ""
+                i32 hb_i = 0
+                while (hb_i < len(hb_dig)) { hb_s = hb_s + str_from_i64(hb_dig[hb_i]); hb_i++ }
+                i64 hb_z = 0
+                while (hb_z + 1 < len(hb_s) && hb_s[hb_z] == 48) { hb_z++ }
+                if (hb_z > 0) { hb_s = str_sub(hb_s, hb_z, len(hb_s)) }
+                if (len(hb_s) > 39) { va_err("VA108", "integer literal out of range") }
+                push(tk_kind, 1)
+                push(tk_val, hb_s)
+                i = hj
+                cont
+            }
             i64 j = i
             i32 is_flt = 0
-            while (j < n && (is_digit(src[j]) == 1 || src[j] == 46)) {
+            while (j < n && (is_digit(src[j]) == 1 || src[j] == 46 || (src[j] == 95 && j + 1 < n && is_digit(src[j + 1]) == 1))) {
                 if (src[j] == 46) {
                     if (is_flt == 1) { break }
                     if (j + 1 < n && src[j + 1] == 46) { break }
@@ -172,7 +226,33 @@ void lex_append(str src) {
                 }
                 j++
             }
+            if (j < n && (src[j] == 101 || src[j] == 69)) {
+                i64 ej = j + 1
+                if (ej < n && (src[ej] == 43 || src[ej] == 45)) { ej++ }
+                if (ej < n && is_digit(src[ej]) == 1) {
+                    while (ej < n && is_digit(src[ej]) == 1) { ej++ }
+                    is_flt = 1
+                    j = ej
+                } elif (ej > j + 1 || j + 1 < n) {
+                    va_err("VA107", "invalid numeric literal")
+                }
+            }
             str num_s = str_sub(src, i, j)
+            if (str_find(num_s, "_") >= 0) {
+                str uf = ""
+                i64 ui = 0
+                while (ui < len(num_s)) { if (num_s[ui] != 95) { uf = uf + str_sub(num_s, ui, ui + 1) } ui++ }
+                num_s = uf
+            }
+            if (is_flt == 0) {
+                i64 dz = i
+                while (dz < j && src[dz] == 48) { dz++ }
+                i64 dlen = j - dz
+                if (dlen > 39) { va_err("VA108", "integer literal out of range") }
+            }
+            if (j < n && is_alpha(src[j]) == 1) {
+                if (!(src[j] == 95)) { va_err("VA107", "invalid numeric literal") }
+            }
             if (j + 1 < n && src[j] == 95 && is_alpha(src[j + 1]) == 1) {
                 i64 k = j + 1
                 while (k < n && is_alnum(src[k]) == 1) { k++ }
@@ -205,6 +285,7 @@ void lex_append(str src) {
                 elif (esc == 48) { cv = 0 }
                 elif (esc == 39) { cv = 39 }
                 elif (esc == 92) { cv = 92 }
+                if (!(esc == 110 || esc == 116 || esc == 114 || esc == 48 || esc == 39 || esc == 92)) { va_err("VA109", "unknown escape sequence") }
                 push(tk_kind, 6)
                 push(tk_val, str_from_i64(cv))
                 i += 4
@@ -222,6 +303,13 @@ void lex_append(str src) {
         if (c == 39 && i + 1 < n && is_alpha(src[i + 1]) == 1) {
             i++
             while (i < n && is_alnum(src[i]) == 1) { i++ }
+            cont
+        }
+        if (c == 39) {
+            va_err("VA105", "unterminated character literal")
+            push(tk_kind, 4)
+            push(tk_val, "'")
+            i++
             cont
         }
         # f-строки f"..." / $"..."
@@ -268,7 +356,7 @@ void lex_append(str src) {
                     elif (esc == 114) { buf[bidx] = 13 }
                     elif (esc == 34) { buf[bidx] = 34 }
                     elif (esc == 92) { buf[bidx] = 92 }
-                    else { buf[bidx] = esc }
+                    else { buf[bidx] = esc; va_err("VA109", "unknown escape sequence") }
                     bidx++; i += 2
                 } else {
                     buf[bidx] = src[i]; bidx++; i++
@@ -281,6 +369,7 @@ void lex_append(str src) {
             }
             push(tk_kind, 4); push(tk_val, ")")
             if (i < n && src[i] == 34) { i++ }
+            if (i >= n) { va_err("VA106", "unterminated f-string") }
             cont
         }
         # Raw-строки @"..." без экранирования
@@ -302,6 +391,7 @@ void lex_append(str src) {
             buf[bidx] = 0
             push(tk_kind, 2)
             push(tk_val, buf)
+            if (i >= n) { va_err("VA106", "unterminated raw string") }
             if (i < n) { i++ }
             cont
         }
@@ -326,6 +416,7 @@ void lex_append(str src) {
             push(tk_kind, 2)
             push(tk_val, buf)
             if (i + 2 < n) { i += 3 }
+            if (i >= n) { va_err("VA106", "unterminated raw string") }
             cont
         }
         # Строки "..." с декодированием escape-последовательностей
@@ -346,7 +437,7 @@ void lex_append(str src) {
                     elif (esc == 114) { buf[bidx] = 13 }
                     elif (esc == 34) { buf[bidx] = 34 }
                     elif (esc == 92) { buf[bidx] = 92 }
-                    else { buf[bidx] = esc }
+                    else { buf[bidx] = esc; va_err("VA109", "unknown escape sequence") }
                     bidx++
                     i += 2
                 } else {
@@ -358,6 +449,7 @@ void lex_append(str src) {
             buf[bidx] = 0
             push(tk_kind, 2)
             push(tk_val, buf)
+            if (i >= n) { va_err("VA104", "unterminated string") }
             i++
             cont
         }
@@ -383,15 +475,28 @@ void lex_append(str src) {
             i += 3
             cont
         }
+        if (i + 2 < n) {
+            str three = str_sub(src, i, i + 3)
+            if (three == "<<=" || three == ">>=") {
+                push(tk_kind, 4)
+                push(tk_val, three)
+                i += 3
+                cont
+            }
+        }
         # Двухсимвольные операторы
         if (i + 1 < n) {
             str two = str_sub(src, i, i + 2)
-            if (two == "==" || two == "!=" || two == "<=" || two == ">=" || two == "&&" || two == "||" || two == "++" || two == "--" || two == "+=" || two == "-=" || two == "*=" || two == "/=" || two == "->" || two == "=>" || two == "??" || two == "?." || two == "<<" || two == ">>" || two == "**" || two == "..") {
+            if (two == "==" || two == "!=" || two == "<=" || two == ">=" || two == "&&" || two == "||" || two == "++" || two == "--" || two == "+=" || two == "-=" || two == "*=" || two == "/=" || two == "%=" || two == "&=" || two == "|=" || two == "^=" || two == "->" || two == "=>" || two == "??" || two == "?." || two == "<<" || two == ">>" || two == "**" || two == "..") {
                 push(tk_kind, 4)
                 push(tk_val, two)
                 i += 2
                 cont
             }
+        }
+        if (c == 64) { va_err("VA110", "unexpected character @") }
+        if (c == 36 || c == 96 || c == 92 || (c < 32 && c != 9 && c != 13)) {
+            va_err("VA103", "invalid character code " + str_from_i64(c))
         }
         push(tk_kind, 4)
         push(tk_val, str_sub(src, i, i + 1))
@@ -447,6 +552,6 @@ void expect(str v) {
         parse_errs++
         i32 ln = 1
         if (tk_pos < len(tk_line)) { ln = tk_line[tk_pos] }
-        print("Syntax error: expected", v, "got", pk_val(0), "at line", ln)
+        print("VA101: syntax error: expected", v, "got", pk_val(0), "at line", ln)
     }
 }

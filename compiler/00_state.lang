@@ -30,6 +30,16 @@ global dyn str[] ir = []
 
 global dyn str[] strs = []
 
+i32 str_intern(str v) {
+    i32 i = 0
+    while (i < len(strs)) {
+        if (strs[i] == v) { return i }
+        i++
+    }
+    push(strs, v)
+    return i
+}
+
 global dyn str[] var_names = []
 
 global dyn str[] var_regs = []
@@ -43,6 +53,8 @@ global dyn str[] var_elem_tys = []
 global dyn i32[] var_is_2d = []
 
 global dyn str[] scope_frees = []
+
+global dyn i32[] blk_var_bases = []
 
 global dyn i32[] scope_depths = []
 
@@ -97,6 +109,8 @@ global dyn i32[] g_init_pos = []
 global dyn str[] fn_names = []
 
 global dyn str[] fn_rets = []
+
+global dyn str[] fn_elems = []
 
 global dyn str[] st_names = []
 
@@ -203,6 +217,8 @@ global dyn str[] rec_names = []
 
 global dyn str[] volatile_vars = []
 
+global dyn str[] raw_ptr_vars = []
+
 global dyn str[] in_ro_params = []
 
 global dyn i32[] g_is_tls = []
@@ -218,6 +234,7 @@ global str cur_fn_sym = ""
 global dyn str[] scope_arenas = []
 global dyn i32[] scope_arena_depths = []
 global dyn str[] top_ir = []
+global i32 g_script_top = 0
 global i32 ir_target = 0
 global i32 main_body_pos = -1
 
@@ -230,6 +247,22 @@ global dyn str[] fld_nm = []
 global dyn str[] fld_ty = []
 
 global dyn i32[] fld_idx = []
+
+global dyn str[] fld_elem = []
+
+global dyn str[] evt_fields = []
+
+global str g_lv_st = ""
+
+global str g_lv_fn = ""
+
+global str g_lv_elem = ""
+
+global str g_dt_vp = ""
+
+global i32 g_dt_lazy = 1
+
+global str g_dt_ety = ""
 
 global dyn str[] cls_methods = []
 
@@ -249,6 +282,8 @@ global dyn i32[] loop_depths = []
 
 global i32 blk_term = 0
 
+global i32 if_suppr_also = 0
+
 global i32 cur_depth = 0
 
 global i32 try_depth = 0
@@ -258,6 +293,21 @@ global i32 g_opt_lvl = 0
 global i32 g_emit_obj = 0
 
 global dyn str[] memo_fns = []
+
+global dyn str[] g_lib_names = []
+global dyn str[] g_lib_texts = []
+global dyn i64[] g_lib_lens = []
+global dyn i64[] g_lib_need = []
+global dyn i64[] g_lib_stack = []
+global i32 g_lib_tried = 0
+global i32 g_lib_loaded = 0
+global i32 g_pl_ok = 0
+
+global dyn str[] g_lsp_pl_names = []
+global dyn str[] g_lsp_pl_sigs = []
+global i32 g_lsp_pl_ready = 0
+global i32 g_lsp_seq = 0
+global i32 g_lsp_last_diag_n = 0
 
 global str g_argv0 = ""
 
@@ -283,6 +333,11 @@ i32 is_in_list(dyn str[] arr, str val) {
         i++
     }
     return 0
+}
+
+i32 is_raw_ptr_var(str name) {
+    if (len(name) == 0) { return 0 }
+    return is_in_list(raw_ptr_vars, name)
 }
 
 str find_union_field_ty(str un, str fnm) {
@@ -376,6 +431,116 @@ i32 find_fn_exists(str name) {
         if (fn_names[i] == name) { return 1 }
         i++
     }
+    return 0
+}
+
+i32 va_line() {
+    i32 ln = 1
+    if (tk_pos >= 0 && tk_pos < len(tk_line)) { ln = tk_line[tk_pos] }
+    elif (tk_pos > 0 && tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
+    if (ln < 1) { ln = 1 }
+    return ln
+}
+
+void va_err(str code, str msg) {
+    parse_errs++
+    print(code + ": " + msg + " at line " + str_from_i64(va_line()))
+}
+
+void va_err_ln(str code, str msg, i32 ln) {
+    parse_errs++
+    if (ln < 1) { ln = va_line() }
+    print(code + ": " + msg + " at line " + str_from_i64(ln))
+}
+
+void va_err_no_line(str code, str msg) {
+    parse_errs++
+    print(code + ": " + msg)
+}
+
+i32 va_is_ptr_like(str t) {
+    if (t == "ptr") { return 1 }
+    if (len(t) > 0 && t[len(t) - 1] == 42) { return 1 }
+    if (len(t) > 0 && t[0] == 37) { return 1 }
+    return 0
+}
+
+i32 va_is_num_like(str t) {
+    if (t == "i1" || t == "i8" || t == "i16" || t == "i24" || t == "i32" || t == "i48" || t == "i64" || t == "i96" || t == "i128") { return 1 }
+    if (t == "float" || t == "double") { return 1 }
+    return 0
+}
+
+i32 va_is_str_ty(str t) {
+    if (t == "i8*") { return 1 }
+    return 0
+}
+
+str agg_trim(str s) {
+    i32 a = 0
+    while (a < len(s) && s[a] == 32) { a++ }
+    i32 b = len(s)
+    while (b > a && s[b - 1] == 32) { b-- }
+    return str_sub(s, a, b)
+}
+
+# Элементы анонимного кортежа "{ T1, T2, ... }" с учётом вложенных скобок.
+dyn str[] agg_elem_tys(str t) {
+    dyn str[] out = []
+    if (len(t) < 2 || t[0] != 123 || t[len(t) - 1] != 125) { return out }
+    str inner = str_sub(t, 1, len(t) - 1)
+    i32 depth = 0
+    i32 start = 0
+    i32 i = 0
+    while (i < len(inner)) {
+        i32 c = inner[i]
+        if (c == 123 || c == 91 || c == 40) { depth++ }
+        elif (c == 125 || c == 93 || c == 41) { depth-- }
+        elif (c == 44 && depth == 0) {
+            push(out, agg_trim(str_sub(inner, start, i)))
+            start = i + 1
+        }
+        i++
+    }
+    str last = agg_trim(str_sub(inner, start, len(inner)))
+    if (len(last) > 0) { push(out, last) }
+    return out
+}
+
+i32 va_compat_ty(str from_ty, str to_ty, str val) {
+    if (len(from_ty) == 0 || len(to_ty) == 0) { return 1 }
+    if (from_ty == "void") { return 0 }
+    if (from_ty == to_ty) { return 1 }
+    if (len(from_ty) > 1 && from_ty[0] == 123 && from_ty[len(from_ty) - 1] == 125 && len(to_ty) > 1 && to_ty[0] == 123 && to_ty[len(to_ty) - 1] == 125) {
+        dyn str[] fes = agg_elem_tys(from_ty)
+        dyn str[] tes = agg_elem_tys(to_ty)
+        if (len(fes) != len(tes)) { return 0 }
+        i32 ai = 0
+        while (ai < len(fes)) {
+            if (va_compat_ty(fes[ai], tes[ai], "%agg") == 0) { return 0 }
+            ai++
+        }
+        return 1
+    }
+    if (len(val) > 0 && val[0] == 123) { return 1 }
+    if (val == "0" || val == "null" || val == "zeroinitializer") {
+        if (va_is_ptr_like(to_ty) == 1 || va_is_num_like(to_ty) == 1) { return 1 }
+        if (to_ty == "%__Dyn") { return 1 }
+        return 1
+    }
+    if (len(to_ty) > 8 && str_sub(to_ty, 0, 6) == "{ i1, " && to_ty[len(to_ty) - 2] == 32 && to_ty[len(to_ty) - 1] == 125) {
+        str va_inner = str_sub(to_ty, 6, len(to_ty) - 2)
+        return va_compat_ty(from_ty, va_inner, val)
+    }
+    if (from_ty == "%__Dyn" || to_ty == "%__Dyn") { return 1 }
+    if (va_is_num_like(from_ty) == 1 && va_is_num_like(to_ty) == 1) { return 1 }
+    if (va_is_ptr_like(from_ty) == 1 && va_is_ptr_like(to_ty) == 1) { return 1 }
+    if (len(from_ty) > 0 && from_ty[0] == 123 && len(to_ty) > 0 && to_ty[0] == 123) { return 1 }
+    if (find_fn_exists("__conv_" + clean_ty(from_ty) + "_to_" + clean_ty(to_ty)) == 1) { return 1 }
+    if (from_ty == "%__Bi*" && va_is_num_like(to_ty) == 1) { return 1 }
+    if (to_ty == "%__Bi*" && va_is_num_like(from_ty) == 1) { return 1 }
+    if (from_ty == "%Dec*" && va_is_num_like(to_ty) == 1) { return 1 }
+    if (to_ty == "%Dec*" && va_is_num_like(from_ty) == 1) { return 1 }
     return 0
 }
 
@@ -552,11 +717,33 @@ str str_hash64_hex(str s) {
     i64 h = -3750763034362895579
     i64 i = 0
     i64 n = len(s)
+    # Сырой i8* вместо s[i]: индекс строки платит strlen на каждый байт
+    # (квадратично на длинных текстах). Значения байтов те же.
+    i8* p = s
     while (i < n) {
-        h = h ^ s[i]
+        h = h ^ p[i]
         h = h * 1099511628211
         i++
     }
+    if (h < 0) { h = -h }
+    return str_from_i64(h)
+}
+
+i64 hash64_more(i64 h, str s) {
+    i64 i = 0
+    i64 n = len(s)
+    # Сырой i8* вместо s[i]: индекс строки платит strlen на каждый байт
+    # (квадратично на длинных текстах). Значения байтов те же.
+    i8* p = s
+    while (i < n) {
+        h = h ^ p[i]
+        h = h * 1099511628211
+        i++
+    }
+    return h
+}
+
+str hash64_finish(i64 h) {
     if (h < 0) { h = -h }
     return str_from_i64(h)
 }
@@ -636,6 +823,18 @@ i32 fn_np_of(str sym) {
     return n
 }
 
+# VA412: main с параметрами недопустим, кроме канонической C-сигнатуры
+# main(i32 argc, str* argv) — её использует сам компилятор и инструменты.
+i32 main_sig_bad() {
+    if (find_fn_exists("main") == 0) { return 0 }
+    i32 p0 = fn_p0_of("main")
+    if (p0 < 0) { return 0 }
+    i32 np = fn_np_of("main")
+    if (np == 0) { return 0 }
+    if (np == 2 && fn_p_ty[p0] == "i32" && (fn_p_ty[p0 + 1] == "i8**" || fn_p_ty[p0 + 1] == "i8*" || fn_p_ty[p0 + 1] == "ptr")) { return 0 }
+    return 1
+}
+
 i32 ovl_arg_match(str from, str to) {
     if (from == to) { return 2 }
     if (len(from) == 0 || len(to) == 0) { return 0 }
@@ -683,7 +882,7 @@ str ovl_ret_of(str sym) {
     return find_fn_ret(sym)
 }
 
-void ovl_register(str base, str rt, i32 is_uns, i32 np) {
+void ovl_register(str base, str rt, i32 is_uns, i32 np, str elem) {
     dyn str[] atys = []
     i32 ai = len(fn_p_fn) - 1
     i32 stop = len(fn_p_fn) - np
@@ -698,13 +897,14 @@ void ovl_register(str base, str rt, i32 is_uns, i32 np) {
         aj--
     }
     str key = ovl_key(r_atys)
+    if (ovl_find(base, key) >= 0) { va_err("VA209", "duplicate function " + base + "(" + key + ")") }
     if (ovl_find(base, key) < 0) {
         i32 cnt = ovl_count(base)
         str sym = base
         if (cnt > 0) { sym = base + "__ovl" + str_from_i64(cnt) }
         ovl_reg(base, sym, rt, key, stop, np)
         if (sym != base) {
-            push(fn_names, sym)
+            push(fn_names, sym); push(fn_elems, elem)
             push(fn_rets, rt)
             if (is_uns == 1) { push(uns_fns, sym) }
         }

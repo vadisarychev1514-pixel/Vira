@@ -91,6 +91,7 @@ i32 is_fn_def() {
 }
 
 void compile_prog() {
+    g_script_top = 0
     # 1-й проход: структуры, классы, глобалы и сигнатуры функций
     i32 saved = tk_pos
     while (pk_kind(0) != 0) {
@@ -101,27 +102,27 @@ void compile_prog() {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("Error: don't even dream — Vira compiles in 10 ms and runs native! at line", ln)
+                print("VA231: don't even dream — Vira compiles in 10 ms and runs native! at line", ln)
             } elif (mod == "future" || mod == "__future__") {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("Error: leave it for Python — Vira is the future now! at line", ln)
+                print("VA232: leave it for Python — Vira is the future now! at line", ln)
             } elif (mod == "gc") {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("Error: no stop-the-world pauses here — Vira uses stack, scope & RAII! at line", ln)
+                print("VA233: no stop-the-world pauses here — Vira uses stack, scope & RAII! at line", ln)
             } elif (mod == "hyprland") {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("Error: tiling at 144Hz? Vira compiles in 10ms — smooth enough! at line", ln)
+                print("VA234: tiling at 144Hz? Vira compiles in 10ms — smooth enough! at line", ln)
             } elif (mod == "pep8") {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("Error: no 79-char limit or whitespace police here — use braces {} and enjoy life! at line", ln)
+                print("VA235: no 79-char limit or whitespace police here — use braces {} and enjoy life! at line", ln)
             }
             cont
         }
@@ -161,7 +162,7 @@ void compile_prog() {
                 accept(";")
                 str ll_erty = erty
                 if (ll_erty == "i8*") { ll_erty = "ptr" }
-                push(fn_rets, erty); push(fn_names, efn)
+                push(fn_rets, erty); push(fn_names, efn); push(fn_elems, "")
                 if (euns == 1) { push(uns_fns, efn) }
                 push(extern_fn_names, efn)
                 push(extern_decls, "declare " + ll_erty + " @" + efn + "(" + eplist + ")")
@@ -194,7 +195,11 @@ void compile_prog() {
                     tk_pos++
                 }
                 str qfn = mname + "__" + mfn
-                push(fn_rets, mrty); push(fn_names, qfn)
+                str mele = ""
+                if (len(mel) > 0) { mele = mel[0] }
+                str mret2 = mrty
+                if (mret2 == "dynarr") { mret2 = "ptr" }
+                push(fn_rets, mret2); push(fn_names, qfn); push(fn_elems, mele)
                 if (is_pub == 1) { push(pub_members, qfn) }
             }
             expect("}"); accept(";")
@@ -276,18 +281,76 @@ void compile_prog() {
                     dyn str[] rfel = []
                     str rft = parse_ty_str(rfel)
                     str rfn = pk_val(0); tk_pos++
-                    push(fld_st, sname); push(fld_nm, rfn); push(fld_ty, rft); push(fld_idx, rfi)
+                    str rel0 = ""
+                    if (len(rfel) > 0) { rel0 = rfel[0] }
+                    if (rft == "dynarr") { rft = "ptr" }
+                    if (find_field_idx(sname, rfn) >= 0) { va_err("VA213", "duplicate field " + rfn + " in " + sname) }
+                    push(fld_st, sname); push(fld_nm, rfn); push(fld_ty, rft); push(fld_idx, rfi); push(fld_elem, rel0)
                     if (rfi > 0) { rfl = rfl + ", " }
                     rfl = rfl + rft
                     rfi++
                     if (accept(",") == 0) { break }
                 }
-                expect(")"); accept(";")
+                expect(")")
+                if (at("{") == 1) {
+                    tk_pos++
+                    while (at("}") == 0 && pk_kind(0) != 0) {
+                        accept("public"); accept("private"); accept("protected"); accept("readonly")
+                        if (at("}") == 1) { break }
+                        i32 rev = accept("event")
+                        accept("fix"); accept("fixed")
+                        dyn str[] bfel = []
+                        str bft = parse_ty_str(bfel)
+                        str bfn = pk_val(0); tk_pos++
+                        str bel0 = ""
+                        if (len(bfel) > 0) { bel0 = bfel[0] }
+                        if (rev == 1) { bft = "ptr"; bel0 = "ptr" }
+                        elif (bft == "dynarr") { bft = "ptr" }
+                        if (accept("(") == 1) {
+                            while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                            expect(")")
+                            if (at("{") == 1) {
+                                i32 bd2 = 1; tk_pos++
+                                while (bd2 > 0 && pk_kind(0) != 0) {
+                                    if (at("{") == 1) { bd2++ }
+                                    if (at("}") == 1) { bd2-- }
+                                    tk_pos++
+                                }
+                            }
+                            accept(";")
+                            cont
+                        }
+                        if (at("{") == 1) {
+                            tk_pos++
+                            while (at("}") == 0 && pk_kind(0) != 0) {
+                                if (at("init") == 1 || at("readonly") == 1) { push(init_only_fields, sname + "__" + bfn) }
+                                tk_pos++
+                            }
+                            expect("}")
+                        }
+                        if (accept("=") == 1) {
+                            i32 nd3 = 0
+                            while (pk_kind(0) != 0 && (at(";") == 0 || nd3 > 0)) {
+                                if (at("{") == 1 || at("[") == 1 || at("(") == 1) { nd3++ }
+                                if (at("}") == 1 || at("]") == 1 || at(")") == 1) { nd3-- }
+                                tk_pos++
+                            }
+                        }
+                        accept(";")
+                        push(fld_st, sname); push(fld_nm, bfn); push(fld_ty, bft); push(fld_idx, rfi); push(fld_elem, bel0)
+                        if (rev == 1) { push(evt_fields, sname + "__" + bfn) }
+                        if (rfi > 0) { rfl = rfl + ", " }
+                        rfl = rfl + bft
+                        rfi++
+                    }
+                    expect("}")
+                }
+                accept(";")
                 push(st_names, sname); push(st_raw, 1); push(st_base, "")
                 push(st_llvm, "{ " + rfl + " }")
-                push(fn_rets, "%" + sname); push(fn_names, sname + "__ctor")
-                push(fn_rets, "i1"); push(fn_names, sname + "__op_eq")
-                push(fn_rets, "i8*"); push(fn_names, sname + "__ToString")
+                push(fn_rets, "%" + sname); push(fn_names, sname + "__ctor"); push(fn_elems, "")
+                push(fn_rets, "i1"); push(fn_names, sname + "__op_eq"); push(fn_elems, "")
+                push(fn_rets, "i8*"); push(fn_names, sname + "__ToString"); push(fn_elems, "")
                 cont
             }
             if (is_abs == 1) { push(abs_cls, sname) }
@@ -302,7 +365,7 @@ void compile_prog() {
                     } else {
                         if (is_in_list(sealed_cls, bnm) == 1) {
                             parse_errs++
-                            print("Error: cannot inherit from sealed class", bnm)
+                            print("VA219: cannot inherit from sealed class", bnm)
                         }
                         base = bnm
                     }
@@ -314,6 +377,7 @@ void compile_prog() {
             i32 fidx = 0
             i32 first_f = 1
             i32 existing_st = find_struct(sname)
+            if (existing_st >= 0 && is_part == 0) { va_err("VA210", "duplicate type " + sname) }
             if (existing_st < 0) {
                 # регистрируем структуру ДО парсинга членов: само-ссылочные типы
                 # (поле/возврат своего же класса) должны разрешаться в "%Имя", а не "i32"
@@ -337,7 +401,7 @@ void compile_prog() {
                 i32 k = 0
                 while (k < len(fld_st)) {
                     if (fld_st[k] == base && fld_idx[k] == fidx) {
-                        push(fld_st, sname); push(fld_nm, fld_nm[k]); push(fld_ty, fld_ty[k]); push(fld_idx, fidx)
+                        push(fld_st, sname); push(fld_nm, fld_nm[k]); push(fld_ty, fld_ty[k]); push(fld_idx, fidx); push(fld_elem, fld_elem[k])
                         if (first_f == 0) { flist = flist + ", " }
                         flist = flist + fld_ty[k]
                         first_f = 0
@@ -353,7 +417,7 @@ void compile_prog() {
                 if (at("~") == 1) {
                     tk_pos += 2
                     expect("("); expect(")")
-                    push(fn_rets, "void"); push(fn_names, sname + "__dtor")
+                    push(fn_rets, "void"); push(fn_names, sname + "__dtor"); push(fn_elems, "")
                     if (at("{") == 1) { i32 d = 1; tk_pos++; while (d > 0 && pk_kind(0) != 0) { if (at("{")==1){d++} if (at("}")==1){d--} tk_pos++ } }
                     cont
                 }
@@ -372,7 +436,7 @@ void compile_prog() {
                     }
                     expect(")")
                     push(fn_rets, "%" + sname)
-                    push(fn_names, sname + "__ctor_" + str_from_i64(c_argc))
+                    push(fn_names, sname + "__ctor_" + str_from_i64(c_argc)); push(fn_elems, ""))
                     if (at("{") == 1) {
                         i32 d = 1; tk_pos++
                         while (d > 0 && pk_kind(0) != 0) {
@@ -386,7 +450,7 @@ void compile_prog() {
                 if (at("static") == 1 && pk_val(1) == sname && pk_val(2) == "(") {
                     tk_pos += 3
                     expect(")")
-                    push(fn_rets, "void"); push(fn_names, sname + "__cctor")
+                    push(fn_rets, "void"); push(fn_names, sname + "__cctor"); push(fn_elems, "")
                     push(static_ctors, sname + "__cctor")
                     if (at("{") == 1) { i32 d = 1; tk_pos++; while (d > 0 && pk_kind(0) != 0) { if (at("{")==1){d++} if (at("}")==1){d--} tk_pos++ } }
                     cont
@@ -394,17 +458,24 @@ void compile_prog() {
                 i32 is_st = accept("static")
                 i32 is_ro = accept("readonly")
                 if (is_st == 0) { is_st = accept("static") }
+                i32 is_ev = accept("event")
+                accept("fix"); accept("fixed")
                 dyn str[] fel = []
                 str ifc0 = pk_val(0)
                 str fty = parse_ty_str(fel)
                 str fnm = pk_val(0); tk_pos++
+                str fel0 = ""
+                if (len(fel) > 0) { fel0 = fel[0] }
+                i32 f_isdyn = 0
+                if (is_ev == 1) { fty = "ptr"; fel0 = "ptr" }
+                elif (fty == "dynarr") { fty = "ptr"; f_isdyn = 1 }
                 if (is_priv == 1) { push(priv_members, sname + "__" + fnm) }
                 if (is_ro == 1) { push(init_only_fields, sname + "__" + fnm) }
                 if (fnm == "this" && (at("[") == 1 || at("(") == 1)) {
                     str end_ch = ")"
                     if (accept("[") == 1) { end_ch = "]" } else { expect("(") }
                     push(fn_rets, fty)
-                    push(fn_names, sname + "__get_item")
+                    push(fn_names, sname + "__get_item"); push(fn_elems, fel0)
                     while (at(end_ch) == 0 && pk_kind(0) != 0) { tk_pos++ }
                     expect(end_ch)
                     if (at("{") == 1) {
@@ -417,8 +488,9 @@ void compile_prog() {
                     }
                 } elif (accept("(") == 1) {
                     # Метод класса
+                    if (find_fn_exists(sname + "__" + fnm) == 1) { va_err("VA209", "duplicate method " + sname + "." + fnm) }
                     push(fn_rets, fty)
-                    push(fn_names, sname + "__" + fnm)
+                    push(fn_names, sname + "__" + fnm); push(fn_elems, fel0)
                     while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
                     expect(")")
                     if (at("{") == 1) {
@@ -436,7 +508,7 @@ void compile_prog() {
                         tk_pos++
                     }
                     accept(";")
-                    push(g_names, sname + "__" + fnm); push(g_tys, fty); push(g_is_dyn, 0); push(g_elem_tys, ""); push(g_init_pos, ipos); push(g_is_tls, 0)
+                    push(g_names, sname + "__" + fnm); push(g_tys, fty); push(g_is_dyn, f_isdyn); push(g_elem_tys, fel0); push(g_init_pos, ipos); push(g_is_tls, 0)
                 } else {
                     if (accept("{") == 1) {
                         while (at("}") == 0 && pk_kind(0) != 0) {
@@ -449,7 +521,9 @@ void compile_prog() {
                     if (is_uni == 1) {
                         push(union_f_st, sname); push(union_f_nm, fnm); push(union_f_ty, fty)
                     } else {
-                        push(fld_st, sname); push(fld_nm, fnm); push(fld_ty, fty); push(fld_idx, fidx)
+                        if (find_field_idx(sname, fnm) >= 0) { va_err("VA213", "duplicate field " + fnm + " in " + sname) }
+                        push(fld_st, sname); push(fld_nm, fnm); push(fld_ty, fty); push(fld_idx, fidx); push(fld_elem, fel0)
+                        if (is_ev == 1) { push(evt_fields, sname + "__" + fnm) }
                         if (is_iface(ifc0) == 1) { push(iface_fld_cls, sname); push(iface_fld_nm, fnm) }
                         if (first_f == 0) { flist = flist + ", " }
                         flist = flist + fty
@@ -476,7 +550,7 @@ void compile_prog() {
                         if (iface_m_if[mi] == inm) {
                             if (find_fn_exists(sname + "__" + iface_m_nm[mi]) == 0) {
                                 parse_errs++
-                                print("Interface error: class", sname, "missing method", iface_m_nm[mi], "from", inm)
+                                print("VA220: interface error: class", sname, "missing method", iface_m_nm[mi], "from", inm)
                             }
                         }
                         mi++
@@ -574,7 +648,7 @@ void compile_prog() {
                 str scty = parse_ty_str(sel)
                 tk_pos = sv_c
                 str cfn = "__conv_" + clean_ty(scty) + "_to_" + clean_ty(crty)
-                push(fn_rets, crty); push(fn_names, cfn)
+                push(fn_rets, crty); push(fn_names, cfn); push(fn_elems, "")
                 while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
                 expect(")")
                 if (at("{") == 1) {
@@ -656,7 +730,7 @@ void compile_prog() {
                 p1_fnm = "ext__" + p1_fnm
                 p1_plain = 0
             }
-            push(fn_names, p1_fnm)
+            push(fn_names, p1_fnm); push(fn_elems, ret_el[0])
             if (r_uns == 1) { push(uns_fns, p1_fnm) }
             i32 p1_np = 0
             while (at(")") == 0 && pk_kind(0) != 0) {
@@ -679,7 +753,7 @@ void compile_prog() {
                 if (accept(",") == 0) { break }
             }
             expect(")")
-            if (p1_plain == 1) { ovl_register(p1_fnm, rty, r_uns, p1_np) }
+            if (p1_plain == 1) { ovl_register(p1_fnm, rty, r_uns, p1_np, ret_el[0]) }
             if (at("{") == 1) {
                 i32 depth = 1
                 tk_pos++
@@ -705,27 +779,27 @@ void compile_prog() {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("Error: don't even dream — Vira compiles in 10 ms and runs native! at line", ln)
+                print("VA231: don't even dream — Vira compiles in 10 ms and runs native! at line", ln)
             } elif (mod == "future" || mod == "__future__") {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("Error: leave it for Python — Vira is the future now! at line", ln)
+                print("VA232: leave it for Python — Vira is the future now! at line", ln)
             } elif (mod == "gc") {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("Error: no stop-the-world pauses here — Vira uses stack, scope & RAII! at line", ln)
+                print("VA233: no stop-the-world pauses here — Vira uses stack, scope & RAII! at line", ln)
             } elif (mod == "hyprland") {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("Error: tiling at 144Hz? Vira compiles in 10ms — smooth enough! at line", ln)
+                print("VA234: tiling at 144Hz? Vira compiles in 10ms — smooth enough! at line", ln)
             } elif (mod == "pep8") {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("Error: no 79-char limit or whitespace police here — use braces {} and enjoy life! at line", ln)
+                print("VA235: no 79-char limit or whitespace police here — use braces {} and enjoy life! at line", ln)
             }
             cont
         }
@@ -753,6 +827,7 @@ void compile_prog() {
                 accept("pub")
                 dyn str[] mel = []
                 str mrty = parse_ty_str(mel)
+                if (mrty == "dynarr") { mrty = "ptr" }
                 str mfn = pk_val(0); tk_pos++
                 expect("(")
                 dyn str[] p_tys = []
@@ -859,23 +934,88 @@ void compile_prog() {
                     dyn str[] rfel = []
                     str rft = parse_ty_str(rfel)
                     str rfn = pk_val(0); tk_pos++
+                    if (rft == "dynarr") { rft = "ptr" }
                     push(rftys, rft); push(rfnms, rfn)
                     if (rfi > 0) { rpl = rpl + ", " }
                     rpl = rpl + rft + " %" + rfn
                     rfi++
                     if (accept(",") == 0) { break }
                 }
-                expect(")"); accept(";")
+                expect(")")
+                dyn str[] rb_elem = []
+                i32 rprim = len(rfnms)
+                if (at("{") == 1) {
+                    tk_pos++
+                    while (at("}") == 0 && pk_kind(0) != 0) {
+                        accept("public"); accept("private"); accept("protected"); accept("readonly")
+                        if (at("}") == 1) { break }
+                        i32 rev2 = accept("event")
+                        accept("fix"); accept("fixed")
+                        dyn str[] bfel = []
+                        str bft = parse_ty_str(bfel)
+                        str bfn = pk_val(0); tk_pos++
+                        str bel0 = ""
+                        if (len(bfel) > 0) { bel0 = bfel[0] }
+                        if (rev2 == 1) { bft = "ptr"; bel0 = "ptr" }
+                        elif (bft == "dynarr") { bft = "ptr" }
+                        if (accept("(") == 1) {
+                            while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                            expect(")")
+                            if (at("{") == 1) {
+                                i32 bd3 = 1; tk_pos++
+                                while (bd3 > 0 && pk_kind(0) != 0) {
+                                    if (at("{") == 1) { bd3++ }
+                                    if (at("}") == 1) { bd3-- }
+                                    tk_pos++
+                                }
+                            }
+                            accept(";")
+                            cont
+                        }
+                        if (at("{") == 1) {
+                            tk_pos++
+                            while (at("}") == 0 && pk_kind(0) != 0) { tk_pos++ }
+                            expect("}")
+                        }
+                        if (accept("=") == 1) {
+                            i32 nd4 = 0
+                            while (pk_kind(0) != 0 && (at(";") == 0 || nd4 > 0)) {
+                                if (at("{") == 1 || at("[") == 1 || at("(") == 1) { nd4++ }
+                                if (at("}") == 1 || at("]") == 1 || at(")") == 1) { nd4-- }
+                                tk_pos++
+                            }
+                        }
+                        accept(";")
+                        push(rftys, bft); push(rfnms, bfn); push(rb_elem, bel0)
+                    }
+                    expect("}")
+                }
+                accept(";")
                 emit("define dso_local %" + cname + " @" + cname + "__ctor(" + rpl + ") {")
                 emit("entry:")
                 str ragg = "undef"
                 rfi = 0
-                while (rfi < len(rfnms)) {
+                while (rfi < rprim) {
                     str rnx = fresh_tmp()
                     emit("  %" + rnx + " = insertvalue %" + cname + " " + ragg + ", " + rftys[rfi] + " %" + rfnms[rfi] + ", " + str_from_i64(rfi))
                     ragg = "%" + rnx
                     rfi++
                 }
+                while (rfi < len(rfnms)) {
+                    str rnx = fresh_tmp()
+                    str bel2 = rb_elem[rfi - rprim]
+                    if (len(bel2) > 0 && rftys[rfi] == "ptr") {
+                        str szp2 = fresh_tmp(); emit("  %" + szp2 + " = getelementptr inbounds " + bel2 + ", ptr null, i32 1")
+                        str szi2 = fresh_tmp(); emit("  %" + szi2 + " = ptrtoint ptr %" + szp2 + " to i64")
+                        str nh2 = fresh_tmp(); emit("  %" + nh2 + " = call ptr @__dynarr_new(i64 %" + szi2 + ", i64 8)")
+                        emit("  %" + rnx + " = insertvalue %" + cname + " " + ragg + ", ptr %" + nh2 + ", " + str_from_i64(rfi))
+                    } else {
+                        emit("  %" + rnx + " = insertvalue %" + cname + " " + ragg + ", " + rftys[rfi] + " zeroinitializer, " + str_from_i64(rfi))
+                    }
+                    ragg = "%" + rnx
+                    rfi++
+                }
+                if (len(rfnms) == 0) { ragg = "zeroinitializer" }
                 emit("  ret %" + cname + " " + ragg)
                 emit("}")
                 emit("define dso_local i1 @" + cname + "__op_eq(%" + cname + " %a, %" + cname + " %b) {")
@@ -889,6 +1029,10 @@ void compile_prog() {
                     if (rftys[rfi] == "i8*") {
                         str sc = fresh_tmp(); emit("  %" + sc + " = call i32 @strcmp(ptr %" + fa + ", ptr %" + fb + ")")
                         emit("  %" + fc + " = icmp eq i32 %" + sc + ", 0")
+                    } elif (len(rftys[rfi]) > 0 && rftys[rfi][0] == 91) {
+                        emit("  %" + fc + " = icmp eq i1 true, true")
+                    } elif (rftys[rfi] == "double" || rftys[rfi] == "float") {
+                        emit("  %" + fc + " = fcmp oeq " + rftys[rfi] + " %" + fa + ", %" + fb)
                     } else {
                         emit("  %" + fc + " = icmp eq " + rftys[rfi] + " %" + fa + ", %" + fb)
                     }
@@ -898,7 +1042,7 @@ void compile_prog() {
                 }
                 emit("  ret i1 " + eqacc)
                 emit("}")
-                i32 rsi = len(strs); push(strs, cname)
+                i32 rsi = str_intern(cname)
                 emit("define dso_local ptr @" + cname + "__ToString(ptr %this) {")
                 emit("entry:")
                 emit("  ret ptr @.str" + str_from_i64(rsi))
@@ -915,12 +1059,16 @@ void compile_prog() {
                     tk_pos += 2
                     dyn str[] p_tys = []
                     dyn str[] p_nms = []
+                    dyn str[] p_els = []
                     str plist = ""
                     i32 first = 1
                     while (at(")") == 0 && pk_kind(0) != 0) {
                         dyn str[] pel = []
                         str pt = parse_ty_str(pel); str pn = pk_val(0); tk_pos++
-                        push(p_tys, pt); push(p_nms, pn)
+                        str pel0 = ""
+                        if (len(pel) > 0) { pel0 = pel[0] }
+                        if (pt == "dynarr") { pt = "ptr" }
+                        push(p_tys, pt); push(p_nms, pn); push(p_els, pel0)
                         if (first == 0) { plist = plist + ", " }
                         plist = plist + pt + " %" + pn
                         first = 0
@@ -939,7 +1087,7 @@ void compile_prog() {
                     while (pi < len(p_nms)) {
                         str pa = fresh_tmp(); emit("  %" + pa + " = alloca " + p_tys[pi])
                         emit("  store " + p_tys[pi] + " %" + p_nms[pi] + ", ptr %" + pa)
-                        push(var_names, p_nms[pi]); push(var_regs, pa); push(var_tys, p_tys[pi]); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+                        push(var_names, p_nms[pi]); push(var_regs, pa); push(var_tys, p_tys[pi]); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, p_els[pi])
                         pi++
                     }
                     if (accept(":") == 1) {
@@ -1003,9 +1151,13 @@ void compile_prog() {
                 i32 is_st = accept("static")
                 accept("readonly")
                 if (is_st == 0) { is_st = accept("static") }
+                i32 is_ev2 = accept("event")
+                accept("fix"); accept("fixed")
                 dyn str[] fel = []
                 str rty = parse_ty_str(fel)
                 str mname = pk_val(0); tk_pos++
+                if (is_ev2 == 1) { rty = "ptr" }
+                elif (rty == "dynarr") { rty = "ptr" }
                 i32 is_idxr = 0
                 str idx_end = ")"
                 if (mname == "this" && (at("[") == 1 || at("(") == 1)) {
@@ -1016,17 +1168,21 @@ void compile_prog() {
                 if (is_idxr == 1 || accept("(") == 1) {
                     dyn str[] p_tys = []
                     dyn str[] p_nms = []
+                    dyn str[] p_els = []
                     str plist = ""
                     i32 first = 1
                     if (is_st == 0) {
-                        push(p_tys, "ptr"); push(p_nms, "this")
+                        push(p_tys, "ptr"); push(p_nms, "this"); push(p_els, "")
                         plist = "ptr %this"
                         first = 0
                     }
                     while (at(idx_end) == 0 && pk_kind(0) != 0) {
                         dyn str[] pel = []
                         str pt = parse_ty_str(pel); str pn = pk_val(0); tk_pos++
-                        push(p_tys, pt); push(p_nms, pn)
+                        str pel0 = ""
+                        if (len(pel) > 0) { pel0 = pel[0] }
+                        if (pt == "dynarr") { pt = "ptr" }
+                        push(p_tys, pt); push(p_nms, pn); push(p_els, pel0)
                         if (first == 0) { plist = plist + ", " }
                         plist = plist + pt + " %" + pn
                         first = 0
@@ -1035,7 +1191,7 @@ void compile_prog() {
                     expect(idx_end)
                     i32 mpi = 0
                     while (mpi < len(p_tys)) {
-                        push(fn_p_fn, cname + "__" + mname); push(fn_p_nm, p_nms[mpi]); push(fn_p_ty, p_tys[mpi]); push(fn_p_ety, "")
+                        push(fn_p_fn, cname + "__" + mname); push(fn_p_nm, p_nms[mpi]); push(fn_p_ty, p_tys[mpi]); push(fn_p_ety, p_els[mpi])
                         push(fn_p_def, -1); push(fn_p_ref, 0); push(fn_p_par, 0)
                         mpi++
                     }
@@ -1047,7 +1203,7 @@ void compile_prog() {
                     while (pi < len(p_nms)) {
                         str pa = fresh_tmp(); emit("  %" + pa + " = alloca " + p_tys[pi])
                         emit("  store " + p_tys[pi] + " %" + p_nms[pi] + ", ptr %" + pa)
-                        push(var_names, p_nms[pi]); push(var_regs, pa); push(var_tys, p_tys[pi]); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, "")
+                        push(var_names, p_nms[pi]); push(var_regs, pa); push(var_tys, p_tys[pi]); push(var_is_2d, 0); push(var_is_dyn, 0); push(var_elem_tys, p_els[pi])
                         pi++
                     }
                     gen_block()
@@ -1184,6 +1340,7 @@ void compile_prog() {
                 }
                 str rpt = pt
                 if (pt == "dynarr") { rpt = "ptr"; pun = 0 }
+                if (is_in_list(p_nms, pn) == 1) { va_err("VA212", "duplicate parameter " + pn) }
                 push(p_tys, rpt)
                 push(p_nms, pn)
                 push(p_etys, pel[0])
@@ -1399,6 +1556,11 @@ void compile_prog() {
                 i32 guard = 0
                 while (pk_kind(0) != 0) {
                     if (is_decl_start() == 1) { break }
+                    if (at("}") == 1) {
+                        va_err("VA101", "syntax error: unexpected }")
+                        tk_pos++
+                        cont
+                    }
                     i32 before = tk_pos
                     gen_stmt()
                     if (tk_pos == before) { tk_pos++ }
@@ -1413,6 +1575,7 @@ void compile_prog() {
     }
 
     if (has_main == 0) {
+        if (len(top_ir) > 0) { g_script_top = 1 }
         emit("define dso_local i32 @main() {")
         emit("entry:")
         cur_ret_ty = "i32"

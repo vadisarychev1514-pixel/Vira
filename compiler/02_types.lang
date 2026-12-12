@@ -336,6 +336,7 @@ str parse_ty_str(dyn str[] out_elem) {
     if (at("dyn") == 1 && is_type_kw(pk_val(1)) == 1) { tk_pos++ }
     str b = pk_val(0)
     tk_pos++
+    if (is_type_kw(b) == 0 && find_struct(b) < 0 && find_gen_cls(b) < 0 && is_iface(b) == 0 && len(b) > 1 && b[0] >= 65 && b[0] <= 90) { va_err("VA203", "unknown type " + b) }
     if (accept("<") == 1) {
         dyn str[] targs = []
         dyn str[] targ_els = []
@@ -449,6 +450,18 @@ str find_fn_ret(str name) {
     return "i32"
 }
 
+str find_fn_elem(str name) {
+    i32 i = 0
+    while (i < len(fn_names)) {
+        if (fn_names[i] == name) {
+            if (i < len(fn_elems)) { return fn_elems[i] }
+            return ""
+        }
+        i++
+    }
+    return ""
+}
+
 str res_ty(str r) {
     i64 i = 0
     while (i < len(r) && r[i] != 58) { i++ }
@@ -497,6 +510,15 @@ str find_field_ty(str stname, str fname) {
     return "i32"
 }
 
+str find_field_elem(str stname, str fname) {
+    i32 i = 0
+    while (i < len(fld_st)) {
+        if (fld_st[i] == stname && fld_nm[i] == fname) { return fld_elem[i] }
+        i++
+    }
+    return ""
+}
+
 str find_base(str name) {
     i32 i = 0
     while (i < len(st_names)) {
@@ -529,7 +551,7 @@ i32 is_send_ty(str t) {
     i32 i = 0
     i32 n = 0
     while (i < 64) {
-        str ft = find_field_ty(t, i)
+        str ft = find_field_ty(t, str_from_i64(i))
         if (ft == "") { break }
         n++
         if (is_send_ty(ft) == 0) { return 0 }

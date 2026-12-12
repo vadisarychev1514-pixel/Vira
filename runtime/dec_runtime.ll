@@ -160,6 +160,29 @@ entry:
   ret ptr %r
 }
 
+define ptr @__dec_mod(ptr %a, ptr %b) {
+entry:
+  %ma = getelementptr inbounds %Dec, ptr %a, i32 0, i32 0
+  %va = load i128, ptr %ma
+  %sa = getelementptr inbounds %Dec, ptr %a, i32 0, i32 1
+  %sca = load i32, ptr %sa
+  %mb = getelementptr inbounds %Dec, ptr %b, i32 0, i32 0
+  %vb = load i128, ptr %mb
+  %sb = getelementptr inbounds %Dec, ptr %b, i32 0, i32 1
+  %scb = load i32, ptr %sb
+  %sgt = icmp sgt i32 %sca, %scb
+  %sc = select i1 %sgt, i32 %sca, i32 %scb
+  %da = sub i32 %sc, %sca
+  %pa = call i128 @pow10(i32 %da)
+  %va2 = mul i128 %va, %pa
+  %db = sub i32 %sc, %scb
+  %pb = call i128 @pow10(i32 %db)
+  %vb2 = mul i128 %vb, %pb
+  %r = srem i128 %va2, %vb2
+  %rr = call ptr @dalloc(i128 %r, i32 %sc)
+  ret ptr %rr
+}
+
 define ptr @__dec_tostr(ptr %a) {
 entry:
   %ma = getelementptr inbounds %Dec, ptr %a, i32 0, i32 0

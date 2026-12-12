@@ -49,7 +49,7 @@ void check_gen_where(str wc, dyn str[] gpars, dyn str[] targs) {
                 if (gpars[pi] == tp) {
                     if (type_satisfies_iface(targs[pi], iface) == 0) {
                         parse_errs++
-                        print("Error: type", targs[pi], "does not satisfy constraint", iface)
+                        print("VA221: type", targs[pi], "does not satisfy constraint", iface)
                     }
                 }
                 pi++
@@ -109,7 +109,7 @@ str ensure_gen_cls(str bname, dyn str[] targs) {
                 argc++; if (accept(",") == 0) { break }
             }
             expect(")")
-            push(fn_rets, "%" + mname); push(fn_names, mname + "__ctor_" + str_from_i64(argc))
+            push(fn_rets, "%" + mname); push(fn_names, mname + "__ctor_" + str_from_i64(argc)); push(fn_elems, ""))
             if (at("{") == 1) {
                 i32 d = 1; tk_pos++
                 while (d > 0 && pk_kind(0) != 0) {
@@ -122,10 +122,12 @@ str ensure_gen_cls(str bname, dyn str[] targs) {
         }
         dyn str[] fel = []
         str fty = parse_ty_str(fel)
+        str fel0 = ""
+        if (len(fel) > 0) { fel0 = fel[0] }
         if (fty == "dynarr") { fty = "ptr" }
         str fnm = pk_val(0); tk_pos++
         if (accept("(") == 1) {
-            push(fn_rets, fty); push(fn_names, mname + "__" + fnm)
+            push(fn_rets, fty); push(fn_names, mname + "__" + fnm); push(fn_elems, "")
             while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
             expect(")")
             if (at("{") == 1) {
@@ -138,7 +140,7 @@ str ensure_gen_cls(str bname, dyn str[] targs) {
             }
         } else {
             accept(";")
-            push(fld_st, mname); push(fld_nm, fnm); push(fld_ty, fty); push(fld_idx, fi)
+            push(fld_st, mname); push(fld_nm, fnm); push(fld_ty, fty); push(fld_idx, fi); push(fld_elem, fel0)
             if (fi > 0) { flist = flist + ", " }
             flist = flist + fty
             fi++
@@ -297,7 +299,7 @@ str ensure_gen_fn(str bname, dyn str[] targs) {
     }
     expect(")")
     while (at("{") == 0 && pk_kind(0) != 0) { tk_pos++ }
-    push(fn_rets, rty); push(fn_names, mname)
+    push(fn_rets, rty); push(fn_names, mname); push(fn_elems, "")
     in_gen_inst = 1
     emit("define dso_local " + rty + " @" + mname + "(" + plist + ") {")
     emit("entry:")
