@@ -1,0 +1,27 @@
+i64 ack(i64* t, i64 m, i64 n) {
+    i64 idx = m * 20000 + n
+    if (t[idx] >= 0) {
+        return t[idx]
+    }
+    i64 r = 0
+    if (m == 0) {
+        r = n + 1
+    } elif (n == 0) {
+        r = ack(t, m - 1, 1)
+    } else {
+        r = ack(t, m - 1, ack(t, m, n - 1))
+    }
+    t[idx] = r
+    return r
+}
+
+int main() {
+    i64* t = mall(i64, 80000)
+    i32 i = 0
+    while (i < 80000) {
+        t[i] = -1
+        i++
+    }
+    print(ack(t, 3, 10))
+    return 0
+}

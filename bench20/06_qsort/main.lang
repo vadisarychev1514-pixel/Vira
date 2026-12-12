@@ -1,0 +1,19 @@
+global u64 xst = 88172645463325252
+
+u64 rnd() {
+    xst = xst ^ (xst << 13)
+    xst = xst ^ (xst >>> 7)
+    xst = xst ^ (xst << 17)
+    return xst
+}
+
+int main() {
+    i32 n = 3000000
+    i64[] a = []
+    for i in (i32 k = 0; k < n; k++) {
+        push(a, rnd())
+    }
+    sort(a)
+    print(a[0], a[1500000], a[2999999])
+    return 0
+}

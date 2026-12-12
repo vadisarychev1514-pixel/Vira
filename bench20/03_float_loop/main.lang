@@ -1,0 +1,8 @@
+int main() {
+    double s = 0.0
+    for i in (i32 k = 0; k < 200000000; k++) {
+        s += ((k % 8) + 1) * 0.5 / (k + 1.0)
+    }
+    print(s)
+    return 0
+}

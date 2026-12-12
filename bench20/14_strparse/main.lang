@@ -1,0 +1,44 @@
+int main() {
+    str[] words = []
+    push(words, "alpha")
+    push(words, "beta")
+    push(words, "gamma")
+    push(words, "delta")
+    push(words, "epsilon")
+    push(words, "zeta")
+    push(words, "eta")
+    push(words, "theta")
+    push(words, "iota")
+    push(words, "kappa")
+    push(words, "lambda")
+    push(words, "mu")
+    push(words, "nu")
+    push(words, "xi")
+    push(words, "omicron")
+    push(words, "pi")
+    push(words, "rho")
+    push(words, "sigma")
+    push(words, "tau")
+    push(words, "upsilon")
+    str[] parts = []
+    i32 i = 0
+    while (i < 200000) {
+        push(parts, words[i % 20])
+        i++
+    }
+    str joined = str_join(parts, ",")
+    dyn str[] ps = str_split(joined, ",")
+    i64 cnt5 = 0
+    i64 sumlen = 0
+    i32 t = 0
+    while (t < len(ps)) {
+        i64 L = len(ps[t])
+        sumlen += L
+        if (L == 5) {
+            cnt5++
+        }
+        t++
+    }
+    print(len(ps), cnt5, sumlen)
+    return 0
+}

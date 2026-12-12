@@ -1,0 +1,47 @@
+global u64 xst = 88172645463325252
+
+u64 rnd() {
+    xst = xst ^ (xst << 13)
+    xst = xst ^ (xst >>> 7)
+    xst = xst ^ (xst << 17)
+    return xst
+}
+
+int main() {
+    i32 SZ = 8388608
+    i64 mask = SZ - 1
+    i64[] keys = []
+    i64[] vals = []
+    i32 i = 0
+    while (i < SZ) {
+        push(keys, -1)
+        push(vals, 0)
+        i++
+    }
+    i64[] lg = []
+    i32 q = 0
+    while (q < 3000000) {
+        i64 key = rnd() % 1000000007
+        push(lg, key)
+        i64 idx = key & mask
+        while (keys[idx] != -1) {
+            idx = (idx + 1) & mask
+        }
+        keys[idx] = key
+        vals[idx] = 3 * key
+        q++
+    }
+    i64 s = 0
+    i32 t = 0
+    while (t < len(lg)) {
+        i64 key = lg[t]
+        i64 idx = key & mask
+        while (keys[idx] != key) {
+            idx = (idx + 1) & mask
+        }
+        s += vals[idx]
+        t++
+    }
+    print(s)
+    return 0
+}

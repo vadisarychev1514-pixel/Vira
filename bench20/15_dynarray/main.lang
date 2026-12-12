@@ -1,0 +1,25 @@
+global u64 xst = 88172645463325252
+
+u64 rnd() {
+    xst = xst ^ (xst << 13)
+    xst = xst ^ (xst >>> 7)
+    xst = xst ^ (xst << 17)
+    return xst
+}
+
+int main() {
+    i64[] a = []
+    i32 i = 0
+    while (i < 10000000) {
+        push(a, rnd() % 1000003)
+        i++
+    }
+    i64 s = 0
+    i32 t = 0
+    while (t < len(a)) {
+        s += a[t]
+        t++
+    }
+    print(s, len(a))
+    return 0
+}

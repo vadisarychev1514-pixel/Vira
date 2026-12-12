@@ -1,0 +1,19 @@
+int main() {
+    i64 s = 0
+    i32 t = 0
+    while (t < 99999999) {
+        i32 r = t % 4
+        if (r == 0) {
+            s += 2
+        } elif (r == 1) {
+            s += 2
+        } elif (r == 2) {
+            s += 2
+        } else {
+            s += 1
+        }
+        t++
+    }
+    print(s)
+    return 0
+}
