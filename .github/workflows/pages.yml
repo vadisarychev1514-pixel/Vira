@@ -22,7 +22,7 @@ jobs:
       - name: Checkout wiki
         uses: actions/checkout@v4
         with:
-          repository: vadisarychev1514-pixel/C-Extra-Language.wiki
+          repository: vadisarychev1514-pixel/vira.wiki
           path: wiki
 
       - name: Prepare site files (Home.md -> index.md, wiki [[links]] -> md links)
