@@ -1,57 +1,67 @@
-<p align="center">
-  <img src="logo.svg" width="128" alt="Vira Logo">
-</p>
+<div align="center">
 
-# Vira (`.va`) & LANG CONC (`.lang`)
+![ логотип Vira](assets/logo.svg)
 
-Автономный **self-hosted компилятор** со встроенным бэкендом **LLVM 19 + LLD** (без внешнего `clang`, `gcc` или Python).
-Компилирует простые программы за **~10–12 мс**, генерирует нативный ELF (x86_64 / AArch64) и сочетает нативную скорость C/LLVM с удобством C# и Python.
+# Vira (LANG CONC)
 
----
+Само-хостуемый компилятор: исходники на самой Vira → свой LLVM IR →
+исполняемый файл через встроенные LLVM + LLD. Без внешних линкеров
+и без Python-прослоек.
 
-## Структура репозитория (ветки)
+</div>
 
-| Ветка | Назначение |
+## Быстрый старт
+
+```sh
+./lang run examples/01_fib.lang
+./lang build hello.va -o hello && ./hello
+./lang test                        # основной сьют (76 тестов)
+./lang test2                       # второй сьют (67 тестов, stdout vs .expected)
+./lang book docs/УЧЕБНИК.md       # проверить все блоки учебника
+```
+
+Первый файл:
+
+```vira
+int main() {
+    print("Привет, Vira!")
+    return 0
+}
+```
+
+## Документация
+
+- [`docs/ДОКУМЕНТАЦИЯ.md`](docs/ДОКУМЕНТАЦИЯ.md) — язык, CLI, рантаймы, прелюдия (1864 функции), самосборка, тесты, бенчмарки.
+- [`docs/УЧЕБНИК.md`](docs/УЧЕБНИК.md) — учебник из 25 уроков; каждый пример компилируется и запускается (`./lang book`).
+- [`docs/УЧЕБНИК.ipynb`](docs/УЧЕБНИК.ipynb) — тот же учебник ноутбуком (генератор `tools/gen_ipynb.lang`, исполнение — расширение `tools/vscode-vira/`).
+
+## Структура
+
+| Каталог | Что внутри |
 |---|---|
-| **`main`** | Главная страница, документация и лицензия (`MIT`) |
-| **[`CE`](../../tree/CE)** | Чистый дистрибутив **Vira (`.va`)**: `install.sh`, `uninstall.sh`, `hello.va`, учебник, рантаймы и расширение VS Code |
-| **[`LANG`](../../tree/LANG)** | Полная расширенная версия: исходный код компилятора (`langc.lang`), `llvm_bridge.cpp`, рантаймы и 54 автотеста (`hello.lang`–`t53.lang`) |
+| `compiler/` | точка входа `langc.lang`, модули компилятора `00`–`09`, C++-мост `llvm_bridge.cpp` |
+| `runtime/` | LLVM IR рантаймов (`sd_`, `bi_`, `dec_`, `arena_`, `net_`) и прелюдия: полная `prelude.lang` + ленивые библиотеки `prelude/<lib>.lang` |
+| `docs/` | документация и учебник (ровно два `.md` + `.ipynb`) |
+| `tests/`, `tests2/` | два тестовых сьюта (76 + 67) |
+| `bench20/` | бенчмарки против C++ / C# / Go (19 аспектов) |
+| `std/` | модули `http` и `http_server` |
+| `tools/` | генератор прелюдии, VSCode-расширение, генератор ноутбука |
+| `assets/` | логотипы |
 
----
+## Сборка компилятора с исходников
 
-## Быстрый старт (ветка `CE` / Releases)
+Нужен собранный LLVM 19 (`~/.cache/lang-llvm` по умолчанию, путь можно
+передать аргументом):
 
-```bash
-# Установка из дистрибутива (без sudo, в ~/.local)
-./install.sh
-
-# Создать и запустить проект
-vira new console myapp
-cd myapp
-vira run
+```sh
+bash selfbuild.sh              # собирает ./langc из compiler/langc.lang
+./langc build compiler/langc.lang --emit-obj   # проверка самосборки
+cp langc lang                  # только при rc=0
 ```
 
-Пример на `.va` (**Vira**):
-
-```csharp
-string name;
-read(name);
-i32 x = 41;
-print($"Привет, {name}! x + 1 = {x + 1}");
-```
-
----
-
-## Основные возможности
-
-- **CLI в стиле `dotnet`:** `new console`, `new class`, `build`, `run`, `test`, `check`, `clean`, `words`, `zen`, `-o`, `--fast`, `--debug`, `--emit-ll`, `--emit-obj`, `--target <triple>`.
-- **Типы:** `i8..i128`, `bi` (BigInt произвольной точности), `float`, `double`, `decimal`, `bdecimal`, `bool`, `char`, `str`/`string`, `dyn`, `object`/`any`, `list`, `dict`, `Thread`, `T?` (nullable).
-- **Память:** стек, куча (`mall`/`reall`/`clear`), `scope` (RAII), `using`/`IDisposable`, `ref`/`out`/`in`, `unsafe`/`fixed`/`stackalloc`, `weak`, `readonly`, `static readonly`, `volatile`, `threadlocal`.
-- **ООП и функциональное программирование:** `class`, `struct`, `raw struct`, `interface`, `abstract`/`sealed`/`partial`, `record` + `{ get; init; }` + `with`, `enum`, `union`, `delegate`/`event`, перегрузка операторов, `implicit`/`explicit operator`, пользовательские литералы (`100_K`, `1.5_m`), f-строки (`f"..."`, `$"..."`), extension-методы, LINQ (`.where()`, `.select()`, `.sum()`, `.count()`), `match`, `async`/`await`, `yield`, `lock`.
-- **Скорость сборки и кода:** ~10–12 мс на сборку небольших файлов (ленивое подключение рантаймов), скорость выполнения циклов и матриц на уровне `g++ -O2`.
-
----
+Готовый бинарь `lang` запускается с флешки без пересборки: рядом должны
+лежать `runtime/` (портативная копия — в корне флешки).
 
 ## Лицензия
 
-[MIT License](LICENSE)
+См. `LICENSE`.
