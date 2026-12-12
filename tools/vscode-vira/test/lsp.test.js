@@ -16,6 +16,7 @@ const repoRoot = path.resolve(__dirname, '..', '..', '..');
 let compProvider = null;
 let compTriggers = null;
 let hoverProvider = null;
+let defProvider = null;
 let openCb = null;
 let diagSet = null;
 const logs = [];
@@ -32,6 +33,13 @@ class CompletionItem { constructor(label, kind) { this.label = label; this.kind 
 class SnippetString { constructor(v) { this.value = v; } }
 class Diagnostic {
   constructor(range, message, severity) { this.range = range; this.message = message; this.severity = severity; }
+}
+class Position { constructor(line, character) { this.line = line; this.character = character; } }
+class Location { constructor(uri, range) { this.uri = uri; this.range = range; } }
+class Uri {
+  constructor(fsPath) { this.scheme = 'file'; this.fsPath = fsPath; }
+  toString() { return 'file://' + this.fsPath; }
+  static file(p) { return new Uri(p); }
 }
 
 const fake = {
@@ -62,7 +70,7 @@ const fake = {
       compProvider = provider; compTriggers = trg; return { dispose() {} };
     },
     registerHoverProvider: (_sel, provider) => { hoverProvider = provider; return { dispose() {} }; },
-    registerDefinitionProvider: () => ({ dispose() {} }),
+    registerDefinitionProvider: (_sel, provider) => { defProvider = provider; return { dispose() {} }; },
     registerRenameProvider: () => ({ dispose() {} }),
     registerDocumentFormattingEditProvider: () => ({ dispose() {} }),
     createDiagnosticCollection: () => ({
@@ -72,8 +80,8 @@ const fake = {
     }),
   },
   commands: { registerCommand: () => ({ dispose() {} }) },
-  CompletionItem, SnippetString, MarkdownString, Hover, Range, Diagnostic,
-  CompletionItemKind: { Keyword: 14, TypeParameter: 25, Function: 3, Class: 7 },
+  CompletionItem, SnippetString, MarkdownString, Hover, Range, Diagnostic, Position, Location, Uri,
+  CompletionItemKind: { Keyword: 14, TypeParameter: 25, Function: 3, Class: 7, Module: 9 },
   DiagnosticSeverity: { Error: 1, Warning: 2, Information: 3, Hint: 4 },
 };
 
@@ -133,6 +141,45 @@ async function main() {
   const hov = hoverProvider.provideHover(doc, { line: 1, character: col });
   assert.ok(hov, 'hover result for prelude function');
   assert.match(hov.contents.value, /```vira\ndyn i64\[\] frac_make_i64/);
+  assert.ok(byLabel.has('frac'), 'std module name in general completion');
+
+  // --- Модули std: квалифицированный доступ mod.member ---
+  const modText = 'import "std/frac.va"\nint main() {\n    dyn i64[] a = frac.frac_make_i64(1, 2)\n    return 0\n}\n';
+  const modDoc = makeDoc(modText, path.join(repoRoot, 'modprobe' + process.pid + '.va'));
+  const memCol = modText.split('\n')[2].indexOf('frac_make_i64') + 3;
+  assert.ok(defProvider, 'definition provider registered');
+
+  const afterDot = modText.split('\n')[2].indexOf('frac.') + 5;
+  const memItems = compProvider.provideCompletionItems(modDoc, { line: 2, character: afterDot });
+  const memLabels = memItems.map(i => i.label);
+  assert.ok(memLabels.includes('frac_make_i64'), 'qualified completion has module member: ' + memLabels.join(','));
+  assert.ok(!memLabels.includes('factorial'), 'qualified completion is module-only');
+  assert.ok(memLabels.includes('frac_add_i64'), 'qualified completion has other frac members');
+
+  const impItems = compProvider.provideCompletionItems(modDoc, { line: 0, character: 8 });
+  assert.ok(impItems.some(i => i.label === 'std/frac.va'), 'import-path completion lists std files');
+
+  const mh = hoverProvider.provideHover(modDoc, { line: 2, character: memCol });
+  assert.ok(mh, 'hover on qualified member');
+  assert.match(mh.contents.value, /dyn i64\[\] frac_make_i64\(i64 n, i64 d\)/);
+  assert.match(mh.contents.value, /Публичный член модуля/);
+
+  const modCol = modText.split('\n')[2].indexOf('frac.') + 2;
+  const modHov = hoverProvider.provideHover(modDoc, { line: 2, character: modCol });
+  assert.ok(modHov, 'hover on module name');
+  assert.match(modHov.contents.value, /Модуль Vira/);
+
+  const loc = defProvider.provideDefinition(modDoc, { line: 2, character: memCol });
+  assert.ok(loc, 'definition for qualified member');
+  assert.ok(/std[\/\\]frac\.va$/.test(loc.uri.fsPath), 'definition points into std/frac.va: ' + loc.uri.fsPath);
+  assert.strictEqual(typeof loc.range.line, 'number');
+
+  // Непубличный/несуществующий член: hover и definition дают ничего.
+  const badMem = 'int main() {\n    dyn i64[] a = frac.no_such_fn(1, 2)\n    return 0\n}\n';
+  const badMemDoc = makeDoc(badMem, path.join(os.tmpdir(), 'vira_ext_lsp_badmem_' + process.pid + '.va'));
+  const badCol = badMem.split('\n')[1].indexOf('no_such_fn') + 3;
+  assert.strictEqual(hoverProvider.provideHover(badMemDoc, { line: 1, character: badCol }), undefined);
+  assert.strictEqual(defProvider.provideDefinition(badMemDoc, { line: 1, character: badCol }), null);
 
   const bad = 'int main() {\n    i32 x = 1\n    y = 2\n    return 0\n}\n';
   const badPath = path.join(os.tmpdir(), 'vira_ext_lsp_bad_' + process.pid + '.va');

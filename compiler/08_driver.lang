@@ -1269,13 +1269,386 @@ i32 lsp_diag_line_of(str ln) {
     return 0
 }
 
-str lsp_run_check(str txt) {
+str lsp_base_file(str pth) {
+    i64 i = len(pth) - 1
+    i64 sl = len(pth)
+    while (i >= 0) {
+        if (pth[i] == 47) { sl = i; break }
+        i--
+    }
+    return str_sub(pth, sl + 1, len(pth))
+}
+
+str lsp_norm_path(str p) {
+    i32 changed = 1
+    while (changed == 1) {
+        changed = 0
+        i64 i = str_find(p, "/../")
+        if (i > 0) {
+            i64 j = i - 1
+            while (j > 0 && p[j] != 47) { j-- }
+            p = str_sub(p, 0, j) + str_sub(p, i + 3, len(p))
+            changed = 1
+        }
+        if (changed == 0) {
+            i64 d = str_find(p, "/./")
+            if (d >= 0) {
+                p = str_sub(p, 0, d) + str_sub(p, d + 2, len(p))
+                changed = 1
+            }
+        }
+    }
+    return p
+}
+
+str lsp_cwd() {
+    g_lsp_seq++
+    str tp = "/tmp/vira_lsp_pwd_" + str_from_i64(g_lsp_seq) + ".txt"
+    sys_exec("pwd > \"" + tp + "\" 2>/dev/null")
+    str r = str_trim(file_read(tp))
+    sys_exec("rm -f \"" + tp + "\"")
+    return r
+}
+
+str lsp_abs_path2(str root, str base, str cwd) {
+    if (len(root) > 0 && root[0] == 47) { return lsp_norm_path(root + base) }
+    if (len(cwd) > 0) { return lsp_norm_path(cwd + "/" + root + base) }
+    return lsp_norm_path(root + base)
+}
+
+void lsp_parse_std_file(str text, str ipath, str fspath) {
+    dyn str[] lines = str_split(text, "\n")
+    str modname = ""
+    i64 li = 0
+    while (li < len(lines)) {
+        str raw = lines[li]
+        str t = str_trim(raw)
+        if (len(modname) == 0 && str_find(t, "module ") == 0) {
+            str rest = str_trim(str_sub(t, 7, len(t)))
+            i64 e = 0
+            while (e < len(rest) && is_alnum(rest[e]) == 1) { e++ }
+            modname = str_sub(rest, 0, e)
+            if (len(modname) > 0) {
+                i64 col = str_find(raw, modname)
+                if (col < 0) { col = 0 }
+                push(g_lsp_mod_name, modname)
+                push(g_lsp_mod_ipath, ipath)
+                push(g_lsp_mod_fspath, fspath)
+                push(g_lsp_mod_line, li)
+                push(g_lsp_mod_col, col)
+            }
+        }
+        str tt = t
+        i64 ispub = 0
+        if (str_find(tt, "pub ") == 0) { ispub = 1; tt = str_trim(str_sub(tt, 4, len(tt))) }
+        str mname = ""
+        i64 mkind = 3
+        if (str_find(tt, "class ") == 0 || str_find(tt, "struct ") == 0 || str_find(tt, "interface ") == 0 || str_find(tt, "enum ") == 0 || str_find(tt, "record ") == 0 || str_find(tt, "union ") == 0) {
+            i64 sp = str_find(tt, " ")
+            if (sp >= 0) {
+                str rest2 = str_trim(str_sub(tt, sp + 1, len(tt)))
+                i64 e2 = 0
+                while (e2 < len(rest2) && is_alnum(rest2[e2]) == 1) { e2++ }
+                mname = str_sub(rest2, 0, e2)
+                mkind = 5
+            }
+        } elif (len(tt) > 0 && tt[len(tt) - 1] == 123 && str_find(tt, "(") >= 0) {
+            i64 pp = str_find(tt, "(")
+            i64 s = pp
+            while (s > 0 && is_alnum(tt[s - 1]) == 1) { s-- }
+            mname = str_sub(tt, s, pp)
+            mkind = 3
+            if (mname == "if" || mname == "while" || mname == "for" || mname == "switch" || mname == "catch" || mname == "return" || mname == "elif" || mname == "also") { mname = "" }
+        }
+        if (len(mname) > 0 && (len(modname) > 0 || ispub == 1 || mkind == 5)) {
+            str sig = tt
+            if (len(sig) > 0 && sig[len(sig) - 1] == 123) { sig = str_trim(str_sub(sig, 0, len(sig) - 1)) }
+            i64 col = 0
+            if (mkind == 3) {
+                i64 pp2 = str_find(raw, "(")
+                if (pp2 > 0) { col = pp2; while (col > 0 && is_alnum(raw[col - 1]) == 1) { col-- } }
+            } else {
+                col = str_find(raw, mname)
+                if (col < 0) { col = 0 }
+            }
+            push(g_lsp_m_mod, modname)
+            push(g_lsp_m_name, mname)
+            push(g_lsp_m_sig, sig)
+            push(g_lsp_m_kind, mkind)
+            push(g_lsp_m_pub, ispub)
+            push(g_lsp_m_line, li)
+            push(g_lsp_m_col, col)
+            push(g_lsp_m_ipath, ipath)
+            push(g_lsp_m_fspath, fspath)
+        }
+        li++
+    }
+}
+
+void lsp_load_std() {
+    if (g_lsp_md_ready == 1) { return }
+    g_lsp_md_ready = 1
+    str cwd = lsp_cwd()
+    str bdir = get_dir(g_argv0)
+    dyn str[] roots = []
+    push(roots, "std/")
+    if (len(bdir) > 0) { push(roots, bdir + "std/") }
+    push(roots, "runtime/../std/")
+    if (len(bdir) > 0) { push(roots, bdir + "runtime/../std/") }
+    if (len(bdir) > 0) { push(roots, bdir + "share/vira/std/") }
+    push(roots, "/usr/local/share/vira/std/")
+    push(roots, "/usr/local/share/ct/std/")
+    dyn str[] seenbase = []
+    g_lsp_seq++
+    str lstp = "/tmp/vira_lsp_std_" + str_from_i64(g_lsp_seq) + ".txt"
+    i64 ri = 0
+    while (ri < len(roots)) {
+        str root = roots[ri]
+        sys_exec("ls \"" + root + "\"*.va > \"" + lstp + "\" 2>/dev/null")
+        str lst = file_read(lstp)
+        dyn str[] paths = str_split(lst, "\n")
+        i64 pi2 = 0
+        while (pi2 < len(paths)) {
+            str pth = str_trim(paths[pi2])
+            if (len(pth) > 0) {
+                str base = lsp_base_file(pth)
+                if (is_in_list(seenbase, base) == 0) {
+                    push(seenbase, base)
+                    str text = file_read(pth)
+                    if (len(text) > 0) {
+                        str ipath = "std/" + base
+                        str fsp = lsp_abs_path2(root, base, cwd)
+                        push(g_lsp_f_ipath, ipath)
+                        push(g_lsp_f_fspath, fsp)
+                        lsp_parse_std_file(text, ipath, fsp)
+                    }
+                }
+            }
+            pi2++
+        }
+        ri++
+    }
+    sys_exec("rm -f \"" + lstp + "\"")
+}
+
+i64 lsp_md_find(str mod, str name, i32 pubonly) {
+    i64 i = 0
+    while (i < len(g_lsp_m_name)) {
+        if (g_lsp_m_mod[i] == mod && g_lsp_m_name[i] == name) {
+            if (pubonly == 0 || g_lsp_m_pub[i] == 1) { return i }
+        }
+        i++
+    }
+    return -1
+}
+
+i64 lsp_md_find_bare(str name) {
+    i64 i = 0
+    while (i < len(g_lsp_m_name)) {
+        if (g_lsp_m_name[i] == name && (g_lsp_m_pub[i] == 1 || g_lsp_m_kind[i] == 5)) { return i }
+        i++
+    }
+    return -1
+}
+
+i64 lsp_mod_find(str mod) {
+    i64 i = 0
+    while (i < len(g_lsp_mod_name)) {
+        if (g_lsp_mod_name[i] == mod) { return i }
+        i++
+    }
+    return -1
+}
+
+i32 lsp_is_std_mod(str mod) {
+    if (len(mod) == 0) { return 0 }
+    if (lsp_mod_find(mod) >= 0) { return 1 }
+    i64 i = 0
+    while (i < len(g_lsp_m_mod)) {
+        if (g_lsp_m_mod[i] == mod) { return 1 }
+        i++
+    }
+    return 0
+}
+
+i64 lsp_mod_pubcount(str mod) {
+    i64 c = 0
+    i64 i = 0
+    while (i < len(g_lsp_m_name)) {
+        if (g_lsp_m_mod[i] == mod && g_lsp_m_pub[i] == 1) { c++ }
+        i++
+    }
+    return c
+}
+
+str lsp_line_at(str txt, i32 line) {
+    dyn str[] lines = str_split(txt, "\n")
+    if (line < 0 || line >= len(lines)) { return "" }
+    return lines[line]
+}
+
+void lsp_qual_at(str txt, i32 line, i32 col) {
+    g_lsp_q_kind = ""
+    g_lsp_q_mod = ""
+    g_lsp_q_mem = ""
+    g_lsp_q_ws = 0
+    g_lsp_q_we = 0
+    g_lsp_q_memcol = 0
+    str ln = lsp_line_at(txt, line)
+    i64 n = len(ln)
+    i64 c = col
+    if (c < 0) { c = 0 }
+    if (c > n) { c = n }
+    i64 l = c
+    while (l > 0 && is_alnum(ln[l - 1]) == 1) { l-- }
+    i64 r = c
+    while (r < n && is_alnum(ln[r]) == 1) { r++ }
+    g_lsp_q_ws = l
+    g_lsp_q_we = r
+    if (r > l) {
+        str word = str_sub(ln, l, r)
+        if (l >= 2 && ln[l - 1] == 46) {
+            i64 ms = l - 1
+            while (ms > 0 && is_alnum(ln[ms - 1]) == 1) { ms-- }
+            if (ms < l - 1) {
+                g_lsp_q_kind = "member"
+                g_lsp_q_mod = str_sub(ln, ms, l - 1)
+                g_lsp_q_mem = word
+                g_lsp_q_memcol = l
+                return
+            }
+        }
+        if (r < n && ln[r] == 46) {
+            g_lsp_q_kind = "module"
+            g_lsp_q_mod = word
+            g_lsp_q_mem = word
+            g_lsp_q_memcol = l
+            return
+        }
+        g_lsp_q_mem = word
+        g_lsp_q_memcol = l
+        return
+    }
+    if (c > 0 && ln[c - 1] == 46) {
+        i64 ms = c - 1
+        while (ms > 0 && is_alnum(ln[ms - 1]) == 1) { ms-- }
+        if (ms < c - 1) {
+            g_lsp_q_kind = "member"
+            g_lsp_q_mod = str_sub(ln, ms, c - 1)
+            g_lsp_q_mem = ""
+            g_lsp_q_memcol = c
+        }
+    }
+}
+
+i32 lsp_is_special_import(str w) {
+    if (w == "slow" || w == "future" || w == "__future__" || w == "gc" || w == "hyprland" || w == "pep8") { return 1 }
+    return 0
+}
+
+str lsp_import_spec(str rawline) {
+    str t = str_trim(rawline)
+    if (str_find(t, "#include") == 0) {
+        i64 q1 = str_find(t, "\"")
+        if (q1 >= 0) {
+            str rest = str_sub(t, q1 + 1, len(t))
+            i64 q2 = str_find(rest, "\"")
+            if (q2 >= 0) { return str_sub(rest, 0, q2) }
+        }
+        return ""
+    }
+    if (str_find(t, "import ") == 0) {
+        str rest = str_trim(str_sub(t, 7, len(t)))
+        if (len(rest) > 0 && rest[0] == 34) {
+            str rest2 = str_sub(rest, 1, len(rest))
+            i64 q2 = str_find(rest2, "\"")
+            if (q2 >= 0) { return str_sub(rest2, 0, q2) }
+            return ""
+        }
+        i64 e = 0
+        while (e < len(rest) && (is_alnum(rest[e]) == 1 || rest[e] == 47 || rest[e] == 46)) { e++ }
+        str w = str_sub(rest, 0, e)
+        if (lsp_is_special_import(w) == 1) { return "!" }
+        return w
+    }
+    return ""
+}
+
+str lsp_blank_imports(str txt) {
+    dyn str[] lines = str_split(txt, "\n")
+    dyn str[] out = []
+    i64 i = 0
+    while (i < len(lines)) {
+        str sp = lsp_import_spec(lines[i])
+        if (len(sp) > 0 && sp != "!") { push(out, "") } else { push(out, lines[i]) }
+        i++
+    }
+    return str_join(out, "\n")
+}
+
+i32 lsp_try_file(str pth) {
+    if (len(pth) == 0) { return 0 }
+    str s = file_read(pth)
+    if (len(s) > 0) { g_lsp_res_text = s; g_lsp_res_dir = get_dir(pth); return 1 }
+    return 0
+}
+
+void lsp_resolve_for_lsp(str spec, str fromdir) {
+    g_lsp_res_text = ""
+    g_lsp_res_dir = fromdir
+    if (lsp_try_file(fromdir + spec) == 1) { return }
+    if (lsp_try_file(spec) == 1) { return }
+    if (lsp_try_file(fromdir + spec + ".va") == 1) { return }
+    if (lsp_try_file(spec + ".va") == 1) { return }
+    str s = ""
+    if (len(spec) >= 4 && str_sub(spec, 0, 4) == "std/") { s = read_rt(spec) }
+    if (len(s) == 0) { s = read_rt("std/" + lsp_base_file(spec)) }
+    if (len(s) == 0 && str_ends(spec, ".va") == 0) { s = read_rt("std/" + spec + ".va") }
+    if (len(s) > 0) { g_lsp_res_text = s; g_lsp_res_dir = "" }
+}
+
+void lsp_collect_rec(str txt, str fromdir) {
+    if (g_lsp_res_depth > 16) { return }
+    g_lsp_res_depth++
+    dyn str[] lines = str_split(txt, "\n")
+    i64 i = 0
+    while (i < len(lines)) {
+        str sp = lsp_import_spec(lines[i])
+        if (len(sp) > 0 && sp != "!") {
+            str key = fromdir + "|" + sp
+            if (is_in_list(g_lsp_coll_seen, key) == 0) {
+                push(g_lsp_coll_seen, key)
+                lsp_resolve_for_lsp(sp, fromdir)
+                if (len(g_lsp_res_text) > 0) {
+                    str body = g_lsp_res_text
+                    str subdir = g_lsp_res_dir
+                    g_lsp_coll_text = g_lsp_coll_text + body + "\n"
+                    lsp_collect_rec(body, subdir)
+                }
+            }
+        }
+        i++
+    }
+    g_lsp_res_depth--
+}
+
+str lsp_build_check_text(str txt, str docpath) {
+    str blanked = lsp_blank_imports(txt)
+    while (len(g_lsp_coll_seen) > 0) { pop(g_lsp_coll_seen) }
+    g_lsp_coll_text = ""
+    g_lsp_res_depth = 0
+    lsp_collect_rec(txt, get_dir(docpath))
+    if (len(g_lsp_coll_text) > 0) { return blanked + "\n" + g_lsp_coll_text }
+    return blanked
+}
+
+str lsp_run_check(str txt, str docpath) {
     g_lsp_seq++
     g_lsp_last_diag_n = 0
     str tag = str_from_i64(g_lsp_seq)
     str srcp = "/tmp/vira_lsp_" + tag + ".va"
     str logp = "/tmp/vira_lsp_" + tag + ".log"
-    file_write(srcp, txt)
+    file_write(srcp, lsp_build_check_text(txt, docpath))
     str self_bin = g_argv0
     if (len(self_bin) == 0) { self_bin = "./lang" }
     sys_exec("\"" + self_bin + "\" check \"" + srcp + "\" > \"" + logp + "\" 2>&1")
@@ -1300,6 +1673,7 @@ str lsp_run_check(str txt) {
         i32 ln1 = lsp_diag_line_of(ln)
         i32 idx = ln1 - 1
         if (idx < 0) { idx = 0 }
+        if (ln1 > 0 && len(doc_lines) > 0 && idx >= len(doc_lines)) { cont }
         if (len(doc_lines) > 0 && idx >= len(doc_lines)) { idx = len(doc_lines) - 1 }
         str dline = ""
         if (len(doc_lines) > 0) { dline = doc_lines[idx] }
@@ -1371,7 +1745,68 @@ str lsp_hover_result(str word, str txt) {
     return "{\"contents\":{\"kind\":\"markdown\",\"value\":\"" + json_escape(val) + "\"}}"
 }
 
-str lsp_completion_result() {
+str lsp_hover_at(str txt, i32 line, i32 col) {
+    lsp_load_std()
+    lsp_qual_at(txt, line, col)
+    str val = ""
+    if (g_lsp_q_kind == "member" && lsp_is_std_mod(g_lsp_q_mod) == 1) {
+        i64 mi = lsp_md_find(g_lsp_q_mod, g_lsp_q_mem, 1)
+        if (mi < 0) { return "null" }
+        val = "```vira\n" + g_lsp_m_sig[mi] + "\n```\n\nПубличный член модуля **" + g_lsp_q_mod + "** (`" + g_lsp_m_ipath[mi] + "`)."
+    } elif (g_lsp_q_kind == "module") {
+        i64 mo = lsp_mod_find(g_lsp_q_mod)
+        if (mo >= 0) {
+            val = "Модуль Vira: **" + g_lsp_q_mod + "** (`" + g_lsp_mod_ipath[mo] + "`), публичных членов: " + str_from_i64(lsp_mod_pubcount(g_lsp_q_mod)) + "."
+        }
+    }
+    if (len(val) == 0) {
+        str res = lsp_hover_result(g_lsp_q_mem, txt)
+        if (res != "null") { return res }
+        i64 bi = lsp_md_find_bare(g_lsp_q_mem)
+        if (bi >= 0) {
+            str mpart = ""
+            if (len(g_lsp_m_mod[bi]) > 0) { mpart = " модуля `" + g_lsp_m_mod[bi] + "`" }
+            val = "```vira\n" + g_lsp_m_sig[bi] + "\n```\n\nЧлен std" + mpart + " (`" + g_lsp_m_ipath[bi] + "`)."
+        }
+    }
+    if (len(val) == 0) { return "null" }
+    return "{\"contents\":{\"kind\":\"markdown\",\"value\":\"" + json_escape(val) + "\"}}"
+}
+
+str lsp_completion_result(str txt, i32 line, i32 col) {
+    lsp_load_std()
+    str ln = lsp_line_at(txt, line)
+    i64 cc = col
+    if (cc < 0) { cc = 0 }
+    if (cc > len(ln)) { cc = len(ln) }
+    str tpref = str_trim(str_sub(ln, 0, cc))
+    if ((str_find(tpref, "import") == 0 || str_find(tpref, "#include") == 0) && str_find(tpref, "\"") >= 0) {
+        str iout = "["
+        i32 ifirst = 1
+        i64 fi = 0
+        while (fi < len(g_lsp_f_ipath)) {
+            if (ifirst == 0) { iout = iout + "," }
+            iout = iout + "{\"label\":\"" + json_escape(g_lsp_f_ipath[fi]) + "\",\"kind\":9,\"detail\":\"файл std-модуля Vira\"}"
+            ifirst = 0
+            fi++
+        }
+        return iout + "]"
+    }
+    lsp_qual_at(txt, line, col)
+    if (g_lsp_q_kind == "member" && lsp_is_std_mod(g_lsp_q_mod) == 1) {
+        str mout = "["
+        i32 mfirst = 1
+        i64 mi2 = 0
+        while (mi2 < len(g_lsp_m_name)) {
+            if (g_lsp_m_mod[mi2] == g_lsp_q_mod && g_lsp_m_pub[mi2] == 1) {
+                if (mfirst == 0) { mout = mout + "," }
+                mout = mout + "{\"label\":\"" + json_escape(g_lsp_m_name[mi2]) + "\",\"kind\":" + str_from_i64(g_lsp_m_kind[mi2]) + ",\"detail\":\"" + json_escape(g_lsp_m_sig[mi2]) + "\"}"
+                mfirst = 0
+            }
+            mi2++
+        }
+        return mout + "]"
+    }
     str out = "["
     i32 first = 1
     dyn str[] kws = lsp_keywords()
@@ -1398,6 +1833,13 @@ str lsp_completion_result() {
         first = 0
         i++
     }
+    i = 0
+    while (i < len(g_lsp_mod_name)) {
+        if (first == 0) { out = out + "," }
+        out = out + "{\"label\":\"" + json_escape(g_lsp_mod_name[i]) + "\",\"kind\":9,\"detail\":\"модуль Vira (" + json_escape(g_lsp_mod_ipath[i]) + ")\"}"
+        first = 0
+        i++
+    }
     lsp_load_prelude()
     i = 0
     while (i < len(g_lsp_pl_names)) {
@@ -1417,23 +1859,26 @@ str lsp_doc_symbols(str uri, str txt) {
     i32 li = 0
     while (li < len(lines)) {
         str t = str_trim(lines[li])
+        str tt = t
+        if (str_find(tt, "pub ") == 0) { tt = str_trim(str_sub(tt, 4, len(tt))) }
         str name = ""
         i32 kind = 12
-        if (str_find(t, "struct ") == 0 || str_find(t, "class ") == 0 || str_find(t, "interface ") == 0 || str_find(t, "enum ") == 0 || str_find(t, "union ") == 0 || str_find(t, "record ") == 0) {
-            i64 sp = str_find(t, " ")
+        if (str_find(tt, "module ") == 0 || str_find(tt, "struct ") == 0 || str_find(tt, "class ") == 0 || str_find(tt, "interface ") == 0 || str_find(tt, "enum ") == 0 || str_find(tt, "union ") == 0 || str_find(tt, "record ") == 0) {
+            i64 sp = str_find(tt, " ")
             if (sp >= 0) {
-                str rest = str_trim(str_sub(t, sp + 1, len(t)))
+                str rest = str_trim(str_sub(tt, sp + 1, len(tt)))
                 i64 e = 0
                 while (e < len(rest) && is_alnum(rest[e]) == 1) { e++ }
                 name = str_sub(rest, 0, e)
                 kind = 5
+                if (str_find(tt, "module ") == 0) { kind = 2 }
             }
-        } elif (len(t) > 0 && t[len(t) - 1] == 123) {
-            i64 p = str_find(t, "(")
+        } elif (len(tt) > 0 && tt[len(tt) - 1] == 123) {
+            i64 p = str_find(tt, "(")
             if (p > 0) {
                 i64 s = p
-                while (s > 0 && is_alnum(t[s - 1]) == 1) { s-- }
-                name = str_sub(t, s, p)
+                while (s > 0 && is_alnum(tt[s - 1]) == 1) { s-- }
+                name = str_sub(tt, s, p)
                 i32 ctrl = 0
                 if (name == "if" || name == "while" || name == "for" || name == "switch" || name == "catch" || name == "return" || name == "elif" || name == "also") { ctrl = 1 }
                 if (ctrl == 1) { name = "" }
@@ -1469,8 +1914,9 @@ void run_lsp_server() {
             str caps = "{\"capabilities\":{\"textDocumentSync\":1,\"completionProvider\":{\"triggerCharacters\":[\".\",\":\"]},\"hoverProvider\":true,\"documentSymbolProvider\":true,\"definitionProvider\":true,\"renameProvider\":true,\"documentFormattingProvider\":true}}"
             lsp_send("{\"jsonrpc\":\"2.0\",\"id\":" + id_s + ",\"result\":" + caps + "}")
             lsp_load_prelude()
+            lsp_load_std()
             dyn str[] bis_i = lsp_builtins()
-            lsp_log(3, "Vira LSP ready: prelude functions loaded: " + str_from_i64(len(g_lsp_pl_names)) + ", builtins: " + str_from_i64(len(bis_i)))
+            lsp_log(3, "Vira LSP ready: prelude functions loaded: " + str_from_i64(len(g_lsp_pl_names)) + ", builtins: " + str_from_i64(len(bis_i)) + ", std modules: " + str_from_i64(len(g_lsp_mod_name)) + " (members: " + str_from_i64(len(g_lsp_m_name)) + ", files: " + str_from_i64(len(g_lsp_f_ipath)) + ")")
             cont
         }
         if (meth == "initialized") {
@@ -1490,9 +1936,9 @@ void run_lsp_server() {
                 if (doc_texts[found] == txt) { cont }
                 doc_texts[found] = txt
             } else { push(doc_uris, uri); push(doc_texts, txt) }
-            str diags = lsp_run_check(txt)
             str dpath = lsp_uri_to_path(uri)
             if (len(dpath) == 0) { dpath = uri }
+            str diags = lsp_run_check(txt, dpath)
             lsp_log(3, "Vira LSP check " + dpath + ": " + str_from_i64(g_lsp_last_diag_n) + " diagnostic(s)")
             lsp_send("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"uri\":\"" + json_escape(uri) + "\",\"diagnostics\":" + diags + "}}")
             cont
@@ -1524,7 +1970,15 @@ void run_lsp_server() {
             }
             str sym = lsp_word_at(txt, ln, ch)
             str res = "null"
-            if (len(sym) > 0) {
+            lsp_load_std()
+            lsp_qual_at(txt, ln, ch)
+            if (g_lsp_q_kind == "member" && lsp_is_std_mod(g_lsp_q_mod) == 1) {
+                i64 sidx = lsp_md_find(g_lsp_q_mod, g_lsp_q_mem, 1)
+                if (sidx >= 0) {
+                    res = "{\"uri\":\"" + json_escape("file://" + g_lsp_m_fspath[sidx]) + "\",\"range\":{\"start\":{\"line\":" + str_from_i64(g_lsp_m_line[sidx]) + ",\"character\":" + str_from_i64(g_lsp_m_col[sidx]) + "},\"end\":{\"line\":" + str_from_i64(g_lsp_m_line[sidx]) + ",\"character\":" + str_from_i64(g_lsp_m_col[sidx] + len(g_lsp_m_name[sidx])) + "}}}"
+                }
+            }
+            if (res == "null" && len(sym) > 0) {
                 dyn str[] lines = str_split(txt, "\n")
                 i32 li = 0
                 while (li < len(lines)) {
@@ -1536,6 +1990,18 @@ void run_lsp_server() {
                         break
                     }
                     li++
+                }
+            }
+            if (res == "null" && g_lsp_q_kind == "module") {
+                i64 midx = lsp_mod_find(g_lsp_q_mod)
+                if (midx >= 0) {
+                    res = "{\"uri\":\"" + json_escape("file://" + g_lsp_mod_fspath[midx]) + "\",\"range\":{\"start\":{\"line\":" + str_from_i64(g_lsp_mod_line[midx]) + ",\"character\":" + str_from_i64(g_lsp_mod_col[midx]) + "},\"end\":{\"line\":" + str_from_i64(g_lsp_mod_line[midx]) + ",\"character\":" + str_from_i64(g_lsp_mod_col[midx] + len(g_lsp_mod_name[midx])) + "}}}"
+                }
+            }
+            if (res == "null" && g_lsp_q_kind != "member" && len(g_lsp_q_mem) > 0) {
+                i64 bidx = lsp_md_find_bare(g_lsp_q_mem)
+                if (bidx >= 0) {
+                    res = "{\"uri\":\"" + json_escape("file://" + g_lsp_m_fspath[bidx]) + "\",\"range\":{\"start\":{\"line\":" + str_from_i64(g_lsp_m_line[bidx]) + ",\"character\":" + str_from_i64(g_lsp_m_col[bidx]) + "},\"end\":{\"line\":" + str_from_i64(g_lsp_m_line[bidx]) + ",\"character\":" + str_from_i64(g_lsp_m_col[bidx] + len(g_lsp_m_name[bidx])) + "}}}"
                 }
             }
             lsp_send("{\"jsonrpc\":\"2.0\",\"id\":" + id_s + ",\"result\":" + res + "}")
@@ -1584,7 +2050,16 @@ void run_lsp_server() {
             cont
         }
         if (meth == "textDocument/completion") {
-            str items = lsp_completion_result()
+            str uri = lsp_json_get(msg, "uri")
+            i32 ln = lsp_json_int(msg, "line")
+            i32 ch = lsp_json_int(msg, "character")
+            str txt = ""
+            i32 idx = 0
+            while (idx < len(doc_uris)) {
+                if (doc_uris[idx] == uri) { txt = doc_texts[idx]; break }
+                idx++
+            }
+            str items = lsp_completion_result(txt, ln, ch)
             lsp_send("{\"jsonrpc\":\"2.0\",\"id\":" + id_s + ",\"result\":" + items + "}")
             cont
         }
@@ -1598,8 +2073,7 @@ void run_lsp_server() {
                 if (doc_uris[idx] == uri) { txt = doc_texts[idx]; break }
                 idx++
             }
-            str sym = lsp_word_at(txt, ln, ch)
-            str res = lsp_hover_result(sym, txt)
+            str res = lsp_hover_at(txt, ln, ch)
             lsp_send("{\"jsonrpc\":\"2.0\",\"id\":" + id_s + ",\"result\":" + res + "}")
             cont
         }
@@ -1850,9 +2324,25 @@ i32 main(i32 argc, str* argv) {
         if (argc < 3) { print("VA402: usage: vira check <file.va>"); return 1 }
         str src = file_read(argv[2])
         if (len(src) == 0) { print("VA401: cannot read", argv[2]); return 1 }
+        cur_src_dir = get_dir(argv[2])
+        while (len(imp_seen) > 0) { pop(imp_seen) }
         while (len(memo_fns) > 0) { pop(memo_fns) }
-    parse_errs = 0
-        lex_src(src)
+        parse_errs = 0
+        str prep_src = preprocess(src)
+        i32 pre_errs = parse_errs
+        str full_src = prep_src
+        if (get_base(argv[2]) != "prelude") {
+            str sel = lazy_prelude_for(prep_src)
+            if (g_pl_ok == 1) {
+                if (len(sel) > 0) { full_src = prep_src + "\n" + sel }
+            } else {
+                str prelude = read_rt("prelude.lang")
+                if (len(prelude) > 0) { full_src = prep_src + "\n" + prelude }
+            }
+        }
+        parse_errs = pre_errs
+        parse_depth = 0
+        lex_src_raw(full_src)
         compile_prog()
         if (main_sig_bad() == 1) { va_err_no_line("VA412", "invalid main signature (main takes no arguments)"); return 1 }
         if (parse_errs > 0) { return 1 }

@@ -635,11 +635,135 @@ function loadPreludeSigs() {
   return preludeSigs;
 }
 
+// Std module index: std/*.va parsed into files/modules/members so that
+// qualified `mod.member` access gets hover/completion/definition/import
+// paths, both here (fallback providers) and in the native ./lang lsp.
+let stdIndex = null;
+function moduleKind() {
+  return (vscode.CompletionItemKind && vscode.CompletionItemKind.Module) || 9;
+}
+function parseStdFile(text, ipath, fspath, idx) {
+  const lines = text.split('\n');
+  let modname = '';
+  for (let li = 0; li < lines.length; li++) {
+    const raw = lines[li];
+    let t = raw.trim();
+    if (!modname) {
+      const mm = t.match(/^module\s+([A-Za-z_][A-Za-z0-9_]*)/);
+      if (mm) {
+        modname = mm[1];
+        idx.modules.push({ name: modname, ipath, fspath, line: li, col: Math.max(0, raw.indexOf(modname)) });
+      }
+    }
+    let pub = false;
+    if (t.startsWith('pub ')) { pub = true; t = t.slice(4).trim(); }
+    let name = null, kind = 'fn';
+    const cm = t.match(/^(class|struct|interface|enum|record|union)\s+([A-Za-z_][A-Za-z0-9_]*)/);
+    if (cm) { name = cm[2]; kind = 'class'; }
+    else if (t.endsWith('{') && t.includes('(')) {
+      const fm = t.match(/([A-Za-z_][A-Za-z0-9_]*)\s*\(/);
+      if (fm && !/^(if|while|for|switch|catch|return|elif|also)$/.test(fm[1])) name = fm[1];
+    }
+    if (!name) continue;
+    if (!modname && !(pub || kind === 'class')) continue;
+    let sig = t;
+    if (sig.endsWith('{')) sig = sig.slice(0, -1).trim();
+    let col = 0;
+    if (kind === 'fn') {
+      const pp = raw.indexOf('(');
+      if (pp > 0) { col = pp; while (col > 0 && /[A-Za-z0-9_]/.test(raw[col - 1])) col--; }
+    } else col = Math.max(0, raw.indexOf(name));
+    idx.members.push({ mod: modname, name, sig, pub, kind, line: li, col, ipath, fspath });
+  }
+}
+function loadStdIndex(extraRoot) {
+  if (stdIndex) return stdIndex;
+  stdIndex = { files: [], modules: [], members: [] };
+  const roots = [];
+  try { roots.push(path.join(__dirname, '..', '..', 'std')); } catch (_) {}
+  roots.push(path.join(process.cwd(), 'std'));
+  if (extraRoot) roots.unshift(extraRoot);
+  const seen = new Set();
+  for (const root of roots) {
+    if (!root || seen.has(root)) continue;
+    seen.add(root);
+    let names;
+    try { names = fs.readdirSync(root).filter(n => n.endsWith('.va')).sort(); } catch (_) { continue; }
+    for (const base of names) {
+      if (stdIndex.files.some(f => f.base === base)) continue;
+      const fspath = path.join(root, base);
+      let text;
+      try { text = fs.readFileSync(fspath, 'utf8'); } catch (_) { continue; }
+      const ipath = 'std/' + base;
+      stdIndex.files.push({ base, ipath, fspath });
+      parseStdFile(text, ipath, fspath, stdIndex);
+    }
+  }
+  return stdIndex;
+}
+function qualAt(text, lineNo, colNo) {
+  const lines = text.split('\n');
+  const ln = lines[lineNo] || '';
+  const cc = Math.max(0, Math.min(colNo, ln.length));
+  let l = cc;
+  while (l > 0 && /[A-Za-z0-9_]/.test(ln[l - 1])) l--;
+  let r = cc;
+  while (r < ln.length && /[A-Za-z0-9_]/.test(ln[r])) r++;
+  const res = { kind: '', mod: '', mem: '', ws: l, we: r, memcol: l, line: ln };
+  if (r > l) {
+    const word = ln.slice(l, r);
+    if (l >= 2 && ln[l - 1] === '.') {
+      let ms = l - 1;
+      while (ms > 0 && /[A-Za-z0-9_]/.test(ln[ms - 1])) ms--;
+      if (ms < l - 1) { res.kind = 'member'; res.mod = ln.slice(ms, l - 1); res.mem = word; res.memcol = l; return res; }
+    }
+    if (ln[r] === '.') { res.kind = 'module'; res.mod = word; res.mem = word; res.memcol = l; return res; }
+    res.mem = word;
+    return res;
+  }
+  if (cc > 0 && ln[cc - 1] === '.') {
+    let ms = cc - 1;
+    while (ms > 0 && /[A-Za-z0-9_]/.test(ln[ms - 1])) ms--;
+    if (ms < cc - 1) { res.kind = 'member'; res.mod = ln.slice(ms, cc - 1); res.mem = ''; res.memcol = cc; }
+  }
+  return res;
+}
+function stdModKnown(idx, mod) {
+  return !!mod && (idx.modules.some(m => m.name === mod) || idx.members.some(m => m.mod === mod));
+}
+function stdFind(idx, mod, name) {
+  return idx.members.find(m => m.mod === mod && m.name === name && m.pub) || null;
+}
+function stdFindBare(idx, name) {
+  return idx.members.find(m => m.name === name && (m.pub || m.kind === 'class')) || null;
+}
+
 function activateLangconc(context) {
   const provider = vscode.languages.registerCompletionItemProvider(
     'langconc',
     {
-      provideCompletionItems(document) {
+      provideCompletionItems(document, position) {
+        const stdIdx = loadStdIndex();
+        if (position) {
+          const text0 = document.getText();
+          const q = qualAt(text0, position.line, position.character);
+          const pref = q.line.slice(0, Math.max(0, Math.min(position.character, q.line.length))).trim();
+          if ((pref.startsWith('import') || pref.startsWith('#include')) && pref.includes('"')) {
+            return stdIdx.files.map(f => {
+              const it = new vscode.CompletionItem(f.ipath, moduleKind());
+              it.detail = 'файл std-модуля Vira';
+              return it;
+            });
+          }
+          if (q.kind === 'member' && stdModKnown(stdIdx, q.mod)) {
+            return stdIdx.members.filter(m => m.mod === q.mod && m.pub).map(m => {
+              const it = new vscode.CompletionItem(m.name, m.kind === 'class' ? vscode.CompletionItemKind.Class : vscode.CompletionItemKind.Function);
+              it.detail = m.sig;
+              it.documentation = new vscode.MarkdownString("```vira\n" + m.sig + "\n```\n\nПубличный член модуля `" + q.mod + "` (`" + m.ipath + "`).");
+              return it;
+            });
+          }
+        }
         const items = [];
 
         for (const [kw, doc] of KEYWORDS) {
@@ -661,6 +785,12 @@ function activateLangconc(context) {
           item.insertText = new vscode.SnippetString(snip);
           item.detail = 'LANG CONC builtin';
           item.documentation = doc;
+          items.push(item);
+        }
+
+        for (const md of stdIdx.modules) {
+          const item = new vscode.CompletionItem(md.name, moduleKind());
+          item.detail = 'модуль Vira (' + md.ipath + ')';
           items.push(item);
         }
 
@@ -713,6 +843,26 @@ function activateLangconc(context) {
       const range = document.getWordRangeAtPosition(position);
       if (!range) return undefined;
       const word = document.getText(range);
+      const stdIdx = loadStdIndex();
+      const q = qualAt(document.getText(), position.line, position.character);
+      if (q.kind === 'member' && stdModKnown(stdIdx, q.mod)) {
+        const m = stdFind(stdIdx, q.mod, q.mem);
+        if (!m) return undefined;
+        return new vscode.Hover(
+          new vscode.MarkdownString("```vira\n" + m.sig + "\n```\n\nПубличный член модуля `" + q.mod + "` (`" + m.ipath + "`)."),
+          new vscode.Range(position.line, q.memcol, position.line, q.memcol + q.mem.length)
+        );
+      }
+      if (q.kind === 'module') {
+        const md = stdIdx.modules.find(x => x.name === q.mod);
+        if (md) {
+          const cnt = stdIdx.members.filter(x => x.mod === q.mod && x.pub).length;
+          return new vscode.Hover(
+            new vscode.MarkdownString("Модуль Vira: **" + q.mod + "** (`" + md.ipath + "`), публичных членов: " + cnt + "."),
+            range
+          );
+        }
+      }
       const sig = loadPreludeSigs().get(word);
       if (sig) {
         return new vscode.Hover(
@@ -744,6 +894,14 @@ function activateLangconc(context) {
           new vscode.Range(i, col, i, col + word.length)
         );
       }
+      const bare = stdFindBare(stdIdx, word);
+      if (bare) {
+        const mpart = bare.mod ? ' модуля `' + bare.mod + '`' : '';
+        return new vscode.Hover(
+          new vscode.MarkdownString("```vira\n" + bare.sig + "\n```\n\nЧлен std" + mpart + " (`" + bare.ipath + "`)."),
+          range
+        );
+      }
       return undefined;
     }
   });
@@ -755,7 +913,77 @@ function activateLangconc(context) {
     if (channel) channel.appendLine('[vira-lsp] ' + msg);
   }
 
-  function runCheck(document, targetPath) {
+  const SPECIAL_IMPORTS = new Set(['slow', 'future', '__future__', 'gc', 'hyprland', 'pep8']);
+  function importSpecOf(rawline) {
+    const t = rawline.trim();
+    if (t.startsWith('#include')) {
+      const m = t.match(/"([^"]+)"/);
+      return m ? m[1] : '';
+    }
+    if (t.startsWith('import ')) {
+      const rest = t.slice(7).trim();
+      if (rest.startsWith('"')) {
+        const m = rest.match(/"([^"]+)"/);
+        return m ? m[1] : '';
+      }
+      const wm = rest.match(/^[A-Za-z0-9_.\/]+/);
+      const w = wm ? wm[0] : '';
+      return SPECIAL_IMPORTS.has(w) ? '!' : w;
+    }
+    return '';
+  }
+  function blankImports(text) {
+    return text.split('\n').map(l => {
+      const sp = importSpecOf(l);
+      return (sp && sp !== '!') ? '' : l;
+    }).join('\n');
+  }
+  function resolveImportFile(spec, fromDir, cliDir, cwd) {
+    const cands = [];
+    const bn = path.basename(spec);
+    const pushC = p => { if (p && !cands.includes(p)) cands.push(p); };
+    pushC(path.resolve(fromDir, spec));
+    pushC(path.resolve(cwd, spec));
+    if (cliDir) {
+      pushC(path.resolve(cliDir, spec));
+      pushC(path.join(cliDir, 'std', bn));
+      pushC(path.join(cliDir, 'std', spec.replace(/^std\//, '')));
+    }
+    pushC(path.join(__dirname, '..', '..', 'std', bn));
+    if (!spec.endsWith('.va')) {
+      pushC(path.resolve(fromDir, spec + '.va'));
+      pushC(path.resolve(cwd, spec + '.va'));
+      if (cliDir) pushC(path.join(cliDir, 'std', spec + '.va'));
+    }
+    for (const c of cands) { if (isFile(c)) return c; }
+    return '';
+  }
+  function collectImports(text, fromDir, cliDir, cwd, seen, depth, acc) {
+    if (depth > 16) return;
+    for (const l of text.split('\n')) {
+      const sp = importSpecOf(l);
+      if (!sp || sp === '!') continue;
+      const key = fromDir + '|' + sp;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const fp = resolveImportFile(sp, fromDir, cliDir, cwd);
+      if (!fp) continue;
+      let body;
+      try { body = fs.readFileSync(fp, 'utf8'); } catch (_) { continue; }
+      acc.push(body);
+      collectImports(body, path.dirname(fp), cliDir, cwd, seen, depth + 1, acc);
+    }
+  }
+  function buildCheckText(document, cli, cwd) {
+    const text = document.getText();
+    const blanked = blankImports(text);
+    const acc = [];
+    const cliDir = cli ? path.dirname(cli) : '';
+    collectImports(text, path.dirname(document.uri.fsPath), cliDir, cwd, new Set(), 0, acc);
+    return acc.length ? blanked + '\n' + acc.join('\n') : blanked;
+  }
+
+  function runCheck(document) {
     const ws = vscode.workspace.getWorkspaceFolder(document.uri);
     const cwd = ws ? ws.uri.fsPath : path.dirname(document.uri.fsPath);
     const docDir = path.dirname(document.uri.fsPath);
@@ -777,11 +1005,18 @@ function activateLangconc(context) {
       diagnostics.delete(document.uri);
       return;
     }
-    trace('check start: ' + cli + ' check ' + targetPath);
-    cp.execFile(cli, ['check', targetPath], { cwd }, (err, stdout, stderr) => {
-      if (targetPath !== document.uri.fsPath) {
-        try { fs.unlinkSync(targetPath); } catch (_) {}
-      }
+    // Проверяем трансформированный текст во временном файле: импорты
+    // разворачиваются в конец (строки документа не сдвигаются),
+    // диагностика из хвоста отбрасывается в обработчике ниже.
+    const tmpPath = path.join(require('os').tmpdir(), `vira_chk_${process.pid}_${Date.now()}.va`);
+    try {
+      fs.writeFileSync(tmpPath, buildCheckText(document, cli, cwd), 'utf8');
+    } catch (_) {
+      return;
+    }
+    trace('check start: ' + cli + ' check ' + tmpPath);
+    cp.execFile(cli, ['check', tmpPath], { cwd }, (err, stdout, stderr) => {
+      try { fs.unlinkSync(tmpPath); } catch (_) {}
       if (document.version !== version) {
         trace('check result ignored for ' + document.uri.fsPath + ': document changed during check');
         return;
@@ -805,7 +1040,9 @@ function activateLangconc(context) {
         const m = raw.match(/(?:at\s+line|line|строка)\s*(\d+)/i);
         let lineIdx = m ? parseInt(m[1], 10) - 1 : 0;
         if (lineIdx < 0) lineIdx = 0;
-        if (lineIdx >= textLines.length) lineIdx = Math.max(0, textLines.length - 1);
+        // Строки за пределами документа — это хвост с импортами/прелюдией
+        // в проверочном тексте, пользователю их не показываем.
+        if (m && lineIdx >= textLines.length) continue;
         const lineText = textLines[lineIdx] || '';
         let startCol = 0;
         while (startCol < lineText.length && (lineText[startCol] === ' ' || lineText[startCol] === '\t')) startCol++;
@@ -852,7 +1089,7 @@ function activateLangconc(context) {
 
   function checkDocument(document) {
     if (document.languageId !== 'langconc' || document.uri.scheme !== 'file') return;
-    runCheck(document, document.uri.fsPath);
+    runCheck(document);
   }
 
   function scheduleCheck(document) {
@@ -861,13 +1098,7 @@ function activateLangconc(context) {
     if (timers.has(key)) clearTimeout(timers.get(key));
     timers.set(key, setTimeout(() => {
       timers.delete(key);
-      const tmp = path.join(require('os').tmpdir(), `ct_chk_${process.pid}_${Date.now()}.ce`);
-      try {
-        fs.writeFileSync(tmp, document.getText(), 'utf8');
-        runCheck(document, tmp);
-      } catch (_) {
-        checkDocument(document);
-      }
+      runCheck(document);
     }, 250));
   }
 
@@ -881,12 +1112,31 @@ function activateLangconc(context) {
       if (!range) return null;
       const word = document.getText(range);
       const text = document.getText();
+      const stdIdx = loadStdIndex();
+      const q = qualAt(text, position.line, position.character);
+      if (q.kind === 'member' && stdModKnown(stdIdx, q.mod)) {
+        const m = stdFind(stdIdx, q.mod, q.mem);
+        if (m) {
+          return new vscode.Location(vscode.Uri.file(m.fspath), new vscode.Position(m.line, m.col));
+        }
+        return null;
+      }
+      if (q.kind === 'module') {
+        const md = stdIdx.modules.find(x => x.name === q.mod);
+        if (md) return new vscode.Location(vscode.Uri.file(md.fspath), new vscode.Position(md.line, md.col));
+      }
       const lines = text.split('\n');
       const declRe = new RegExp(`\\b(class|struct|record|module|enum|interface)\\s+${word}\\b|\\b${word}\\s*(<[^>]*>)?\\s*\\(`);
       for (let i = 0; i < lines.length; i++) {
         if (declRe.test(lines[i])) {
           const col = Math.max(0, lines[i].indexOf(word));
           return new vscode.Location(document.uri, new vscode.Position(i, col));
+        }
+      }
+      if (q.kind !== 'member') {
+        const bare = stdFindBare(stdIdx, word);
+        if (bare) {
+          return new vscode.Location(vscode.Uri.file(bare.fspath), new vscode.Position(bare.line, bare.col));
         }
       }
       return null;

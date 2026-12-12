@@ -309,6 +309,38 @@ global i32 g_lsp_pl_ready = 0
 global i32 g_lsp_seq = 0
 global i32 g_lsp_last_diag_n = 0
 
+# Индекс std-модулей для LSP: файлы std/*.va, их модули и члены (pub).
+global dyn str[] g_lsp_f_ipath = []
+global dyn str[] g_lsp_f_fspath = []
+global dyn str[] g_lsp_mod_name = []
+global dyn str[] g_lsp_mod_ipath = []
+global dyn str[] g_lsp_mod_fspath = []
+global dyn i64[] g_lsp_mod_line = []
+global dyn i64[] g_lsp_mod_col = []
+global dyn str[] g_lsp_m_mod = []
+global dyn str[] g_lsp_m_name = []
+global dyn str[] g_lsp_m_sig = []
+global dyn i64[] g_lsp_m_kind = []
+global dyn i64[] g_lsp_m_pub = []
+global dyn i64[] g_lsp_m_line = []
+global dyn i64[] g_lsp_m_col = []
+global dyn str[] g_lsp_m_ipath = []
+global dyn str[] g_lsp_m_fspath = []
+global i32 g_lsp_md_ready = 0
+# Текущий квалифицированный контекст (mod.member) у курсора.
+global str g_lsp_q_kind = ""
+global str g_lsp_q_mod = ""
+global str g_lsp_q_mem = ""
+global i64 g_lsp_q_ws = 0
+global i64 g_lsp_q_we = 0
+global i64 g_lsp_q_memcol = 0
+# Состояние сборщика импортов для диагностики LSP.
+global dyn str[] g_lsp_coll_seen = []
+global str g_lsp_coll_text = ""
+global str g_lsp_res_text = ""
+global str g_lsp_res_dir = ""
+global i64 g_lsp_res_depth = 0
+
 global str g_argv0 = ""
 
 global dyn str[] pp_names = []
