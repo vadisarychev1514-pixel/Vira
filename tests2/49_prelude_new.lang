@@ -1,0 +1,151 @@
+int main() {
+    dyn i64[] w = [0,2,5,0, 0,0,1,4, 0,0,0,1, 0,0,0,0]
+    print(graph_dijkstra_distances_i64(w, 4, 0))
+    print(graph_dijkstra_path_i64(w, 4, 0, 3))
+    print(graph_bellman_ford_i64(w, 4, 0))
+    dyn i64[] tri = [0,2,10, 2,0,3, 10,3,0]
+    print(graph_floyd_warshall_i64(tri, 3))
+    print(graph_floyd_distance_i64(tri, 3, 0, 2))
+    dyn i64[] sq = [0,1,4,0, 1,0,2,5, 4,2,0,3, 0,5,3,0]
+    print(graph_prim_mst_cost_i64(sq, 4), graph_kruskal_mst_cost_i64(sq, 4))
+    print(graph_prim_parents_i64(sq, 4))
+    print(graph_weighted_edge_sum_i64(sq, 4), graph_min_edge_weight_i64(sq, 4), graph_max_edge_weight_i64(sq, 4))
+    dyn i64[] cyc = [0,1,0, 0,0,1, 1,0,0]
+    print(graph_is_strongly_connected_i64(cyc, 3))
+    print(graph_transitive_closure_i64(cyc, 3))
+    dyn i64[] dia = [0,1,1,0, 0,0,0,1, 0,0,0,1, 0,0,0,0]
+    print(graph_shortest_path_count_i64(dia, 4, 0, 3))
+    dyn i64[] line = [0,1,0,0, 1,0,1,0, 0,1,0,1, 0,0,1,0]
+    dyn i64[] srcs = [0,3]
+    print(graph_multi_bfs_distances_i64(line, 4, srcs))
+    dyn i64[] dag = [0,2,5,0, 0,0,1,10, 0,0,0,4, 0,0,0,0]
+    print(graph_longest_path_dag_i64(dag, 4, 0))
+    dyn i64[] coins = [1,2,5]
+    print(coin_change_min_coins_i64(coins, 11), coin_change_ways_i64(coins, 11))
+    dyn i64[] wts = [2,3,4]
+    dyn i64[] vals = [3,4,5]
+    print(knapsack_01_value_i64(wts, vals, 5))
+    print(knapsack_01_items_i64(wts, vals, 5))
+    dyn i64[] prices = [7,1,5,3,6,4]
+    print(stock_best_profit_1_i64(prices), stock_best_profit_2_i64(prices), stock_best_profit_unlimited_i64(prices))
+    dyn i64[] hr = [2,7,9,3,1]
+    print(house_robber_i64(hr))
+    dyn i64[] hrc = [2,3,2]
+    print(house_robber_circular_i64(hrc))
+    dyn i64[] rod = [1,5,8,9,10]
+    print(rod_cutting_max_value_i64(rod))
+    dyn i64[] grid = [1,3,1, 1,5,1, 4,2,1]
+    print(min_path_sum_grid_i64(grid, 3, 3), max_path_sum_grid_i64(grid, 3, 3))
+    dyn i64[] g2 = [-1,2, 3,-4]
+    print(grid_max_subrect_sum_i64(g2, 2, 2))
+    dyn i64[] st = [0,5,15]
+    dyn i64[] en = [30,10,20]
+    print(min_meeting_rooms_i64(st, en))
+    dyn i64[] st2 = [1,2,3,1]
+    dyn i64[] en2 = [2,3,4,3]
+    print(max_nonoverlap_intervals_i64(st2, en2))
+    dyn i64[] st3 = [1,2,10]
+    dyn i64[] en3 = [3,4,12]
+    print(interval_union_length_i64(st3, en3))
+    dyn i64[] dl = [2,1,2,1]
+    dyn i64[] pf = [100,19,27,25]
+    print(job_sequencing_max_profit_i64(dl, pf))
+    dyn i64[] lis = [10,9,2,5,3,7,101,18]
+    print(lis_length_i64(lis), lds_length_i64(lis))
+    print(lcs_length_str("abcde", "ace"), lcs_str("abcde", "ace"))
+    print(edit_distance_str("kitten", "sitting"))
+    print(longest_common_substring_len_str("abcde", "cdef"), longest_common_substring_str("abcde", "cdef"))
+    print(str_is_subsequence("ace", "abcde"), str_is_anagram("listen", "silent"), str_is_anagram("hello", "world"))
+    print(str_rle_encode("aaabbc"))
+    print(str_rle_decode(str_rle_encode("aaabbc")))
+    print(str_min_rotation("bca"), str_min_rotation_index("cba"))
+    print(str_is_rotation_str("waterbottle", "erbottlewat"))
+    print(str_count_overlapping("aaaa", "aa"))
+    print(str_longest_unique_substring_len("abcabcbb"), str_count_distinct_chars("hello"), str_first_unique_char("aabbcdd"))
+    print(str_longest_palindromic_substring("babad"), str_count_palindromic_substrings("aaa"))
+    print(str_min_palindrome_cuts("aab"), str_min_palindrome_cuts("racecar"))
+    dyn str[] dict1 = ["leet", "code"]
+    print(str_word_break_possible("leetcode", dict1))
+    print(str_common_prefix_str("flower", "flow"), str_common_prefix_len("flower", "flow"))
+    print(str_common_suffix_str("testing", "king"), str_common_suffix_len("testing", "king"))
+    print(str_crc32c("123456789"), str_fnv1_32("hello"))
+    print(str_jenkins_hash("hello"), str_bkdr_hash("hello"))
+    print(str_elf_hash("hello"), str_js_hash("hello"))
+    print(str_rs_hash("hello"), str_ap_hash("hello"))
+    print(hms_to_seconds_i64(1, 2, 3))
+    print(seconds_to_hms_i64(3661))
+    print(time_add_seconds_str("23:59:30", 60), time_seconds_between_str("01:00:00", "01:01:30"))
+    print(date_days_between_iso("2024-01-01", "2024-03-01"))
+    print(date_add_days_iso("2024-02-28", 1), date_add_months_iso("2024-01-31", 1))
+    print(date_add_years_ymd(2024, 2, 29, 1))
+    print(date_quarter_i64(5), date_is_month_end_ymd(2024, 2, 29), date_days_left_in_month_ymd(2024, 2, 10))
+    print(date_age_years_iso("2000-06-15", "2024-06-14"), date_age_years_iso("2000-06-15", "2024-06-15"))
+    print(date_weekday_name_iso("2024-01-01"), date_day_of_year_iso("2024-12-31"))
+    print(date_next_weekday_ymd(2024, 1, 1, 3), date_is_valid_ymd(2024, 2, 29), date_is_valid_ymd(2023, 2, 29))
+    print(f_lerp_d(0.0, 10.0, 0.25), f_clamp_d(5.0, 0.0, 1.0))
+    print(f_inverse_lerp_d(0.0, 10.0, 2.5), f_remap_d(5.0, 0.0, 10.0, 0.0, 100.0))
+    print(f_sign_d(-3.0), f_abs_d(-2.5), f_min_d(2.0, 7.0), f_max_d(2.0, 7.0))
+    print(f_deg_to_rad_d(180.0), f_rad_to_deg_d(3.141592653589793))
+    print(f_frac_part_d(3.75), f_is_integer_d(3.0), f_is_integer_d(3.5), f_nearly_equal_d(1.0, 1.05, 0.1))
+    print(f_wrap_degrees_d(370.0), f_shortest_angle_diff_deg_d(170.0, -170.0), f_lerp_angle_deg_d(170.0, -170.0, 0.5))
+    print(f_bezier1d_d(0.0, 10.0, 0.0, 0.5))
+    print(f_smootherstep_d(0.5), f_ease_in_quad_d(0.5), f_ease_out_quad_d(0.5), f_ease_in_out_quad_d(0.5))
+    print(f_ease_in_cubic_d(0.5), f_ease_out_cubic_d(0.5), f_ease_in_out_cubic_d(0.5))
+    print(f_gaussian_d(0.0, 0.0, 1.0))
+    print(f_celsius_to_kelvin_d(0.0), f_mph_to_kmh_d(60.0))
+    dyn i64[] box = rng_create(42)
+    print(rng_bool_percent(box, 0), rng_bool_percent(box, 100))
+    dyn i64[] one = [7]
+    print(rng_choice_i64(box, one))
+    dyn i64[] shuf_src = [1,2,3,4,5]
+    dyn i64[] shuf = rng_shuffle_i64(box, shuf_src)
+    print(len(shuf), i64arr_sum(shuf))
+    dyn i64[] samp = rng_sample_i64(box, shuf_src, 3)
+    print(len(samp), i64arr_count_distinct(samp))
+    dyn i64[] byt = rng_bytes_i64(box, 4)
+    print(len(byt))
+    dyn i64[] box2 = rng_create(1)
+    print(rng_float_range(box2, 2.0, 2.0))
+    print(i64arr_lis_length(lis), i64arr_count_inversions(lis))
+    dyn i64[] inv = [2,3,8,6,1]
+    print(i64arr_count_inversions(inv))
+    dyn i64[] desc = [3,2,1]
+    print(i64arr_is_sorted_desc(desc))
+    dyn i64[] ma = [1,3,5]
+    dyn i64[] mb = [2,4]
+    print(i64arr_merge_sorted_copy(ma, mb))
+    dyn i64[] ia = [1,2,3,5]
+    dyn i64[] ib = [2,3,4]
+    print(i64arr_intersect_sorted_copy(ia, ib), i64arr_union_sorted_copy(ia, ib), i64arr_difference_sorted_copy(ia, ib))
+    dyn i64[] rot = [4,5,6,7,0,1,2]
+    print(i64arr_rotated_search_index(rot, 0), i64arr_rotated_search_index(rot, 3), i64arr_rotated_min_index(rot))
+    dyn i64[] pk = [1,3,20,4,1]
+    print(i64arr_find_peak_index(pk))
+    dyn i64[] bit = [1,2,5,3,4,1]
+    print(i64arr_longest_bitonic_length(bit))
+    dyn i64[] ones = [1,1,1]
+    print(i64arr_count_subarrays_with_sum(ones, 2))
+    dyn i64[] miss = [3,4,-1,1]
+    print(i64arr_smallest_missing_positive(miss))
+    dyn i64[] rngv = [1,10,3]
+    print(i64arr_max_abs_range(rngv), i64arr_trimmed_sum(rngv))
+    dyn i64[] trim = [1,2,3,4,100]
+    print(i64arr_trimmed_sum(trim))
+    dyn i32[] a32 = [3,1,2]
+    print(i32arr_lis_length(a32), i32arr_count_inversions(a32))
+    print(mat_det4_i64(mat_identity_i64(4)))
+    dyn i64[] diag4 = [1,0,0,0, 0,2,0,0, 0,0,3,0, 0,0,0,4]
+    print(mat_det4_i64(diag4))
+    dyn i64[] m2 = [1,2,3,4]
+    print(mat_rotate_ccw_i64(m2, 2))
+    print(mat_rotate_cw_i64(m2, 2))
+    print(mat_swap_rows_copy_i64(m2, 2, 2, 0, 1), mat_swap_cols_copy_i64(m2, 2, 2, 0, 1))
+    print(mat_add_scalar_i64(m2, 10))
+    dyn i64[] m3 = [1,2,3, 4,5,6, 7,8,9]
+    print(mat_submatrix_sum_i64(m3, 3, 3, 0, 0, 1, 1))
+    print(mat_row_max_i64(m3, 3, 3, 1), mat_col_min_i64(m3, 3, 3, 0))
+    print(mat_is_diagonal_i64(diag4, 4), mat_is_identity_i64(mat_identity_i64(3), 3))
+    dyn i64[] negs = [-1,2,-3]
+    print(mat_count_negatives_i64(negs), mat_anti_diagonal_sum_i64(m3, 3), mat_diagonal_product_i64(m3, 3))
+    return 0
+}

@@ -1,0 +1,29 @@
+# 12: lock(obj) и threadlocal
+
+class Guard {
+    i32 v
+}
+
+threadlocal i32 slot = 5
+
+void bump_threadlocal() {
+    slot = 77
+}
+
+int main() {
+    Guard g = new Guard()
+    lock (g) {
+        g.v = 42
+    }
+    print(g.v)
+    print(slot)
+
+    Thread t = Thread(bump_threadlocal)
+    t.start()
+    t.join()
+    print(slot)
+
+    if (g.v != 42) { return 1 }
+    if (slot != 5) { return 2 }
+    return 0
+}

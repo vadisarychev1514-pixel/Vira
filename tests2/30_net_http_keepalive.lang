@@ -1,0 +1,40 @@
+# 30: сеть+http — сервер в потоке, 25 keep-alive запросов по одному соединению
+
+import "std/http.va";
+
+global i32 g_up = 0;
+
+class Echo implements IHandler {
+    Response handle(Request req) {
+        return ok("pong")
+    }
+}
+
+void serve_worker() {
+    Echo h = new Echo()
+    Server s = Server.listen(19652, h)
+    g_up = 1
+    s.serve()
+}
+
+int main() {
+    Thread t = Thread(serve_worker)
+    t.start()
+    while (g_up == 0) { }
+
+    i32 fd = tcp_connect("127.0.0.1", 19652)
+    if (fd < 0) { return 1 }
+
+    i32 i = 0
+    while (i < 25) {
+        tcp_send(fd, "GET / HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n\r\n")
+        str raw = tcp_recv_request(fd, 8192)
+        if (str_find(raw, "200") < 0) { return 2 }
+        if (str_find(str_to_lower(raw), "pong") < 0) { return 3 }
+        i++
+    }
+
+    tcp_close(fd)
+    print("keepalive-25 ok")
+    return 0
+}

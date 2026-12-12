@@ -1,0 +1,38 @@
+PASS ensure_dir nested 
+PASS is_dir 
+PASS exists dir 
+PASS file_exists false for dir 
+PASS ensure_dir empty path 
+PASS write_text 
+PASS file_exists file 
+PASS file_size 
+PASS read_text 
+PASS read_lines trailing newline 
+PASS write empty 
+PASS file_exists empty file 
+PASS file_size empty 
+PASS read_lines empty file 
+PASS write_lines 
+PASS write_lines content 
+PASS append_file 
+PASS append_line 
+PASS read_lines after appends 
+PASS write crlf 
+PASS read_lines crlf 
+PASS read_lines no trailing newline 
+PASS read_lines only newline 
+PASS append creates file 
+PASS append created content 
+PASS make_dir 
+PASS make_dir existing fails 
+PASS make_dir missing parent fails 
+PASS ensure_dir creates parents 
+PASS file_exists missing 
+PASS exists missing 
+PASS is_dir missing 
+PASS file_size missing 
+PASS read_lines missing 
+PASS remove file 
+PASS file gone after remove 
+PASS remove missing fails 
+RESULT fails= 0 

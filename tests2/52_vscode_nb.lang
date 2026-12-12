@@ -1,0 +1,20 @@
+# Регрессия нативного NotebookController расширения tools/vscode-vira
+# (без Python и без Jupyter-kernel): headless node-тест мокает vscode,
+# активирует расширение и исполняет ячейки настоящим ./lang --
+# успех, ошибка сборки, ненулевой код программы.
+int main() {
+    str lang = ""
+    str pfx = ""
+    if (len(file_read("lang")) > 0) { lang = "./lang"; pfx = "" }
+    elif (len(file_read("../lang")) > 0) { lang = "../lang"; pfx = "../" }
+    elif (len(file_read("../../lang")) > 0) { lang = "../../lang"; pfx = "../../" }
+    if (len(lang) == 0) { print("no lang binary"); return 1 }
+    str log = "vira_vscode_nb_test_log.txt"
+    i32 rc = sys_exec("node " + pfx + "tools/vscode-vira/test/notebook.test.js > " + log + " 2>&1")
+    str out = file_read(log)
+    if (rc != 0) { print("notebook.test.js rc", rc); print(out); return 1 }
+    if (str_find(out, "VSCODE_NB_OK") < 0) { print("no VSCODE_NB_OK marker"); print(out); return 1 }
+    remove_file(log)
+    print("VSCODE_NB_OK")
+    return 0
+}

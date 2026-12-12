@@ -1,0 +1,61 @@
+# Рантайм-ошибки: при запуске программы ошибка печатается в stderr
+# "RuntimeError: <Имя>" и процесс завершается с кодом 1 (stdout при этом
+# флешится). Имя ловится catch(str e). Проверяем: деление/модуль на ноль
+# (скаляр, dyn, bi, bdecimal, составные /=), выход за границы индекса
+# (dyn чтение/запись, отрицательный, строка), INT_MIN / -1, непойманный
+# throw и валидные операции без ошибок.
+
+str flat(str p) {
+    str op = p + "f.txt"
+    sys_exec("tr '\\n' '|' < \"" + p + "\" > \"" + op + "\"")
+    str r = file_read(op)
+    remove_file(p)
+    remove_file(op)
+    return r
+}
+
+str rt_case(str tag, str src) {
+    str sp = "/tmp/rt66_" + tag + ".va"
+    str bp = "/tmp/rt66_" + tag + ".bin"
+    str op = "/tmp/rt66_" + tag + ".out"
+    str ep = "/tmp/rt66_" + tag + ".err"
+    str lp = "/tmp/rt66_" + tag + ".log"
+    file_write(sp, src)
+    str bin = "./lang"
+    if (len(file_read(bin)) == 0) { bin = "lang" }
+    i32 brc = sys_exec("\"" + bin + "\" build \"" + sp + "\" -o \"" + bp + "\" > \"" + lp + "\" 2>&1")
+    if (brc != 0) {
+        remove_file(sp)
+        remove_file(lp)
+        return tag + " buildfail"
+    }
+    i32 rrc = sys_exec("\"" + bp + "\" > \"" + op + "\" 2> \"" + ep + "\"")
+    i32 code = rrc / 256
+    if (code == 0 && rrc != 0) { code = rrc }
+    str so = flat(op)
+    str se = flat(ep)
+    remove_file(sp)
+    remove_file(bp)
+    remove_file(lp)
+    return tag + " rc=" + str_from_i64(code) + " out=[" + so + "] err=[" + se + "]"
+}
+
+int main() {
+    print(rt_case("div0", "int main() {\n    i64 a = 10\n    i64 z = 0\n    print(\"before\")\n    print(a / z)\n    return 0\n}\n"))
+    print(rt_case("mod0", "int main() {\n    i64 a = 10\n    i64 z = 0\n    print(a % z)\n    return 0\n}\n"))
+    print(rt_case("dyndiv", "int main() {\n    dyn a = 10\n    dyn z = 0\n    print(a / z)\n    return 0\n}\n"))
+    print(rt_case("bidiv", "int main() {\n    bi a = 100\n    bi z = 0\n    print(a / z)\n    return 0\n}\n"))
+    print(rt_case("bdecdiv", "int main() {\n    bdecimal a = 10\n    bdecimal z = 0\n    print(a / z)\n    return 0\n}\n"))
+    print(rt_case("compdiv", "int main() {\n    i64 a = 10\n    i64 z = 0\n    a /= z\n    print(a)\n    return 0\n}\n"))
+    print(rt_case("idxread", "int main() {\n    dyn i64[] a = [1, 2, 3]\n    i64 i = 10\n    print(a[i])\n    return 0\n}\n"))
+    print(rt_case("idxwrite", "int main() {\n    dyn i64[] a = [1, 2, 3]\n    i64 i = 5\n    a[i] = 9\n    print(\"noerr\")\n    return 0\n}\n"))
+    print(rt_case("negidx", "int main() {\n    dyn i64[] a = [1, 2, 3]\n    i64 i = 0 - 1\n    print(a[i])\n    return 0\n}\n"))
+    print(rt_case("stridx", "int main() {\n    str s = \"abc\"\n    i64 i = 100\n    print(s[i])\n    return 0\n}\n"))
+    print(rt_case("ovf", "int main() {\n    i64 mn = -9223372036854775807 - 1\n    i64 m1 = 0 - 1\n    print(mn / m1)\n    return 0\n}\n"))
+    print(rt_case("catchdiv", "int main() {\n    try {\n        i64 a = 1\n        i64 z = 0\n        print(a / z)\n    } catch (str e) {\n        print(e)\n    }\n    print(\"survived\")\n    return 0\n}\n"))
+    print(rt_case("catchidx", "int main() {\n    try {\n        dyn i64[] a = [1]\n        print(a[5])\n    } catch (str e) {\n        print(e)\n    }\n    print(\"survived\")\n    return 0\n}\n"))
+    print(rt_case("throwstr", "int main() {\n    throw \"Boom\"\n    return 0\n}\n"))
+    print(rt_case("throwint", "int main() {\n    throw 42\n    return 0\n}\n"))
+    print(rt_case("valid", "int main() {\n    i64 a = 100\n    i64 b = 7\n    print(a / b)\n    print(a % b)\n    dyn i64[] arr = [10, 20, 30]\n    arr[1] = 99\n    print(arr[1])\n    str s = \"abc\"\n    print(s[1])\n    print(\"ok\")\n    return 0\n}\n"))
+    return 0
+}

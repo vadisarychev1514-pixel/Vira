@@ -1,0 +1,456 @@
+# Batch 8: UTF-8/bytes, iset, conversions.
+int main() {
+    dyn i64[] v1 = [255, 65, 128]
+    dyn i64[] v2 = [208, 159, 209, 128, 208, 184]
+    dyn i64[] v3 = [65, 66]
+    dyn i64[] v4 = [255]
+    dyn i64[] v5 = [195]
+    dyn i64[] v6 = [65]
+    dyn i64[] v7 = [255, 65]
+    dyn i64[] v8 = [226, 130]
+    dyn i64[] v9 = [65, 66, 67]
+    dyn i64[] v10 = [208, 159, 209, 128, 208, 184, 208, 178, 208, 181, 209, 130]
+    dyn i64[] v11 = [65, 240, 159, 152, 128, 66]
+    dyn i64[] v12 = [192, 128]
+    dyn i64[] v13 = []
+    dyn i64[] v14 = [237, 160, 128]
+    dyn i64[] v15 = [240, 159, 152, 128]
+    dyn i64[] v16 = [300, 65]
+    dyn i64[] v17 = [-1, 66]
+    dyn i64[] v18 = [300, 999]
+    dyn i64[] v19 = [1055, 1088, 1080, 1074, 1077, 1090]
+    dyn i64[] v20 = [65, -1, 66, 55296, 1114112]
+    dyn i64[] v21 = [128512]
+    dyn i64[] v22 = [3, 1, 3, 2, 1]
+    dyn i64[] v23 = [5, 5, 5]
+    dyn i64[] v24 = [-2, 7, -2, 0]
+    dyn i64[] v25 = [3, 1, 2]
+    dyn i64[] v26 = [2, 4]
+    dyn i64[] v27 = [5]
+    dyn i64[] v28 = [1, 1]
+    dyn i64[] v29 = [2, 4, 3]
+    dyn i64[] v30 = [1, 2]
+    dyn i64[] v31 = [3, 4]
+    dyn i64[] v32 = [1]
+    dyn i64[] v33 = [2]
+    dyn i64[] v34 = [1, 2, 3]
+    dyn i64[] v35 = [7, 7]
+    dyn i64[] v36 = [2, 1]
+    dyn i64[] v37 = [4]
+    dyn i64[] v38 = [5, 5]
+    dyn i64[] v39 = [1, 2, 2]
+    dyn i64[] v40 = [1, 3]
+    dyn i64[] v41 = [2, 3]
+    dyn i64[] v42 = [3, 1]
+    dyn i64[] v43 = [3, 1, 3]
+    dyn i64[] v44 = [-5]
+    dyn i64[] v45 = [0, 2, 5]
+    dyn i64[] v46 = [63]
+    dyn i64[] v47 = [-1]
+    dyn i64[] v48 = [1, 1, 3]
+    dyn i64[] v49 = [62]
+    dyn i64[] v50 = [1, 2, 3, 3]
+    dyn i64[] v51 = [-1, -1, 5]
+    dyn i64[] v52 = [-5, 5, 5]
+    dyn i64[] v53 = [5, 2, 9]
+    dyn i64[] v54 = [-7]
+    dyn i64[] v55 = [-7, -2]
+    dyn i64[] v56 = [10, 20]
+    dyn i64[] v57 = [7]
+    dyn i64[] v58 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    dyn i64[] v59 = [4, 1, 3, 2]
+    dyn i64[] v60 = [9]
+    dyn i64[] v61 = [0]
+    dyn i64[] v62 = [0, 1, 3]
+    dyn i64[] v63 = [0, 1, 2]
+    dyn i64[] v64 = [1, 3, 10]
+    dyn i64[] v65 = [4, 4, 6]
+    dyn i64[] v66 = [1, 5, 10, 3]
+    dyn i64[] v67 = [1, 5]
+    dyn i64[] v68 = [-3, 0, 4]
+    dyn i64[] v69 = [255, 1, 2]
+    dyn i64[] v70 = [0, 0]
+    dyn i64[] v71 = [5, 3]
+    dyn i64[] v72 = [255, 255]
+    dyn i64[] v73 = [255, 16, 0]
+    dyn i64[] v74 = [171, 205]
+    dyn i64[] v75 = [300, -1]
+    dyn i64[] v76 = [0, 255, 0, 65]
+    dyn i64[] v77 = [1, 1, 2, 255]
+    dyn i64[] v78 = [300, 1, 1]
+    dyn i64[] v79 = [2, 2, 1, 1]
+    dyn i64[] v80 = [5, 5, 5, 2]
+    dyn i64[] v81 = [300]
+    dyn i64[] v82 = [5, 5, 2]
+    dyn i64[] v83 = [2, 5, 1, 2]
+    dyn i64[] v84 = [0, 5]
+    dyn i64[] v85 = [1, 300]
+    dyn i64[] v86 = [2, 5, 9]
+    dyn i64[] v87 = [1, 2, 3, 4]
+    dyn i64[] v88 = [3]
+    dyn i64[] v89 = [0, 255, 65]
+    dyn i64[] v90 = [256]
+    print(utf8_is_valid_cp_i64(65))
+    print(utf8_is_valid_cp_i64(55296))
+    print(utf8_is_valid_cp_i64(-1))
+    print(utf8_is_valid_cp_i64(1114111))
+    print(utf8_is_valid_cp_i64(1114112))
+    print(utf8_bytes_len_cp_i64(65))
+    print(utf8_bytes_len_cp_i64(127))
+    print(utf8_bytes_len_cp_i64(128))
+    print(utf8_bytes_len_cp_i64(200))
+    print(utf8_bytes_len_cp_i64(2047))
+    print(utf8_bytes_len_cp_i64(2048))
+    print(utf8_bytes_len_cp_i64(1044))
+    print(utf8_bytes_len_cp_i64(65535))
+    print(utf8_bytes_len_cp_i64(65536))
+    print(utf8_bytes_len_cp_i64(128512))
+    print(utf8_bytes_len_cp_i64(-1))
+    print(utf8_bytes_len_cp_i64(55296))
+    print(utf8_bytes_len_cp_i64(1114112))
+    print(utf8_encode_cp_i64(65))
+    print(utf8_encode_cp_i64(200))
+    print(utf8_encode_cp_i64(1044))
+    print(utf8_encode_cp_i64(128512))
+    print(utf8_encode_cp_i64(-1))
+    print(utf8_encode_cp_i64(55296))
+    print(utf8_encode_cp_i64(1114112))
+    print(utf8_encode_cp_i64(1114111))
+    print(utf8_decode_len_at_i64(v2, 0))
+    print(utf8_decode_len_at_i64(v2, 2))
+    print(utf8_decode_len_at_i64(v3, 0))
+    print(utf8_decode_len_at_i64(v4, 0))
+    print(utf8_decode_len_at_i64(v5, 0))
+    print(utf8_decode_len_at_i64(v6, 5))
+    print(utf8_decode_len_at_i64(v6, -1))
+    print(utf8_decode_at_i64(v2, 0))
+    print(utf8_decode_at_i64(v2, 2))
+    print(utf8_decode_at_i64(v3, 1))
+    print(utf8_decode_at_i64(v7, 0))
+    print(utf8_decode_at_i64(v8, 0))
+    print(utf8_decode_at_i64(v6, 9))
+    print(utf8_codepoints_i64(v9))
+    print(utf8_codepoints_i64(v10))
+    print(utf8_codepoints_i64(v11))
+    print(utf8_codepoints_i64(v1))
+    print(utf8_codepoints_i64(v12))
+    print(utf8_codepoints_i64(v8))
+    print(utf8_codepoints_i64(v13))
+    print(utf8_codepoints_i64(v14))
+    print(utf8_codepoints_i64(v15))
+    print(utf8_codepoints_i64(v16))
+    print(utf8_codepoints_i64(v17))
+    print(str_to_bytes_i64("ABC"))
+    print(str_to_bytes_i64("Привет"))
+    print(str_to_bytes_i64(""))
+    print(str_to_bytes_i64("A😀B"))
+    print(str_utf8_from_bytes_i64(v10))
+    print(str_utf8_from_bytes_i64(v3))
+    print(str_to_bytes_i64(str_utf8_from_bytes_i64(v18)))
+    print(str_to_bytes_i64(str_utf8_from_bytes_i64(v7)))
+    print(str_utf8_codepoints_i64("Привет"))
+    print(str_utf8_codepoints_i64("A😀B"))
+    print(str_utf8_codepoints_i64(""))
+    print(str_utf8_codepoints_i64(str_utf8_from_bytes_i64(v1)))
+    print(codepoints_to_utf8_str_i64(v19))
+    print(codepoints_to_utf8_str_i64(v20))
+    print(codepoints_to_utf8_str_i64(v21))
+    print(codepoints_to_utf8_str_i64(v13))
+    print(str_utf8_char_count_i64("Привет"))
+    print(str_utf8_char_count_i64("ABC"))
+    print(str_utf8_char_count_i64("A😀B"))
+    print(str_utf8_char_count_i64(""))
+    print(str_utf8_char_count_i64(str_utf8_from_bytes_i64(v1)))
+    print(str_utf8_is_valid_i64("Привет"))
+    print(str_utf8_is_valid_i64(""))
+    print(str_utf8_is_valid_i64(str_utf8_from_bytes_i64(v1)))
+    print(str_utf8_is_valid_i64("A😀B"))
+    print(str_utf8_nth_cp_i64("Привет", 0))
+    print(str_utf8_nth_cp_i64("Привет", 5))
+    print(str_utf8_nth_cp_i64("Привет", 99))
+    print(str_utf8_nth_cp_i64("Привет", -1))
+    print(str_utf8_nth_cp_i64("A😀B", 1))
+    print(str_utf8_byte_offset_of_char_i64("Привет", 0))
+    print(str_utf8_byte_offset_of_char_i64("Привет", 1))
+    print(str_utf8_byte_offset_of_char_i64("A😀B", 2))
+    print(str_utf8_byte_offset_of_char_i64("Привет", 6))
+    print(str_utf8_byte_offset_of_char_i64("Привет", -1))
+    print(str_utf8_slice_i64("Привет", 1, 3))
+    print(str_utf8_slice_i64("ABCDEF", 2, 4))
+    print(str_utf8_slice_i64("ABC", -5, 99))
+    print(str_utf8_slice_i64("ABC", 2, 2))
+    print(str_to_bytes_i64(str_utf8_slice_i64(str_utf8_from_bytes_i64(v1), 0, 2)))
+    print(str_utf8_reverse_i64("Привет"))
+    print(str_utf8_reverse_i64("ABC"))
+    print(str_utf8_reverse_i64("A😀B"))
+    print(str_utf8_reverse_i64(""))
+    print(str_utf8_reverse_i64(str_utf8_from_bytes_i64(v1)))
+    print(str_utf8_take_i64("Привет", 2))
+    print(str_utf8_take_i64("ABCDEF", 0))
+    print(str_utf8_take_i64("ABC", 99))
+    print(str_utf8_take_i64("ABC", -3))
+    print(str_to_bytes_i64(str_utf8_take_i64(str_utf8_from_bytes_i64(v1), 2)))
+    print(str_utf8_drop_i64("Привет", 2))
+    print(str_utf8_drop_i64("ABC", 0))
+    print(str_utf8_drop_i64("ABC", 99))
+    print(str_utf8_drop_i64("A😀B", -2))
+    print(str_to_bytes_i64(str_utf8_drop_i64(str_utf8_from_bytes_i64(v1), 1)))
+    print(str_utf8_take_last_i64("Привет", 2))
+    print(str_utf8_take_last_i64("ABC", 0))
+    print(str_utf8_take_last_i64("A😀B", 99))
+    print(str_utf8_take_last_i64("ABC", -1))
+    print(str_utf8_drop_last_i64("Привет", 2))
+    print(str_utf8_drop_last_i64("ABC", 0))
+    print(str_utf8_drop_last_i64("ABC", 99))
+    print(str_utf8_drop_last_i64("A😀B", -5))
+    print(str_utf8_index_of_cp_i64("Привет", 1090))
+    print(str_utf8_index_of_cp_i64("Привет", 120))
+    print(str_utf8_index_of_cp_i64("A😀B", 128512))
+    print(str_utf8_index_of_cp_i64(str_utf8_from_bytes_i64(v1), -1))
+    print(str_utf8_last_index_of_cp_i64("ABAB", 65))
+    print(str_utf8_last_index_of_cp_i64("ABAB", 120))
+    print(str_utf8_last_index_of_cp_i64("ПриП", 1055))
+    print(str_utf8_last_index_of_cp_i64(str_utf8_from_bytes_i64(v1), -1))
+    print(str_utf8_chars_i64("При"))
+    print(str_utf8_chars_i64(""))
+    print(str_utf8_chars_i64("A😀"))
+    print(iset_normalize_copy_i64(v22))
+    print(iset_normalize_copy_i64(v13))
+    print(iset_normalize_copy_i64(v23))
+    print(iset_normalize_copy_i64(v24))
+    print(iset_union_copy_i64(v25, v26))
+    print(iset_union_copy_i64(v13, v27))
+    print(iset_union_copy_i64(v28, v13))
+    print(iset_intersect_copy_i64(v25, v29))
+    print(iset_intersect_copy_i64(v30, v31))
+    print(iset_intersect_copy_i64(v13, v32))
+    print(iset_diff_copy_i64(v25, v33))
+    print(iset_diff_copy_i64(v30, v30))
+    print(iset_diff_copy_i64(v13, v32))
+    print(iset_symdiff_copy_i64(v34, v31))
+    print(iset_symdiff_copy_i64(v28, v32))
+    print(iset_symdiff_copy_i64(v13, v35))
+    print(iset_subset_i64(v36, v34))
+    print(iset_subset_i64(v37, v30))
+    print(iset_subset_i64(v13, v13))
+    print(iset_superset_i64(v34, v36))
+    print(iset_superset_i64(v32, v30))
+    print(iset_superset_i64(v38, v27))
+    print(iset_equals_i64(v39, v36))
+    print(iset_equals_i64(v30, v40))
+    print(iset_equals_i64(v13, v13))
+    print(iset_disjoint_i64(v30, v31))
+    print(iset_disjoint_i64(v30, v41))
+    print(iset_disjoint_i64(v13, v32))
+    print(iset_insert_copy_i64(v42, 2))
+    print(iset_insert_copy_i64(v42, 1))
+    print(iset_insert_copy_i64(v13, 5))
+    print(iset_remove_copy_i64(v25, 1))
+    print(iset_remove_copy_i64(v42, 9))
+    print(iset_remove_copy_i64(v38, 5))
+    print(iset_toggle_copy_i64(v34, 2))
+    print(iset_toggle_copy_i64(v34, 4))
+    print(iset_toggle_copy_i64(v13, 7))
+    print(iset_contains_i64(v43, 3))
+    print(iset_contains_i64(v42, 9))
+    print(iset_contains_i64(v13, 0))
+    print(iset_contains_i64(v44, -5))
+    print(iset_from_range_i64(2, 5))
+    print(iset_from_range_i64(5, 2))
+    print(iset_from_range_i64(3, 3))
+    print(iset_from_range_i64(-2, 1))
+    print(iset_to_bitmask_i64(v45))
+    print(iset_to_bitmask_i64(v13))
+    print(iset_to_bitmask_i64(v46))
+    print(iset_to_bitmask_i64(v47))
+    print(iset_to_bitmask_i64(v48))
+    print(iset_to_bitmask_i64(v49))
+    print(iset_from_bitmask_i64(37))
+    print(iset_from_bitmask_i64(0))
+    print(iset_from_bitmask_i64(-5))
+    print(iset_from_bitmask_i64(4611686018427387904))
+    print(iset_from_bitmask_i64(3))
+    print(iset_complement_copy_i64(v33, v50))
+    print(iset_complement_copy_i64(v34, v30))
+    print(iset_complement_copy_i64(v13, v42))
+    print(iset_cardinality_i64(v43))
+    print(iset_cardinality_i64(v13))
+    print(iset_cardinality_i64(v51))
+    print(iset_sum_i64(v43))
+    print(iset_sum_i64(v13))
+    print(iset_sum_i64(v52))
+    print(iset_min_i64(v53))
+    print(iset_min_i64(v13))
+    print(iset_min_i64(v54))
+    print(iset_max_i64(v53))
+    print(iset_max_i64(v13))
+    print(iset_max_i64(v55))
+    print(iset_cartesian_flat_i64(v36, v56))
+    print(iset_cartesian_flat_i64(v13, v32))
+    print(iset_cartesian_flat_i64(v32, v13))
+    print(iset_cartesian_flat_i64(v38, v57))
+    print(iset_powerset_flat_i64(v13))
+    print(iset_powerset_flat_i64(v36))
+    print(iset_powerset_flat_i64(v27))
+    print(iset_powerset_flat_i64(v35))
+    print(iset_powerset_flat_i64(v58))
+    print(iset_median_i64(v25))
+    print(iset_median_i64(v59))
+    print(iset_median_i64(v13))
+    print(iset_median_i64(v60))
+    print(iset_is_empty_i64(v13))
+    print(iset_is_empty_i64(v28))
+    print(iset_is_empty_i64(v61))
+    print(iset_count_missing_i64(v40, 0, 4))
+    print(iset_count_missing_i64(v32, 5, 2))
+    print(iset_count_missing_i64(v34, 1, 3))
+    print(iset_count_missing_i64(v13, -2, 0))
+    print(iset_smallest_missing_nonneg_i64(v30))
+    print(iset_smallest_missing_nonneg_i64(v62))
+    print(iset_smallest_missing_nonneg_i64(v13))
+    print(iset_smallest_missing_nonneg_i64(v63))
+    print(iset_largest_gap_i64(v64))
+    print(iset_largest_gap_i64(v27))
+    print(iset_largest_gap_i64(v13))
+    print(iset_largest_gap_i64(v65))
+    print(iset_sum_between_i64(v66, 2, 6))
+    print(iset_sum_between_i64(v67, 6, 2))
+    print(iset_sum_between_i64(v13, 0, 9))
+    print(iset_sum_between_i64(v68, -5, 0))
+    print(int_to_binary_str_i64(5))
+    print(int_to_binary_str_i64(0))
+    print(int_to_binary_str_i64(-3))
+    print(int_to_binary_str_i64(8))
+    print(int_to_octal_str_i64(8))
+    print(int_to_octal_str_i64(-9))
+    print(int_to_octal_str_i64(0))
+    print(int_to_octal_str_i64(64))
+    print(int_to_hex_str_i64(255))
+    print(int_to_hex_str_i64(16))
+    print(int_to_hex_str_i64(-255))
+    print(int_to_hex_str_i64(0))
+    print(parse_binary_str_i64("101"))
+    print(parse_binary_str_i64("-101"))
+    print(parse_binary_str_i64("102"))
+    print(parse_binary_str_i64(""))
+    print(parse_binary_str_i64(" 101"))
+    print(parse_binary_str_i64("0"))
+    print(parse_binary_str_i64("+111"))
+    print(parse_octal_str_i64("17"))
+    print(parse_octal_str_i64("8"))
+    print(parse_octal_str_i64("-10"))
+    print(parse_octal_str_i64(""))
+    print(parse_octal_str_i64("777"))
+    print(parse_hex_str_i64("ff"))
+    print(parse_hex_str_i64("FF"))
+    print(parse_hex_str_i64("-a"))
+    print(parse_hex_str_i64("g"))
+    print(parse_hex_str_i64(""))
+    print(parse_hex_str_i64("+10"))
+    print(parse_hex_str_i64("dead"))
+    print(parse_bool_str_i32("true"))
+    print(parse_bool_str_i32("yes"))
+    print(parse_bool_str_i32("1"))
+    print(parse_bool_str_i32("false"))
+    print(parse_bool_str_i32("no"))
+    print(parse_bool_str_i32("0"))
+    print(parse_bool_str_i32("True"))
+    print(parse_bool_str_i32(""))
+    print(parse_bool_str_i32("maybe"))
+    print(parse_bool_str_i32("TRUE"))
+    print(str_parse_grouped_int_i64("1_000_000"))
+    print(str_parse_grouped_int_i64("1_000"))
+    print(str_parse_grouped_int_i64("-1_234"))
+    print(str_parse_grouped_int_i64("abc"))
+    print(str_parse_grouped_int_i64("_"))
+    print(str_parse_grouped_int_i64("1__2"))
+    print(str_parse_grouped_int_i64(""))
+    print(str_parse_grouped_int_i64("42"))
+    print(str_parse_grouped_int_i64("+1_2"))
+    print(bytes_sum_i64(v69))
+    print(bytes_sum_i64(v13))
+    print(bytes_sum_i64(v70))
+    print(bytes_xor_all_i64(v71))
+    print(bytes_xor_all_i64(v13))
+    print(bytes_xor_all_i64(v72))
+    print(bytes_to_hex_str_i64(v73))
+    print(bytes_to_hex_str_i64(v74))
+    print(bytes_to_hex_str_i64(v13))
+    print(bytes_to_hex_str_i64(v75))
+    print(bytes_from_hex_str_i64("ff10"))
+    print(bytes_from_hex_str_i64("FF"))
+    print(bytes_from_hex_str_i64("f"))
+    print(bytes_from_hex_str_i64("gg"))
+    print(bytes_from_hex_str_i64(""))
+    print(bytes_from_hex_str_i64("0a"))
+    print(bytes_from_hex_str_i64("00ff"))
+    print(bytes_histogram_i64(v76))
+    print(bytes_histogram_i64(v13))
+    print(bytes_count_distinct_i64(v77))
+    print(bytes_count_distinct_i64(v13))
+    print(bytes_count_distinct_i64(v78))
+    print(bytes_most_frequent_i64(v79))
+    print(bytes_most_frequent_i64(v13))
+    print(bytes_most_frequent_i64(v80))
+    print(bytes_most_frequent_i64(v81))
+    print(bytes_rle_encode_i64(v82))
+    print(bytes_rle_encode_i64(v13))
+    print(bytes_rle_encode_i64(v57))
+    print(bytes_rle_encode_i64(v81))
+    print(bytes_rle_decode_i64(v83))
+    print(bytes_rle_decode_i64(v13))
+    print(bytes_rle_decode_i64(v84))
+    print(bytes_rle_decode_i64(v85))
+    print(bytes_rle_decode_i64(v32))
+    print(bytes_rle_decode_i64(v86))
+    print(bytes_rotate_left_copy_i64(v87, 1))
+    print(bytes_rotate_left_copy_i64(v87, 4))
+    print(bytes_rotate_left_copy_i64(v87, -1))
+    print(bytes_rotate_left_copy_i64(v13, 3))
+    print(bytes_rotate_left_copy_i64(v87, 6))
+    print(bytes_rotate_right_copy_i64(v87, 1))
+    print(bytes_rotate_right_copy_i64(v87, -1))
+    print(bytes_rotate_right_copy_i64(v13, 2))
+    print(bytes_rotate_right_copy_i64(v87, 6))
+    print(bytes_reverse_copy_i64(v34))
+    print(bytes_reverse_copy_i64(v13))
+    print(bytes_reverse_copy_i64(v60))
+    print(bytes_count_byte_i64(v82, 5))
+    print(bytes_count_byte_i64(v82, 9))
+    print(bytes_count_byte_i64(v13, 5))
+    print(bytes_index_of_i64(v82, 2))
+    print(bytes_index_of_i64(v82, 9))
+    print(bytes_index_of_i64(v13, 5))
+    print(bytes_last_index_of_i64(v82, 5))
+    print(bytes_last_index_of_i64(v82, 9))
+    print(bytes_last_index_of_i64(v13, 2))
+    print(bytes_take_i64(v87, 2))
+    print(bytes_take_i64(v87, 0))
+    print(bytes_take_i64(v30, 99))
+    print(bytes_take_i64(v30, -1))
+    print(bytes_drop_i64(v87, 2))
+    print(bytes_drop_i64(v87, 0))
+    print(bytes_drop_i64(v30, 99))
+    print(bytes_drop_i64(v30, -1))
+    print(bytes_take_last_i64(v87, 2))
+    print(bytes_take_last_i64(v87, 0))
+    print(bytes_take_last_i64(v30, 99))
+    print(bytes_take_last_i64(v30, -1))
+    print(bytes_drop_last_i64(v87, 2))
+    print(bytes_drop_last_i64(v87, 0))
+    print(bytes_drop_last_i64(v30, 99))
+    print(bytes_drop_last_i64(v30, -1))
+    print(bytes_concat_i64(v30, v88))
+    print(bytes_concat_i64(v13, v27))
+    print(bytes_concat_i64(v27, v13))
+    print(bytes_slice_i64(v87, 1, 3))
+    print(bytes_slice_i64(v87, -2, 99))
+    print(bytes_slice_i64(v30, 2, 2))
+    print(bytes_slice_i64(v34, 3, 1))
+    print(bytes_slice_i64(v13, 0, 5))
+    print(bytes_is_valid_i64(v89))
+    print(bytes_is_valid_i64(v90))
+    print(bytes_is_valid_i64(v13))
+    print(bytes_is_valid_i64(v47))
+    return 0
+}

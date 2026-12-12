@@ -1,0 +1,54 @@
+# Регламент VA-кодов (3-значная схема): типы, вызовы, операторы, дубли.
+# Каждый кейс — отдельная программа через ./lang check, печатаем первый VA-код.
+
+str va_case(str tag, str src) {
+    str sp = "/tmp/va68_" + tag + ".va"
+    str op = "/tmp/va68_" + tag + ".out"
+    file_write(sp, src)
+    str bin = "./lang"
+    if (len(file_read(bin)) == 0) { bin = "lang" }
+    i32 rrc = sys_exec("\"" + bin + "\" check \"" + sp + "\" > \"" + op + "\" 2>&1")
+    i32 code = rrc / 256
+    if (code == 0 && rrc != 0) { code = rrc }
+    str out = file_read(op)
+    dyn str[] lines = str_split(out, "\n")
+    str found = "none"
+    i32 i = 0
+    while (i < len(lines)) {
+        str ln = lines[i]
+        if (len(ln) > 5 && ln[0] == 86 && ln[1] == 65 && ln[5] == 58) {
+            found = str_sub(ln, 0, 5)
+            break
+        }
+        i++
+    }
+    remove_file(sp)
+    remove_file(op)
+    return tag + " " + found + " rc=" + str_from_i64(code)
+}
+
+int main() {
+    print(va_case("decl", "i32 main() { i32 a = \"hi\"; return a }\n"))
+    print(va_case("ret", "i32 main() { return \"hi\" }\n"))
+    print(va_case("ufn", "i32 main() { nosuchfn(1); return 0 }\n"))
+    print(va_case("brk", "i32 main() { break; return 0 }\n"))
+    print(va_case("uty", "i32 f(Foo a) { return 1 }\ni32 main() { return f(0) }\n"))
+    print(va_case("fld", "struct S { i32 x }\ni32 main() { S s; return s.y }\n"))
+    print(va_case("vret", "void g() { return 5 }\ni32 main() { g(); return 0 }\n"))
+    print(va_case("bret", "i32 g() { return; }\ni32 main() { return g() }\n"))
+    print(va_case("many", "i32 f(i32 a) { return a }\ni32 main() { return f(1, 2) }\n"))
+    print(va_case("few", "i32 f(i32 a, i32 b) { return a }\ni32 main() { return f(1) }\n"))
+    print(va_case("dupcls", "struct S { i32 x }\nstruct S { i32 y }\ni32 main() { return 0 }\n"))
+    print(va_case("shift", "i32 main() { return 1 << 100 }\n"))
+    print(va_case("asgn", "i32 main() { 1 = 2; return 0 }\n"))
+    print(va_case("lenint", "i32 main() { i32 a = 5; return len(a) }\n"))
+    print(va_case("dupvar", "i32 main() { i32 a = 1; i32 a = 2; return a }\n"))
+    print(va_case("empty", "i32 main() { i32 a =; return a }\n"))
+    print(va_case("badch", "i32 main() { return $ }\n"))
+    print(va_case("biglit", "i32 main() { return 999999999999999999999999999999999999999999 }\n"))
+    print(va_case("imp", "import nosuchmod_xyz\ni32 main() { return 0 }\n"))
+    print(va_case("idx", "i32 main() { i32 a = 5; return a[0] }\n"))
+    print(va_case("meth", "struct S { i32 x }\ni32 main() { S s; return s.foo() }\n"))
+    print(va_case("callv", "i32 main() { i32 x = 1; return x() }\n"))
+    return 0
+}

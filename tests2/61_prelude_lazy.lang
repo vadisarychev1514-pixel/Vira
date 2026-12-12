@@ -1,0 +1,17 @@
+# Ленивая прелюдия: библиотеки runtime/prelude/, драйвер подмешивает только
+# используемые функции с транзитивными зависимостями (frac_* -> gcd2_i64,
+# stats_* -> i64arr_sorted_copy, date_*_iso -> parse/format/weekday,
+# str_* -> str_extract_ints_i64, graph_* — своя библиотека).
+int main() {
+    dyn i64[] f1 = frac_make_i64(1, 2)
+    dyn i64[] f2 = frac_make_i64(1, 3)
+    print(frac_add_i64(f1, f2))
+    dyn i64[] a = [1, 1, 2, 2]
+    print(stats_entropy_bits_x1000_i64(a))
+    print(str_sum_ints_i64("a12b-3c45"))
+    print(date_add_business_days_iso("2024-01-05", 1))
+    dyn i64[] g = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
+    print(graph_bfs_path_i64(g, 4, 0, 3))
+    print("lazy ok")
+    return 0
+}

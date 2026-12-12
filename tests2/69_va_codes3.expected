@@ -1,0 +1,13 @@
+pvoid VA307 rc=1 
+pstruct VA315 rc=1 
+uneg VA311 rc=1 
+mainp VA412 rc=1 
+retdyn rc=0 out=[3 |] err=[] 
+clear2 rc=0 out=[0 |] err=[] 
+divmin rc=1 out=[] err=[RuntimeError: VA415: ArithmeticOverflow|] 
+shiftvar rc=1 out=[] err=[RuntimeError: VA418: ShiftOutOfRange|] 
+popempty rc=1 out=[] err=[RuntimeError: VA501: PopFromEmptyArray|] 
+ovfi32 rc=0 out=[2147483648 |] err=[] 
+bigf rc=0 out=[1e+300 |] err=[] 
+u8p rc=0 out=[300 |] err=[] 
+decmod rc=0 out=[1||] err=[] 

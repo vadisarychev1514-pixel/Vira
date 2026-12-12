@@ -1,0 +1,32 @@
+# 17: mall/clear, stackalloc, scope-аллокация в цикле
+
+int main() {
+    heap i32* buf = mall(i32, 5)
+    for i in range(5) {
+        buf[i] = i * i
+    }
+    i32 s = 0
+    for i in range(5) {
+        s += buf[i]
+    }
+    print(s)
+    clear(buf)
+
+    i32* st = stackalloc i32(3)
+    st[0] = 1
+    st[1] = 2
+    st[2] = 3
+    print(st[0] + st[1] + st[2])
+
+    i32 total = 0
+    for i in range(200) {
+        scope heap i32* tmp = mall(i32, 4)
+        tmp[0] = i
+        total += tmp[0]
+    }
+    print(total)
+
+    if (s != 30) { return 1 }
+    if (total != 19900) { return 2 }
+    return 0
+}

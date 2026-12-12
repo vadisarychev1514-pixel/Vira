@@ -1,0 +1,61 @@
+# 78: array-literal как аргумент вызова — plain fn с dyn i64[]/i32[]/str[],
+# конструктор, метод, квалифицированный вызов модуля и print([...]).
+# sum32 — регрессия на hint fn_p_ety для dyn i32[]-параметра: литерал обязан
+# строиться как i32[], иначе сумма врёт. Ожидания — корректные значения.
+
+import "std/scalar.va";
+
+i64 sum64(dyn i64[] a) {
+    i64 s = 0
+    i64 i = 0
+    while (i < len(a)) { s += a[i]; i++ }
+    return s
+}
+
+i64 sum32(dyn i32[] a) {
+    i64 s = 0
+    i64 i = 0
+    while (i < len(a)) { s += a[i]; i++ }
+    return s
+}
+
+str first(dyn str[] a) {
+    if (len(a) == 0) { return "" }
+    return a[0]
+}
+
+class Bag {
+    dyn i64[] xs
+    Bag(dyn i64[] v) {
+        this.xs = v
+    }
+    i64 tot(dyn i64[] v) {
+        i64 s = 0
+        i64 i = 0
+        while (i < len(v)) { s += v[i]; i++ }
+        return s
+    }
+}
+
+int main() {
+    print(sum64([10, 20, 30]))
+    print(sum64([]))
+    print(sum32([1, 2, 3, 4]))
+    print(sum32([]))
+    print(first(["aa", "bb"]))
+    Bag bag = new Bag([5, 6, 7])
+    print(len(bag.xs))
+    print(bag.xs)
+    print(bag.tot([1, 2, 3]))
+    print(scalar.gcd_arr_i64([24, 36, 60]))
+    print([9, 8])
+    if (sum64([10, 20, 30]) != 60) { return 1 }
+    if (sum64([]) != 0) { return 2 }
+    if (sum32([1, 2, 3, 4]) != 10) { return 3 }
+    if (sum32([]) != 0) { return 4 }
+    if (first(["aa", "bb"]) != "aa") { return 5 }
+    if (len(bag.xs) != 3) { return 6 }
+    if (bag.tot([1, 2, 3]) != 6) { return 7 }
+    if (scalar.gcd_arr_i64([24, 36, 60]) != 12) { return 8 }
+    return 0
+}

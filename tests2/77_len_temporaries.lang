@@ -1,0 +1,47 @@
+# 77: len() от временных значений — квалифицированный вызов модуля,
+# 2d-индексация a[1], str_split(...), метод, возвращающий dyn-массив.
+# len() таких выражений раньше читал не тот слот и падал/врал.
+# Все значения ниже — по семантике, сверены вручную.
+
+import "std/frac.va";
+
+class Box {
+    dyn i64[] items
+    Box() {
+        dyn i64[] a = [7, 8, 9]
+        this.items = a
+    }
+    dyn i64[] get_items() {
+        return this.items
+    }
+}
+
+dyn i64[] make_dyn() {
+    dyn i64[] a = [40, 2]
+    return a
+}
+
+int main() {
+    print(len(frac.frac_make_i64(3, 7)))
+    dyn i64[][] a = [[1, 2], [3, 4, 5]]
+    print(len(a))
+    print(len(a[1]))
+    print(len(str_split("a,b,c", ",")))
+    Box b = new Box()
+    print(len(b.get_items()))
+    print(len(b.items))
+    print(b.get_items()[1])
+    print(len("world!"))
+    print(len(str_from_i64(12345)))
+    print(len(make_dyn()))
+    print(make_dyn()[0])
+    if (len(frac.frac_make_i64(3, 7)) != 2) { return 1 }
+    if (len(a) != 2 || len(a[1]) != 3) { return 2 }
+    if (len(str_split("a,b,c", ",")) != 3) { return 3 }
+    if (len(b.get_items()) != 3 || len(b.items) != 3) { return 4 }
+    if (b.get_items()[1] != 8) { return 5 }
+    if (len("world!") != 6) { return 6 }
+    if (len(str_from_i64(12345)) != 5) { return 7 }
+    if (len(make_dyn()) != 2) { return 8 }
+    return 0
+}

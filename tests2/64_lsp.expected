@@ -1,0 +1,12 @@
+exit-ok 1
+caps-hover 1
+caps-symbols 1
+trace-ready 1
+trace-check 1
+diag-code 1
+diag-line 1
+diag-msg 1
+hover-sig 1
+compl-builtin 1
+compl-prelude 1
+compl-keyword 1

@@ -1,0 +1,45 @@
+# Сырой i8* (mall) индексируется без strlen-проверки (C-семантика, иначе
+# O(n^2) на каждом доступе), а str по-прежнему проверяется: выход за
+# длину -> RuntimeError VA414, индекс == len читает терминальный \0.
+
+str flat(str p) {
+    str op = p + "f.txt"
+    sys_exec("tr '\\n' '|' < \"" + p + "\" > \"" + op + "\"")
+    str r = file_read(op)
+    remove_file(p)
+    remove_file(op)
+    return r
+}
+
+str rt_case(str tag, str src) {
+    str sp = "/tmp/rt73_" + tag + ".va"
+    str bp = "/tmp/rt73_" + tag + ".bin"
+    str op = "/tmp/rt73_" + tag + ".out"
+    str ep = "/tmp/rt73_" + tag + ".err"
+    str lp = "/tmp/rt73_" + tag + ".log"
+    file_write(sp, src)
+    str bin = "./lang"
+    if (len(file_read(bin)) == 0) { bin = "lang" }
+    i32 brc = sys_exec("\"" + bin + "\" build \"" + sp + "\" -o \"" + bp + "\" > \"" + lp + "\" 2>&1")
+    if (brc != 0) {
+        remove_file(sp)
+        remove_file(lp)
+        return tag + " buildfail"
+    }
+    i32 rrc = sys_exec("\"" + bp + "\" > \"" + op + "\" 2> \"" + ep + "\"")
+    i32 code = rrc / 256
+    if (code == 0 && rrc != 0) { code = rrc }
+    str so = flat(op)
+    str se = flat(ep)
+    remove_file(sp)
+    remove_file(bp)
+    remove_file(lp)
+    return tag + " rc=" + str_from_i64(code) + " out=[" + so + "] err=[" + se + "]"
+}
+
+int main() {
+    print(rt_case("rawloop", "int main() { i8* a = mall(i8, 100000)\n i64 i = 0\n i64 s = 0\n while (i < 100000) { a[i] = 1; i++ }\n i = 0\n while (i < 100000) { s += a[i]; i++ }\n print(s)\n return 0 }\n"))
+    print(rt_case("stroob", "int main() { str s = \"ab\"\n print(s[5])\n return 0 }\n"))
+    print(rt_case("strnul", "int main() { str s = \"ab\"\n print(s[2])\n print(s[0])\n return 0 }\n"))
+    return 0
+}

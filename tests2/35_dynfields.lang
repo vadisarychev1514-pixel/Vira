@@ -1,0 +1,48 @@
+class Stack {
+    dyn i32[] data;
+    list items;
+    fix i32[3] buf;
+    void push_val(i32 v) { push(data, v) }
+    i32 pop_val() { return pop(data) }
+    i32 size() { return len(data) }
+    void set_buf(i32 i, i32 v) { buf[i] = v }
+}
+class Bag {
+    dyn i32[] data;
+    Bag() { data = [7, 8, 9] }
+    i32 total() { return arr_sum(data) }
+}
+record Box(i32 id) {
+    dyn i32[] vals;
+}
+int main() {
+    Stack st
+    st.push_val(10)
+    st.push_val(20)
+    print(st.size(), st.pop_val(), st.pop_val())
+    st.push_val(10)
+    st.push_val(20)
+    print(arr_sum(st.data), len(st.data))
+    push(st.data, 30)
+    print(len(st.data), st.data[2])
+    st.data[1] = 99
+    print(st.data[0], st.data[1])
+    resize(st.data, 5)
+    print(len(st.data), st.data[4])
+    print(st.data.where(x => x > 15).sum())
+    st.set_buf(1, 7)
+    print(st.buf[1])
+    push(st.items, 3)
+    push(st.items, 4)
+    print(len(st.items), st.items[1])
+    Bag b = Bag()
+    print(len(b.data), b.data[1], b.total())
+    dyn i32[] a
+    a = [7, 8, 9]
+    print(len(a), a[1], arr_sum(a))
+    Box bx = new Box(3)
+    print(bx.id, len(bx.vals))
+    push(bx.vals, 12)
+    print(len(bx.vals), bx.vals[0])
+    return 0
+}

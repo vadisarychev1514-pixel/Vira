@@ -1,0 +1,40 @@
+# 22: defer, лямбды в var, Result с оператором ?
+
+Result<i32, str> safe_mod(i32 a, i32 b) {
+    if (b == 0) { return Err("mod zero") }
+    return Ok(a % b)
+}
+
+Result<i32, str> chain(i32 x) {
+    i32 v = safe_mod(100, x)?
+    return Ok(v + 1)
+}
+
+i32 with_defer() {
+    defer print("deferred")
+    print("in-func")
+    return 9
+}
+
+int main() {
+    i32 r = with_defer()
+    print(r)
+
+    var inc = x => x + 1
+    var mul = (a, b) => a * b
+    print(inc(41), mul(6, 7))
+
+    var ok1 = safe_mod(17, 5)
+    print(ok1.is_ok(), ok1.unwrap())
+    var bad = safe_mod(1, 0)
+    print(bad.is_err(), bad.unwrap_or(-9), bad.unwrap_err())
+
+    var ch = chain(7)
+    print(ch.unwrap())
+    var chbad = chain(0)
+    print(chbad.is_err())
+
+    if (r != 9) { return 1 }
+    if (inc(1) != 2) { return 2 }
+    return 0
+}

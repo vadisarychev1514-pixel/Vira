@@ -1,0 +1,37 @@
+# Регрессия нативного генератора ноутбука tools/gen_ipynb.lang (без Python):
+# собирает генератор самим ./lang, гоняет его на маленьком markdown,
+# проверяет nbformat-ма маркеры, фактический вывод и отсутствие
+# служебных vira:output маркеров в готовом .ipynb.
+int main() {
+    str lang = ""
+    str pfx = ""
+    if (len(file_read("lang")) > 0) { lang = "./lang"; pfx = "" }
+    elif (len(file_read("../lang")) > 0) { lang = "../lang"; pfx = "../" }
+    elif (len(file_read("../../lang")) > 0) { lang = "../../lang"; pfx = "../../" }
+    if (len(lang) == 0) { print("no lang binary"); return 1 }
+    str md = "vira_ipynb_test_tmp.md"
+    str ip = "vira_ipynb_test_tmp.ipynb"
+    str gen = "vira_ipynb_test_gen"
+    str log = "vira_ipynb_test_log.txt"
+    str doc = "# T\n\n```lang\nint main() {\n    print(\"Hello\", 40 + 2)\n    return 0\n}\n```\n<!-- vira:output -->\n```\nSTALE\n```\n<!-- /vira:output -->\n\nend\n"
+    file_write(md, doc)
+    i32 brc = sys_exec(lang + " build " + pfx + "tools/gen_ipynb.lang -o " + gen + " > " + log + " 2>&1")
+    if (brc != 0) { print("gen build rc", brc); print(file_read(log)); return 1 }
+    i32 rc = sys_exec("./" + gen + " " + md + " " + ip + " " + lang + " > " + log + " 2>&1")
+    if (rc != 0) { print("gen run rc", rc); print(file_read(log)); return 1 }
+    str nb = file_read(ip)
+    if (len(nb) == 0) { print("empty ipynb"); return 1 }
+    if (str_find(nb, "\"nbformat\": 4") < 0) { print("no nbformat 4"); print(nb); return 1 }
+    if (str_find(nb, "\"cell_type\": \"code\"") < 0) { print("no code cell"); print(nb); return 1 }
+    if (str_find(nb, "\"execution_count\": 1") < 0) { print("no execution_count"); print(nb); return 1 }
+    if (str_find(nb, "Hello 42") < 0) { print("no executed output"); print(nb); return 1 }
+    if (str_find(nb, "STALE") >= 0) { print("stale marker output leaked"); print(nb); return 1 }
+    if (str_find(nb, "vira:output") >= 0) { print("output marker leaked"); print(nb); return 1 }
+    remove_file(md)
+    remove_file(ip)
+    remove_file(gen)
+    remove_file(log)
+    sys_exec("rm -rf .vira_ipynb_tmp")
+    print("IPYNB_OK")
+    return 0
+}

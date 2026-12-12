@@ -1,0 +1,83 @@
+# Регламент VA-кодов и print/overflow (волна 3.5): VA307 print(void),
+# VA315 print(struct), VA311 unary '-' на str, VA412 main с параметрами
+# (через ./lang check); runtime: return [..] из dyn-функции, двойной
+# clear(dyn), INT_MIN/-1 -> VA415, динамический сдвиг -> VA418,
+# pop из пустого -> VA501, промоушн-переполнение i32, print(1e300), u8.
+
+str va_case(str tag, str src) {
+    str sp = "/tmp/va69_" + tag + ".va"
+    str op = "/tmp/va69_" + tag + ".out"
+    file_write(sp, src)
+    str bin = "./lang"
+    if (len(file_read(bin)) == 0) { bin = "lang" }
+    i32 rrc = sys_exec("\"" + bin + "\" check \"" + sp + "\" > \"" + op + "\" 2>&1")
+    i32 code = rrc / 256
+    if (code == 0 && rrc != 0) { code = rrc }
+    str out = file_read(op)
+    dyn str[] lines = str_split(out, "\n")
+    str found = "none"
+    i32 i = 0
+    while (i < len(lines)) {
+        str ln = lines[i]
+        if (len(ln) > 5 && ln[0] == 86 && ln[1] == 65 && ln[5] == 58) {
+            found = str_sub(ln, 0, 5)
+            break
+        }
+        i++
+    }
+    remove_file(sp)
+    remove_file(op)
+    return tag + " " + found + " rc=" + str_from_i64(code)
+}
+
+str flat(str p) {
+    str op = p + "f.txt"
+    sys_exec("tr '\\n' '|' < \"" + p + "\" > \"" + op + "\"")
+    str r = file_read(op)
+    remove_file(p)
+    remove_file(op)
+    return r
+}
+
+str rt_case(str tag, str src) {
+    str sp = "/tmp/rt69_" + tag + ".va"
+    str bp = "/tmp/rt69_" + tag + ".bin"
+    str op = "/tmp/rt69_" + tag + ".out"
+    str ep = "/tmp/rt69_" + tag + ".err"
+    str lp = "/tmp/rt69_" + tag + ".log"
+    file_write(sp, src)
+    str bin = "./lang"
+    if (len(file_read(bin)) == 0) { bin = "lang" }
+    i32 brc = sys_exec("\"" + bin + "\" build \"" + sp + "\" -o \"" + bp + "\" > \"" + lp + "\" 2>&1")
+    if (brc != 0) {
+        remove_file(sp)
+        remove_file(lp)
+        return tag + " buildfail"
+    }
+    i32 rrc = sys_exec("\"" + bp + "\" > \"" + op + "\" 2> \"" + ep + "\"")
+    i32 code = rrc / 256
+    if (code == 0 && rrc != 0) { code = rrc }
+    str so = flat(op)
+    str se = flat(ep)
+    remove_file(sp)
+    remove_file(bp)
+    remove_file(lp)
+    return tag + " rc=" + str_from_i64(code) + " out=[" + so + "] err=[" + se + "]"
+}
+
+int main() {
+    print(va_case("pvoid", "void g() { }\ni32 main() { print(g()); return 0 }\n"))
+    print(va_case("pstruct", "struct S { i32 x }\ni32 main() { S s; print(s); return 0 }\n"))
+    print(va_case("uneg", "i32 main() { str s = \"a\"; print(-s); return 0 }\n"))
+    print(va_case("mainp", "i32 main(str x) { return 0 }\n"))
+    print(rt_case("retdyn", "dyn i32[] f() { return [1, 2, 3] }\ni32 main() { print(len(f())); return 0 }\n"))
+    print(rt_case("clear2", "i32 main() { dyn i32[] a = [1, 2]; clear(a); clear(a); print(len(a)); return 0 }\n"))
+    print(rt_case("divmin", "i32 main() { i32 a = -2147483647 - 1; print(a / -1); return 0 }\n"))
+    print(rt_case("shiftvar", "i32 main() { i32 n = 100; print(1 << n); return 0 }\n"))
+    print(rt_case("popempty", "i32 main() { dyn i32[] a = []; print(pop(a)); return 0 }\n"))
+    print(rt_case("ovfi32", "i32 main() { i32 x = 2147483647; print(x + 1); return 0 }\n"))
+    print(rt_case("bigf", "i32 main() { double d = 1e300; print(d); return 0 }\n"))
+    print(rt_case("u8p", "i32 main() { u8 x = 200; print(x + 100); return 0 }\n"))
+    print(rt_case("decmod", "i32 main() { bdecimal a = 10; bdecimal b = 3; print(a % b); return 0 }\n"))
+    return 0
+}

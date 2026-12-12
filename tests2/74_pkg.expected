@@ -1,0 +1,3 @@
+pkg_install rc=0 out=[Dependencies ready.] 
+pkg_build rc=0 
+pkg_run rc=0 out=[hi pkg|42] err=[] 

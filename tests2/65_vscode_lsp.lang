@@ -1,0 +1,21 @@
+# Регрессия LSP-провайдеров расширения tools/vscode-vira:
+# headless node-тест мокает vscode, активирует расширение и проверяет
+# completion (builtins + прелюдия, триггеры '.' и ':'),
+# hover с сигнатурой прелюдии и диагностику ./lang check
+# (строка/колонка/code/source + трейс [vira-lsp] в OutputChannel).
+int main() {
+    str lang = ""
+    str pfx = ""
+    if (len(file_read("lang")) > 0) { lang = "./lang"; pfx = "" }
+    elif (len(file_read("../lang")) > 0) { lang = "../lang"; pfx = "../" }
+    elif (len(file_read("../../lang")) > 0) { lang = "../../lang"; pfx = "../../" }
+    if (len(lang) == 0) { print("no lang binary"); return 1 }
+    str log = "vira_vscode_lsp_test_log.txt"
+    i32 rc = sys_exec("node " + pfx + "tools/vscode-vira/test/lsp.test.js > " + log + " 2>&1")
+    str out = file_read(log)
+    if (rc != 0) { print("lsp.test.js rc", rc); print(out); return 1 }
+    if (str_find(out, "VSCODE_LSP_OK") < 0) { print("no VSCODE_LSP_OK marker"); print(out); return 1 }
+    remove_file(log)
+    print("VSCODE_LSP_OK")
+    return 0
+}

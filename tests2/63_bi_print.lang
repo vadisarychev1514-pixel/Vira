@@ -1,0 +1,19 @@
+int main() {
+    bi z = 0
+    print(z)
+    print(z + 1)
+    bi n = 0 - 9
+    print(n)
+    bi m = 0 - 100
+    print(m)
+    print(n & 12)
+    print(n | 12)
+    print(n ^ 12)
+    print(n >> 2)
+    print(n << 2)
+    bi a = 10
+    bi b = 25
+    print(a - b)
+    print(z >> 3)
+    return 0
+}

@@ -1,7 +1,7 @@
 # Самодостаточный сетевой self-test Vira: epoll + неблокирующий accept
 
 int main() {
-    i32 fd = tcp_listen(9443)
+    i32 fd = tcp_listen(0)
     if (fd < 0) { return 1 }
 
     i32 nb = net_set_nonblock(fd)

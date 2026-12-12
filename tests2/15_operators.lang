@@ -1,0 +1,36 @@
+# 15: перегрузка operator+ и operator==
+
+class Vec3 {
+    i32 x
+    i32 y
+    Vec3(i32 ax, i32 ay) {
+        x = ax
+        y = ay
+    }
+}
+
+Vec3 operator+(Vec3 a, Vec3 b) {
+    return Vec3(a.x + b.x, a.y + b.y)
+}
+
+i1 operator==(Vec3 a, Vec3 b) {
+    if (a.x == b.x && a.y == b.y) {
+        return true
+    }
+    return false
+}
+
+int main() {
+    Vec3 u = Vec3(10, 20)
+    Vec3 v = Vec3(1, 2)
+    Vec3 w = u + v
+    print(w.x, w.y)
+    Vec3 same = Vec3(11, 22)
+    i32 eq = 0
+    if (w == same) { eq = 1 }
+    print(eq)
+    if (w.x != 11) { return 1 }
+    if (w.y != 22) { return 2 }
+    if (eq != 1) { return 3 }
+    return 0
+}

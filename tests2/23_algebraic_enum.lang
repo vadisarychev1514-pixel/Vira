@@ -1,0 +1,25 @@
+# 23: алгебраический enum с полезной нагрузкой + match по вариантам
+
+enum Shape {
+    Dot,
+    Seg(i32, i32),
+    Label(str)
+}
+
+i32 measure(Shape s) {
+    return match s {
+        Dot => 0,
+        Seg(a, b) => a + b,
+        Label(t) => i32(len(t))
+    }
+}
+
+int main() {
+    Shape d = Shape.Dot
+    Shape seg = Shape.Seg(19, 23)
+    Shape lab = Label("abcd")
+    print(measure(d), measure(seg), measure(lab))
+    if (measure(seg) != 42) { return 1 }
+    if (measure(lab) != 4) { return 2 }
+    return 0
+}

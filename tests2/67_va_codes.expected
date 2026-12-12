@@ -1,0 +1,5 @@
+undef VA201 rc=1 
+syntax VA101 rc=1 
+abs VA218 rc=1 
+slow VA231 rc=1 
+pep8 VA235 rc=1 

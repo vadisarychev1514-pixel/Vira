@@ -1,0 +1,27 @@
+# 25: unsigned-типы u8/u32/u64, unsigned-сравнение и сдвиги
+
+int main() {
+    u64 big = u64(18446744073709551615)
+    print(big)
+    u64 wrapped = big + u64(1)
+    print(wrapped)
+
+    u32 top = u32(1) << 31
+    print(top > u32(2000000000))
+    print(top / u32(2))
+
+    u64 one = u64(1) << 63
+    print(one >> 63)
+
+    i32 neg = -8
+    print(neg >>> 1)
+    print(neg >> 2)
+
+    u8 small = u8(200)
+    u16 mid = u16(60000)
+    print(small, mid)
+
+    if (wrapped != u64(0)) { return 1 }
+    if ((one >> 63) != u64(1)) { return 2 }
+    return 0
+}

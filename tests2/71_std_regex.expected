@@ -1,0 +1,44 @@
+PASS find_first at0 
+PASS find_first absent 
+PASS find_first empty needle 
+PASS find_last 
+PASS find_last empty needle 
+PASS find_last absent 
+PASS count_all 
+PASS count_all non-overlapping 
+PASS count_all empty needle 
+PASS count_overlapping 
+PASS count_overlapping abab 
+PASS count_overlapping empty 
+PASS find_all_positions overlapping 
+PASS find_all_positions empty needle 
+PASS find_all overlapping 
+PASS split_by_pattern 
+PASS split_by_pattern multi 
+PASS split_by_pattern empty needle 
+PASS matches true 
+PASS matches false 
+PASS matches empty needle 
+PASS replace_all 
+PASS replace_all grow 
+PASS replace_all empty needle 
+PASS replace_first 
+PASS replace_first absent 
+PASS replace_first empty needle 
+PASS wildcard at0 
+PASS wildcard dot any 
+PASS wildcard absent 
+PASS wildcard empty pattern 
+PASS wildcard dot matches literal dot too 
+PASS matches_wildcard true 
+PASS matches_wildcard false 
+PASS count_wildcard non-overlapping 
+PASS count_wildcard empty pattern 
+PASS find_first_of 
+PASS find_first_of absent 
+PASS find_first_of empty chars 
+PASS count_any 
+PASS count_any set 
+PASS count_any dup chars 
+PASS count_any empty chars 
+RESULT fails= 0 

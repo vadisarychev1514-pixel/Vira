@@ -1,0 +1,45 @@
+ptr m = map_new()
+map_set(m, 10, 100)
+map_set(m, 20, 200)
+map_set(m, 10, 111)
+print(map_get(m, 10), map_get(m, 20), map_get(m, 30))
+print(map_has(m, 10), map_has(m, 30))
+i64 i = 0
+while (i < 100) {
+    map_set(m, i, i * 3)
+    i++
+}
+i64 s = 0
+i = 0
+while (i < 100) {
+    s += map_get(m, i)
+    i++
+}
+print(s, map_get(m, 55))
+ptr q = pq_new()
+pq_push(q, 5)
+pq_push(q, 1)
+pq_push(q, 9)
+pq_push(q, 3)
+print(pq_len(q), pq_top(q))
+print(pq_pop(q), pq_pop(q), pq_pop(q), pq_pop(q))
+print(pq_len(q))
+pq_push(q, 7)
+pq_push(q, 2)
+print(pq_pop(q), pq_pop(q), pq_len(q))
+ptr q2 = pq_new()
+i64 j = 500
+while (j >= 0) {
+    pq_push(q2, j)
+    j--
+}
+i64 prev = pq_pop(q2)
+i64 sorted = 1
+i64 cnt = 1
+while (pq_len(q2) > 0) {
+    i64 cur = pq_pop(q2)
+    if (cur < prev) { sorted = 0 }
+    prev = cur
+    cnt++
+}
+print(sorted, cnt)
