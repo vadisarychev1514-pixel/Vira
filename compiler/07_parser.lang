@@ -797,27 +797,22 @@ void compile_prog() {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("VA231: don't even dream — Vira compiles in 10 ms and runs native! at line", ln)
             } elif (mod == "future" || mod == "__future__") {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("VA232: leave it for Python — Vira is the future now! at line", ln)
             } elif (mod == "gc") {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("VA233: no stop-the-world pauses here — Vira uses stack, scope & RAII! at line", ln)
             } elif (mod == "hyprland") {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("VA234: tiling at 144Hz? Vira compiles in 10ms — smooth enough! at line", ln)
             } elif (mod == "pep8") {
                 i32 ln = 1
                 if (tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
                 parse_errs++
-                print("VA235: no 79-char limit or whitespace police here — use braces {} and enjoy life! at line", ln)
             }
             cont
         }
