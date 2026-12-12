@@ -1,0 +1,1092 @@
+# std/mat.va — модуль mat (import "std/mat.va"), сгенерирован из
+# runtime/prelude/mat.lang скриптом tools/gen_std_modules.py.
+# Не править вручную: правки вносить в прелюдию и перегенерировать.
+
+module mat {
+# Библиотека прелюдии Vira: mat (89 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+    pub dyn i64[] mat_transpose_i64(dyn i64[] a, i64 r, i64 c) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < r) {
+        i64 j = 0
+        while (j < c) { push(out, a[j * r + i]); j++ }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_add_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a) && i < len(b)) { push(out, a[i] + b[i]); i++ }
+    return out
+}
+
+    pub dyn i64[] mat_sub_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a) && i < len(b)) { push(out, a[i] - b[i]); i++ }
+    return out
+}
+
+    pub dyn i64[] mat_scale_i64(dyn i64[] a, i64 k) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, a[i] * k); i++ }
+    return out
+}
+
+    pub dyn i64[] mat_mul_vec_i64(dyn i64[] a, i64 r, i64 c, dyn i64[] v) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < r) {
+        i64 s = 0
+        i64 j = 0
+        while (j < c) { s += a[i * c + j] * v[j]; j++ }
+        push(out, s)
+        i++
+    }
+    return out
+}
+
+    pub i64 mat_row_sum_i64(dyn i64[] a, i64 r, i64 c, i64 row) {
+    if (row < 0 || row >= r) { return 0 }
+    i64 s = 0
+    i64 j = 0
+    while (j < c) { s += a[row * c + j]; j++ }
+    return s
+}
+
+    pub i64 mat_col_sum_i64(dyn i64[] a, i64 r, i64 c, i64 col) {
+    if (col < 0 || col >= c) { return 0 }
+    i64 s = 0
+    i64 i = 0
+    while (i < r) { s += a[i * c + col]; i++ }
+    return s
+}
+
+    pub i64 mat_diag_sum_i64(dyn i64[] a, i64 n) {
+    i64 s = 0
+    i64 i = 0
+    while (i < n) { s += a[i * n + i]; i++ }
+    return s
+}
+
+    pub i64 mat_trace_i64(dyn i64[] a, i64 n) {
+    return mat_diag_sum_i64(a, n)
+}
+
+    pub i32 mat_is_symmetric_i64(dyn i64[] a, i64 n) {
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) { if (a[i * n + j] != a[j * n + i]) { return 0 } j++ }
+        i++
+    }
+    return 1
+}
+
+    pub dyn i64[] mat_identity_i64(i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) { if (i == j) { push(out, 1) } else { push(out, 0) } j++ }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_zero_i64(i64 r, i64 c) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < r * c) { push(out, 0); i++ }
+    return out
+}
+
+    pub dyn i64[] mat_rotate_cw_i64(dyn i64[] a, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n * n) { push(out, 0); i++ }
+    i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) { out[j * n + (n - 1 - i)] = a[i * n + j]; j++ }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_flip_h_i64(dyn i64[] a, i64 r, i64 c) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < r) {
+        i64 j = 0
+        while (j < c) { push(out, a[i * c + (c - 1 - j)]); j++ }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_flip_v_i64(dyn i64[] a, i64 r, i64 c) {
+    dyn i64[] out
+    i64 i = r - 1
+    while (i >= 0) {
+        i64 j = 0
+        while (j < c) { push(out, a[i * c + j]); j++ }
+        i--
+    }
+    return out
+}
+
+    pub dyn i64[] mat_spiral_order_i64(dyn i64[] a, i64 r, i64 c) {
+    dyn i64[] out
+    i64 top = 0
+    i64 bottom = r - 1
+    i64 left = 0
+    i64 right = c - 1
+    while (top <= bottom && left <= right) {
+        i64 j = left
+        while (j <= right) { push(out, a[top * c + j]); j++ }
+        top++
+        i64 i = top
+        while (i <= bottom) { push(out, a[i * c + right]); i++ }
+        right--
+        if (top <= bottom) {
+            j = right
+            while (j >= left) { push(out, a[bottom * c + j]); j-- }
+            bottom--
+        }
+        if (left <= right) {
+            i = bottom
+            while (i >= top) { push(out, a[i * c + left]); i-- }
+            left++
+        }
+    }
+    return out
+}
+
+    pub dyn i64[] mat_mul_i64(dyn i64[] a, dyn i64[] b, i64 n) {
+    dyn i64[] out
+    i64 t = 0
+    while (t < n * n) { push(out, 0); t++ }
+    i64 i = 0
+    while (i < n) {
+        i64 k = 0
+        while (k < n) {
+            i64 j = 0
+            while (j < n) { out[i * n + j] += a[i * n + k] * b[k * n + j]; j++ }
+            k++
+        }
+        i++
+    }
+    return out
+}
+
+    pub i64 mat_det2_i64(dyn i64[] a) {
+    if (len(a) < 4) { return 0 }
+    return a[0] * a[3] - a[1] * a[2]
+}
+
+    pub i64 mat_det3_i64(dyn i64[] a) {
+    if (len(a) < 9) { return 0 }
+    i64 d = a[0] * (a[4] * a[8] - a[5] * a[7])
+    d -= a[1] * (a[3] * a[8] - a[5] * a[6])
+    d += a[2] * (a[3] * a[7] - a[4] * a[6])
+    return d
+}
+
+    pub i64 mat_upper_triangular_sum_i64(dyn i64[] a, i64 n) {
+    i64 s = 0
+    i64 i = 0
+    while (i < n) {
+        i64 j = i
+        while (j < n) { s += a[i * n + j]; j++ }
+        i++
+    }
+    return s
+}
+
+    pub i64 mat_lower_triangular_sum_i64(dyn i64[] a, i64 n) {
+    i64 s = 0
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j <= i) { s += a[i * n + j]; j++ }
+        i++
+    }
+    return s
+}
+
+    pub i64 mat_det4_i64(dyn i64[] a) {
+    if (len(a) < 16) { return 0 }
+    i64 total = 0
+    i64 jc = 0
+    while (jc < 4) {
+        dyn i64[] minor
+        i64 i = 1
+        while (i < 4) {
+            i64 j = 0
+            while (j < 4) {
+                if (j != jc) { push(minor, a[i * 4 + j]) }
+                j++
+            }
+            i++
+        }
+        i64 term = a[jc] * mat_det3_i64(minor)
+        if (jc % 2 == 1) { total -= term } else { total += term }
+        jc++
+    }
+    return total
+}
+
+    pub dyn i64[] mat_rotate_ccw_i64(dyn i64[] a, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n * n) { push(out, 0); i++ }
+    i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) { out[(n - 1 - j) * n + i] = a[i * n + j]; j++ }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_swap_rows_copy_i64(dyn i64[] a, i64 r, i64 c, i64 r1, i64 r2) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, a[i]); i++ }
+    if (r1 < 0 || r1 >= r || r2 < 0 || r2 >= r) { return out }
+    i64 j = 0
+    while (j < c) {
+        i64 t = out[r1 * c + j]
+        out[r1 * c + j] = out[r2 * c + j]
+        out[r2 * c + j] = t
+        j++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_swap_cols_copy_i64(dyn i64[] a, i64 r, i64 c, i64 c1, i64 c2) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, a[i]); i++ }
+    if (c1 < 0 || c1 >= c || c2 < 0 || c2 >= c) { return out }
+    i = 0
+    while (i < r) {
+        i64 t = out[i * c + c1]
+        out[i * c + c1] = out[i * c + c2]
+        out[i * c + c2] = t
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_add_scalar_i64(dyn i64[] a, i64 k) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, a[i] + k); i++ }
+    return out
+}
+
+    pub i64 mat_submatrix_sum_i64(dyn i64[] a, i64 r, i64 c, i64 r1, i64 c1, i64 r2, i64 c2) {
+    i64 s = 0
+    i64 i = r1
+    while (i <= r2) {
+        i64 j = c1
+        while (j <= c2) { s += a[i * c + j]; j++ }
+        i++
+    }
+    return s
+}
+
+    pub i64 mat_row_max_i64(dyn i64[] a, i64 r, i64 c, i64 row) {
+    if (row < 0 || row >= r || c <= 0) { return 0 }
+    i64 m = a[row * c]
+    i64 j = 1
+    while (j < c) { if (a[row * c + j] > m) { m = a[row * c + j] } j++ }
+    return m
+}
+
+    pub i64 mat_col_min_i64(dyn i64[] a, i64 r, i64 c, i64 col) {
+    if (col < 0 || col >= c || r <= 0) { return 0 }
+    i64 m = a[col]
+    i64 i = 1
+    while (i < r) { if (a[i * c + col] < m) { m = a[i * c + col] } i++ }
+    return m
+}
+
+    pub i32 mat_is_diagonal_i64(dyn i64[] a, i64 n) {
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) {
+            if (i != j && a[i * n + j] != 0) { return 0 }
+            j++
+        }
+        i++
+    }
+    return 1
+}
+
+    pub i32 mat_is_identity_i64(dyn i64[] a, i64 n) {
+    if (len(a) < n * n) { return 0 }
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) {
+            if (i == j) {
+                if (a[i * n + j] != 1) { return 0 }
+            } elif (a[i * n + j] != 0) { return 0 }
+            j++
+        }
+        i++
+    }
+    return 1
+}
+
+    pub i64 mat_count_negatives_i64(dyn i64[] a) {
+    i64 c = 0
+    i64 i = 0
+    while (i < len(a)) { if (a[i] < 0) { c++ } i++ }
+    return c
+}
+
+    pub i64 mat_anti_diagonal_sum_i64(dyn i64[] a, i64 n) {
+    i64 s = 0
+    i64 i = 0
+    while (i < n) { s += a[i * n + (n - 1 - i)]; i++ }
+    return s
+}
+
+    pub i64 mat_diagonal_product_i64(dyn i64[] a, i64 n) {
+    i64 p = 1
+    i64 i = 0
+    while (i < n) { p *= a[i * n + i]; i++ }
+    return p
+}
+
+    pub i64 mat_col_max_i64(dyn i64[] a, i64 r, i64 c, i64 col) {
+    if (col < 0 || col >= c || r <= 0 || c <= 0) { return 0 }
+    i64 m = a[col]
+    i64 i = 1
+    while (i < r) { if (a[i * c + col] > m) { m = a[i * c + col] } i++ }
+    return m
+}
+
+    pub i64 mat_row_min_i64(dyn i64[] a, i64 r, i64 c, i64 row) {
+    if (row < 0 || row >= r || c <= 0) { return 0 }
+    i64 m = a[row * c]
+    i64 j = 1
+    while (j < c) { if (a[row * c + j] < m) { m = a[row * c + j] } j++ }
+    return m
+}
+
+    pub i64 mat_row_product_i64(dyn i64[] a, i64 r, i64 c, i64 row) {
+    if (row < 0 || row >= r || c <= 0) { return 0 }
+    i64 p = 1
+    i64 j = 0
+    while (j < c) { p = p * a[row * c + j]; j++ }
+    return p
+}
+
+    pub i64 mat_col_product_i64(dyn i64[] a, i64 r, i64 c, i64 col) {
+    if (col < 0 || col >= c || r <= 0) { return 0 }
+    i64 p = 1
+    i64 i = 0
+    while (i < r) { p = p * a[i * c + col]; i++ }
+    return p
+}
+
+    pub i64 mat_row_count_nonneg_i64(dyn i64[] a, i64 r, i64 c, i64 row) {
+    if (row < 0 || row >= r) { return 0 }
+    i64 cnt = 0
+    i64 j = 0
+    while (j < c) { if (a[row * c + j] >= 0) { cnt++ } j++ }
+    return cnt
+}
+
+    pub i64 mat_row_count_pos_i64(dyn i64[] a, i64 r, i64 c, i64 row) {
+    if (row < 0 || row >= r) { return 0 }
+    i64 cnt = 0
+    i64 j = 0
+    while (j < c) { if (a[row * c + j] > 0) { cnt++ } j++ }
+    return cnt
+}
+
+    pub i64 mat_row_count_neg_i64(dyn i64[] a, i64 r, i64 c, i64 row) {
+    if (row < 0 || row >= r) { return 0 }
+    i64 cnt = 0
+    i64 j = 0
+    while (j < c) { if (a[row * c + j] < 0) { cnt++ } j++ }
+    return cnt
+}
+
+    pub i64 mat_row_count_even_i64(dyn i64[] a, i64 r, i64 c, i64 row) {
+    if (row < 0 || row >= r) { return 0 }
+    i64 cnt = 0
+    i64 j = 0
+    while (j < c) { if (a[row * c + j] % 2 == 0) { cnt++ } j++ }
+    return cnt
+}
+
+    pub i64 mat_row_count_odd_i64(dyn i64[] a, i64 r, i64 c, i64 row) {
+    if (row < 0 || row >= r) { return 0 }
+    i64 cnt = 0
+    i64 j = 0
+    while (j < c) { if (a[row * c + j] % 2 != 0) { cnt++ } j++ }
+    return cnt
+}
+
+    pub i64 mat_col_count_neg_i64(dyn i64[] a, i64 r, i64 c, i64 col) {
+    if (col < 0 || col >= c) { return 0 }
+    i64 cnt = 0
+    i64 i = 0
+    while (i < r) { if (a[i * c + col] < 0) { cnt++ } i++ }
+    return cnt
+}
+
+    pub i64 mat_col_count_pos_i64(dyn i64[] a, i64 r, i64 c, i64 col) {
+    if (col < 0 || col >= c) { return 0 }
+    i64 cnt = 0
+    i64 i = 0
+    while (i < r) { if (a[i * c + col] > 0) { cnt++ } i++ }
+    return cnt
+}
+
+    pub i64 mat_col_count_zero_i64(dyn i64[] a, i64 r, i64 c, i64 col) {
+    if (col < 0 || col >= c) { return 0 }
+    i64 cnt = 0
+    i64 i = 0
+    while (i < r) { if (a[i * c + col] == 0) { cnt++ } i++ }
+    return cnt
+}
+
+    pub i64 mat_sum_all_i64(dyn i64[] a) {
+    i64 s = 0
+    i64 i = 0
+    while (i < len(a)) { s += a[i]; i++ }
+    return s
+}
+
+    pub i64 mat_sum_sq_entries_i64(dyn i64[] a) {
+    i64 s = 0
+    i64 i = 0
+    while (i < len(a)) { s += a[i] * a[i]; i++ }
+    return s
+}
+
+    pub i64 mat_max_abs_entry_i64(dyn i64[] a) {
+    if (len(a) == 0) { return 0 }
+    i64 m = a[0]
+    if (m < 0) { m = 0 - m }
+    i64 i = 1
+    while (i < len(a)) {
+        i64 v = a[i]
+        if (v < 0) { v = 0 - v }
+        if (v > m) { m = v }
+        i++
+    }
+    return m
+}
+
+    pub i64 mat_min_abs_entry_i64(dyn i64[] a) {
+    if (len(a) == 0) { return -1 }
+    i64 m = a[0]
+    if (m < 0) { m = 0 - m }
+    i64 i = 1
+    while (i < len(a)) {
+        i64 v = a[i]
+        if (v < 0) { v = 0 - v }
+        if (v < m) { m = v }
+        i++
+    }
+    return m
+}
+
+    pub i64 mat_count_zero_i64(dyn i64[] a) {
+    i64 cnt = 0
+    i64 i = 0
+    while (i < len(a)) { if (a[i] == 0) { cnt++ } i++ }
+    return cnt
+}
+
+    pub i64 mat_count_positive_i64(dyn i64[] a) {
+    i64 cnt = 0
+    i64 i = 0
+    while (i < len(a)) { if (a[i] > 0) { cnt++ } i++ }
+    return cnt
+}
+
+    pub i64 mat_count_even_i64(dyn i64[] a) {
+    i64 cnt = 0
+    i64 i = 0
+    while (i < len(a)) { if (a[i] % 2 == 0) { cnt++ } i++ }
+    return cnt
+}
+
+    pub i32 mat_is_upper_triangular_i64(dyn i64[] a, i64 n) {
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < i) { if (a[i * n + j] != 0) { return 0 } j++ }
+        i++
+    }
+    return 1
+}
+
+    pub i32 mat_is_lower_triangular_i64(dyn i64[] a, i64 n) {
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) { if (a[i * n + j] != 0) { return 0 } j++ }
+        i++
+    }
+    return 1
+}
+
+    pub i32 mat_is_antisymmetric_i64(dyn i64[] a, i64 n) {
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) { if (a[i * n + j] != 0 - a[j * n + i]) { return 0 } j++ }
+        i++
+    }
+    return 1
+}
+
+    pub dyn i64[] mat_hadamard_product_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a) && i < len(b)) { push(out, a[i] * b[i]); i++ }
+    return out
+}
+
+    pub dyn i64[] mat_transpose_mul_self_i64(dyn i64[] a, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) {
+            i64 s = 0
+            i64 k = 0
+            while (k < n) { s += a[k * n + i] * a[k * n + j]; k++ }
+            push(out, s)
+            j++
+        }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_mul_transpose_self_i64(dyn i64[] a, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) {
+            i64 s = 0
+            i64 k = 0
+            while (k < n) { s += a[i * n + k] * a[j * n + k]; k++ }
+            push(out, s)
+            j++
+        }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_extract_row_i64(dyn i64[] a, i64 r, i64 c, i64 row) {
+    dyn i64[] out
+    if (row < 0 || row >= r) { return out }
+    i64 j = 0
+    while (j < c) { push(out, a[row * c + j]); j++ }
+    return out
+}
+
+    pub dyn i64[] mat_extract_col_i64(dyn i64[] a, i64 r, i64 c, i64 col) {
+    dyn i64[] out
+    if (col < 0 || col >= c) { return out }
+    i64 i = 0
+    while (i < r) { push(out, a[i * c + col]); i++ }
+    return out
+}
+
+    pub dyn i64[] mat_replace_row_copy_i64(dyn i64[] a, i64 r, i64 c, i64 row, dyn i64[] repl) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, a[i]); i++ }
+    if (row < 0 || row >= r || len(repl) < c) { return out }
+    i64 j = 0
+    while (j < c) { out[row * c + j] = repl[j]; j++ }
+    return out
+}
+
+    pub dyn i64[] mat_replace_col_copy_i64(dyn i64[] a, i64 r, i64 c, i64 col, dyn i64[] repl) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, a[i]); i++ }
+    if (col < 0 || col >= c || len(repl) < r) { return out }
+    i = 0
+    while (i < r) { out[i * c + col] = repl[i]; i++ }
+    return out
+}
+
+    pub dyn i64[] mat_delete_row_copy_i64(dyn i64[] a, i64 r, i64 c, i64 row) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < r) {
+        if (i != row) {
+            i64 j = 0
+            while (j < c) { push(out, a[i * c + j]); j++ }
+        }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_delete_col_copy_i64(dyn i64[] a, i64 r, i64 c, i64 col) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < r) {
+        i64 j = 0
+        while (j < c) { if (j != col) { push(out, a[i * c + j]) } j++ }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_submatrix_copy_i64(dyn i64[] a, i64 r, i64 c, i64 r1, i64 c1, i64 r2, i64 c2) {
+    dyn i64[] out
+    i64 lo_r = r1
+    if (lo_r < 0) { lo_r = 0 }
+    i64 hi_r = r2
+    if (hi_r > r - 1) { hi_r = r - 1 }
+    i64 lo_c = c1
+    if (lo_c < 0) { lo_c = 0 }
+    i64 hi_c = c2
+    if (hi_c > c - 1) { hi_c = c - 1 }
+    i64 i = lo_r
+    while (i <= hi_r) {
+        i64 j = lo_c
+        while (j <= hi_c) { push(out, a[i * c + j]); j++ }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_pad_zero_copy_i64(dyn i64[] a, i64 r, i64 c, i64 p) {
+    dyn i64[] out
+    if (p <= 0) {
+        i64 t = 0
+        while (t < r * c) { push(out, a[t]); t++ }
+        return out
+    }
+    i64 nr = r + 2 * p
+    i64 nc = c + 2 * p
+    i64 i = 0
+    while (i < nr) {
+        i64 j = 0
+        while (j < nc) {
+            if (i >= p && i < p + r && j >= p && j < p + c) { push(out, a[(i - p) * c + (j - p)]) } else { push(out, 0) }
+            j++
+        }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_rotate_rows_copy_i64(dyn i64[] a, i64 r, i64 c, i64 k) {
+    dyn i64[] out
+    if (r <= 0) { return out }
+    i64 shift = k
+    while (shift < 0) { shift += r }
+    while (shift >= r) { shift -= r }
+    i64 i = 0
+    while (i < r) {
+        i64 src = i - shift
+        if (src < 0) { src += r }
+        i64 j = 0
+        while (j < c) { push(out, a[src * c + j]); j++ }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_rotate_cols_copy_i64(dyn i64[] a, i64 r, i64 c, i64 k) {
+    dyn i64[] out
+    if (c <= 0) { return out }
+    i64 shift = k
+    while (shift < 0) { shift += c }
+    while (shift >= c) { shift -= c }
+    i64 i = 0
+    while (i < r) {
+        i64 j = 0
+        while (j < c) {
+            i64 src = j - shift
+            if (src < 0) { src += c }
+            push(out, a[i * c + src])
+            j++
+        }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_sort_each_row_copy_i64(dyn i64[] a, i64 r, i64 c) {
+    dyn i64[] out
+    i64 t = 0
+    while (t < r * c) { push(out, a[t]); t++ }
+    i64 i = 0
+    while (i < r) {
+        i64 p = 0
+        while (p < c) {
+            i64 j = 0
+            while (j + 1 < c - p) {
+                if (out[i * c + j] > out[i * c + j + 1]) {
+                    i64 tmp = out[i * c + j]
+                    out[i * c + j] = out[i * c + j + 1]
+                    out[i * c + j + 1] = tmp
+                }
+                j++
+            }
+            p++
+        }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_sort_each_col_copy_i64(dyn i64[] a, i64 r, i64 c) {
+    dyn i64[] out
+    i64 t = 0
+    while (t < r * c) { push(out, a[t]); t++ }
+    i64 j = 0
+    while (j < c) {
+        i64 p = 0
+        while (p < r) {
+            i64 i = 0
+            while (i + 1 < r - p) {
+                if (out[i * c + j] > out[(i + 1) * c + j]) {
+                    i64 tmp = out[i * c + j]
+                    out[i * c + j] = out[(i + 1) * c + j]
+                    out[(i + 1) * c + j] = tmp
+                }
+                i++
+            }
+            p++
+        }
+        j++
+    }
+    return out
+}
+
+    pub i32 mat_is_row_sorted_i64(dyn i64[] a, i64 r, i64 c) {
+    i64 i = 0
+    while (i < r) {
+        i64 j = 1
+        while (j < c) { if (a[i * c + j] < a[i * c + j - 1]) { return 0 } j++ }
+        i++
+    }
+    return 1
+}
+
+    pub i32 mat_is_col_sorted_i64(dyn i64[] a, i64 r, i64 c) {
+    i64 j = 0
+    while (j < c) {
+        i64 i = 1
+        while (i < r) { if (a[i * c + j] < a[(i - 1) * c + j]) { return 0 } i++ }
+        j++
+    }
+    return 1
+}
+
+    pub i64 mat_determinant_bareiss_i64(dyn i64[] a, i64 n) {
+    if (n == 0) { return 1 }
+    if (n < 0) { return 0 }
+    if (len(a) < n * n) { return 0 }
+    dyn i64[] m
+    i64 t = 0
+    while (t < n * n) { push(m, a[t]); t++ }
+    i64 sign = 1
+    i64 prev = 1
+    i64 k = 0
+    while (k + 1 < n) {
+        if (m[k * n + k] == 0) {
+            i64 piv = -1
+            i64 p = k + 1
+            while (p < n) { if (m[p * n + k] != 0 && piv < 0) { piv = p } p++ }
+            if (piv < 0) { return 0 }
+            i64 j = 0
+            while (j < n) {
+                i64 tmp = m[k * n + j]
+                m[k * n + j] = m[piv * n + j]
+                m[piv * n + j] = tmp
+                j++
+            }
+            sign = 0 - sign
+        }
+        i64 i = k + 1
+        while (i < n) {
+            i64 j = k + 1
+            while (j < n) {
+                i64 num = m[i * n + j] * m[k * n + k] - m[i * n + k] * m[k * n + j]
+                m[i * n + j] = num / prev
+                j++
+            }
+            i++
+        }
+        prev = m[k * n + k]
+        k++
+    }
+    return sign * m[(n - 1) * n + (n - 1)]
+}
+
+    pub i64 mat_cofactor_i64(dyn i64[] a, i64 n, i64 row, i64 col) {
+    if (n <= 0 || row < 0 || row >= n || col < 0 || col >= n) { return 0 }
+    if (n == 1) { return 1 }
+    dyn i64[] minor
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) {
+            if (i != row && j != col) { push(minor, a[i * n + j]) }
+            j++
+        }
+        i++
+    }
+    i64 d = mat_determinant_bareiss_i64(minor, n - 1)
+    if ((row + col) % 2 == 1) { return 0 - d }
+    return d
+}
+
+    pub dyn i64[] mat_adjugate2_i64(dyn i64[] a) {
+    dyn i64[] out
+    if (len(a) < 4) { return out }
+    push(out, a[3])
+    push(out, 0 - a[1])
+    push(out, 0 - a[2])
+    push(out, a[0])
+    return out
+}
+
+    pub dyn i64[] mat_adjugate3_i64(dyn i64[] a) {
+    dyn i64[] out
+    if (len(a) < 9) { return out }
+    i64 i = 0
+    while (i < 3) {
+        i64 j = 0
+        while (j < 3) { push(out, mat_cofactor_i64(a, 3, j, i)); j++ }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_laplacian_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) {
+            if (i == j) {
+                i64 deg = 0
+                i64 w = 0
+                while (w < n) { if (w != i && adj[i * n + w] != 0) { deg++ } w++ }
+                push(out, deg)
+            } elif (adj[i * n + j] != 0) { push(out, -1) } else { push(out, 0) }
+            j++
+        }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_clamp_values_copy_i64(dyn i64[] a, i64 lo, i64 hi) {
+    dyn i64[] out
+    i64 lo2 = lo
+    i64 hi2 = hi
+    if (lo2 > hi2) { i64 tmp = lo2; lo2 = hi2; hi2 = tmp }
+    i64 i = 0
+    while (i < len(a)) {
+        i64 v = a[i]
+        if (v < lo2) { v = lo2 }
+        if (v > hi2) { v = hi2 }
+        push(out, v)
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_abs_copy_i64(dyn i64[] a) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a)) {
+        i64 v = a[i]
+        if (v < 0) { v = 0 - v }
+        push(out, v)
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] mat_kronecker_i64(dyn i64[] a, i64 r1, i64 c1, dyn i64[] b, i64 r2, i64 c2) {
+    dyn i64[] out
+    i64 i1 = 0
+    while (i1 < r1) {
+        i64 i2 = 0
+        while (i2 < r2) {
+            i64 j1 = 0
+            while (j1 < c1) {
+                i64 j2 = 0
+                while (j2 < c2) { push(out, a[i1 * c1 + j1] * b[i2 * c2 + j2]); j2++ }
+                j1++
+            }
+            i2++
+        }
+        i1++
+    }
+    return out
+}
+
+    pub i64 mat_anti_diagonal_product_i64(dyn i64[] a, i64 n) {
+    i64 p = 1
+    i64 i = 0
+    while (i < n) { p = p * a[i * n + (n - 1 - i)]; i++ }
+    return p
+}
+
+    pub i64 mat_count_distinct_i64(dyn i64[] a, i64 r, i64 c) {
+        if (r <= 0 || c <= 0 || len(a) < r * c) { return 0 }
+        i64 total = r * c
+        i64 cnt = 0
+        i64 i = 0
+        while (i < total) {
+            i64 seen = 0
+            i64 j = 0
+            while (j < i) {
+                if (a[j] == a[i]) { seen = 1 }
+                j++
+            }
+            if (seen == 0) { cnt++ }
+            i++
+        }
+        return cnt
+    
+}
+
+    pub i64 mat_is_orthogonal_i64(dyn i64[] a, i64 n) {
+        if (n <= 0 || len(a) < n * n) { return 0 }
+        i64 i = 0
+        while (i < n) {
+            i64 j = 0
+            while (j < n) {
+                i64 s = 0
+                i64 k = 0
+                while (k < n) { s += a[i * n + k] * a[j * n + k]; k++ }
+                i64 want = 0
+                if (i == j) { want = 1 }
+                if (s != want) { return 0 }
+                j++
+            }
+            i++
+        }
+        return 1
+    
+}
+
+    pub i64 mat_is_permutation_matrix_i64(dyn i64[] a, i64 n) {
+        if (n <= 0 || len(a) < n * n) { return 0 }
+        i64 i = 0
+        while (i < n) {
+            i64 ones = 0
+            i64 j = 0
+            while (j < n) {
+                i64 v = a[i * n + j]
+                if (v != 0 && v != 1) { return 0 }
+                if (v == 1) { ones++ }
+                j++
+            }
+            if (ones != 1) { return 0 }
+            i++
+        }
+        i64 cj = 0
+        while (cj < n) {
+            i64 ones = 0
+            i64 ri = 0
+            while (ri < n) {
+                if (a[ri * n + cj] == 1) { ones++ }
+                ri++
+            }
+            if (ones != 1) { return 0 }
+            cj++
+        }
+        return 1
+    
+}
+
+    pub i64 mat_sum_abs_i64(dyn i64[] a, i64 r, i64 c) {
+        if (r <= 0 || c <= 0 || len(a) < r * c) { return 0 }
+        i64 total = r * c
+        i64 s = 0
+        i64 i = 0
+        while (i < total) {
+            i64 b = a[i]
+            if (b < 0) { b = 0 - b }
+            s += b
+            i++
+        }
+        return s
+    
+}
+
+    pub i64 mat_count_odd_i64(dyn i64[] a, i64 r, i64 c) {
+        if (r <= 0 || c <= 0 || len(a) < r * c) { return 0 }
+        i64 total = r * c
+        i64 cnt = 0
+        i64 i = 0
+        while (i < total) {
+            if (a[i] % 2 != 0) { cnt++ }
+            i++
+        }
+        return cnt
+    
+}
+
+    pub dyn i64[] mat_negate_copy_i64(dyn i64[] a, i64 r, i64 c) {
+        dyn i64[] out
+        if (r <= 0 || c <= 0 || len(a) < r * c) { return out }
+        i64 total = r * c
+        i64 i = 0
+        while (i < total) { push(out, 0 - a[i]); i++ }
+        return out
+    
+}
+
+    pub i64 mat_is_strictly_diagonally_dominant_i64(dyn i64[] a, i64 n) {
+        if (n <= 0 || len(a) < n * n) { return 0 }
+        i64 i = 0
+        while (i < n) {
+            i64 dg = a[i * n + i]
+            if (dg < 0) { dg = 0 - dg }
+            i64 off = 0
+            i64 j = 0
+            while (j < n) {
+                if (j != i) {
+                    i64 v = a[i * n + j]
+                    if (v < 0) { v = 0 - v }
+                    off += v
+                }
+                j++
+            }
+            if (dg <= off) { return 0 }
+            i++
+        }
+        return 1
+    
+}
+
+
+}

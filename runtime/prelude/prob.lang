@@ -1,0 +1,111 @@
+# Библиотека прелюдии Vira: prob (11 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+#@@fn prob_binomial_pmf_x1000000_i64
+i64 prob_binomial_pmf_x1000000_i64(i64 n, i64 k, i64 pn, i64 pd) {
+        if (pd <= 0 || pn < 0 || pn > pd || n < 0) { return 0 }
+        if (k < 0 || k > n) { return 0 }
+        i64 p1 = 1
+        i64 i = 0
+        while (i < k) { p1 *= pn; i++ }
+        i64 p2 = 1
+        i = 0
+        while (i < n - k) { p2 *= (pd - pn); i++ }
+        i64 den = 1
+        i = 0
+        while (i < n) { den *= pd; i++ }
+        return binomial_i64(n, k) * p1 * p2 * 1000000 / den
+    
+}
+
+#@@fn prob_binomial_cdf_le_x1000000_i64
+i64 prob_binomial_cdf_le_x1000000_i64(i64 n, i64 k, i64 pn, i64 pd) {
+        if (pd <= 0 || pn < 0 || pn > pd || n < 0) { return 0 }
+        i64 den = 1
+        i64 i = 0
+        while (i < n) { den *= pd; i++ }
+        i64 num = 0
+        i64 kk = 0
+        while (kk <= k && kk <= n) {
+            i64 p1 = 1
+            i64 j = 0
+            while (j < kk) { p1 *= pn; j++ }
+            i64 p2 = 1
+            j = 0
+            while (j < n - kk) { p2 *= (pd - pn); j++ }
+            num += binomial_i64(n, kk) * p1 * p2
+            kk++
+        }
+        return num * 1000000 / den
+    
+}
+
+#@@fn prob_at_least_one_success_x1000000_i64
+i64 prob_at_least_one_success_x1000000_i64(i64 n, i64 pn, i64 pd) {
+        if (pd <= 0 || n < 0) { return 0 }
+        i64 den = 1
+        i64 i = 0
+        while (i < n) { den *= pd; i++ }
+        i64 q = 1
+        i = 0
+        while (i < n) { q *= (pd - pn); i++ }
+        return (den - q) * 1000000 / den
+    
+}
+
+#@@fn prob_binomial_expected_x1000_i64
+i64 prob_binomial_expected_x1000_i64(i64 n, i64 pn, i64 pd) {
+        if (pd == 0) { return 0 }
+        return n * pn * 1000 / pd
+    
+}
+
+#@@fn prob_binomial_variance_x1000000_i64
+i64 prob_binomial_variance_x1000000_i64(i64 n, i64 pn, i64 pd) {
+        if (pd == 0) { return 0 }
+        return n * pn * (pd - pn) * 1000000 / (pd * pd)
+    
+}
+
+#@@fn prob_fraction_to_percent_x100_i64
+i64 prob_fraction_to_percent_x100_i64(i64 num, i64 den) {
+        if (den == 0) { return 0 }
+        return num * 10000 / den
+    
+}
+
+#@@fn prob_and_independent_x1000000_i64
+i64 prob_and_independent_x1000000_i64(i64 pn1, i64 pd1, i64 pn2, i64 pd2) {
+        if (pd1 == 0 || pd2 == 0) { return 0 }
+        return pn1 * pn2 * 1000000 / (pd1 * pd2)
+    
+}
+
+#@@fn prob_or_independent_x1000000_i64
+i64 prob_or_independent_x1000000_i64(i64 pn1, i64 pd1, i64 pn2, i64 pd2) {
+        if (pd1 == 0 || pd2 == 0) { return 0 }
+        return (pn1 * pd2 + pn2 * pd1 - pn1 * pn2) * 1000000 / (pd1 * pd2)
+    
+}
+
+#@@fn prob_conditional_x1000000_i64
+i64 prob_conditional_x1000000_i64(i64 an, i64 ad, i64 bn, i64 bd) {
+        if (ad == 0 || bn == 0) { return 0 }
+        return an * bd * 1000000 / (ad * bn)
+    
+}
+
+#@@fn prob_hypergeometric_expected_x1000_i64
+i64 prob_hypergeometric_expected_x1000_i64(i64 N, i64 K, i64 n) {
+        if (N <= 0 || K < 0 || K > N || n < 0 || n > N) { return 0 }
+        return n * K * 1000 / N
+    
+}
+
+#@@fn prob_negative_binomial_expected_x1000_i64
+i64 prob_negative_binomial_expected_x1000_i64(i64 r, i64 pn, i64 pd) {
+        if (pn <= 0 || pd <= 0 || r < 0) { return 0 }
+        return r * pd * 1000 / pn
+    
+}
+

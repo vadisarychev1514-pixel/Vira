@@ -1,0 +1,85 @@
+# std/utf8.va — модуль utf8 (import "std/utf8.va"), сгенерирован из
+# runtime/prelude/utf8.lang скриптом tools/gen_std_modules.py.
+# Не править вручную: правки вносить в прелюдию и перегенерировать.
+
+module utf8 {
+# Библиотека прелюдии Vira: utf8 (6 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+    pub i32 utf8_is_valid_cp_i64(i64 cp) {
+    if (cp < 0) { return 0 }
+    if (cp > 1114111) { return 0 }
+    if (cp >= 55296 && cp <= 57343) { return 0 }
+    return 1
+    
+}
+
+    pub i64 utf8_bytes_len_cp_i64(i64 cp) {
+    if (utf8_is_valid_cp_i64(cp) == 0) { return 0 }
+    if (cp < 128) { return 1 }
+    if (cp < 2048) { return 2 }
+    if (cp < 65536) { return 3 }
+    return 4
+    
+}
+
+    pub dyn i64[] utf8_encode_cp_i64(i64 cp) {
+    dyn i64[] out
+    if (utf8_is_valid_cp_i64(cp) == 0) { return out }
+    if (cp < 128) { push(out, cp) } elif (cp < 2048) { push(out, 192 + cp / 64); push(out, 128 + cp % 64) } elif (cp < 65536) { push(out, 224 + cp / 4096); push(out, 128 + (cp / 64) % 64); push(out, 128 + cp % 64) } else { push(out, 240 + cp / 262144); push(out, 128 + (cp / 4096) % 64); push(out, 128 + (cp / 64) % 64); push(out, 128 + cp % 64) }
+    return out
+    
+}
+
+    pub i64 utf8_decode_len_at_i64(dyn i64[] bs, i64 pos) {
+    if (pos < 0) { return 0 }
+    if (pos >= len(bs)) { return 0 }
+    i64 b0 = bs[pos]
+    if (b0 < 0 || b0 > 255) { return 1 }
+    if (b0 < 128) { return 1 }
+    i64 need = 0
+    if (b0 >= 194 && b0 <= 223) { need = 2 } elif (b0 >= 224 && b0 <= 239) { need = 3 } elif (b0 >= 240 && b0 <= 244) { need = 4 } else { return 1 }
+    if (pos + need > len(bs)) { return 1 }
+    i64 j = 1
+    while (j < need) {
+        i64 bj = bs[pos + j]
+        if (bj < 128 || bj > 191) { return 1 }
+        j++
+    }
+    i64 b1 = bs[pos + 1]
+    if (need == 3 && b0 == 224 && b1 < 160) { return 1 }
+    if (need == 3 && b0 == 237 && b1 > 159) { return 1 }
+    if (need == 4 && b0 == 240 && b1 < 144) { return 1 }
+    if (need == 4 && b0 == 244 && b1 > 143) { return 1 }
+    return need
+    
+}
+
+    pub i64 utf8_decode_at_i64(dyn i64[] bs, i64 pos) {
+    if (pos < 0 || pos >= len(bs)) { return -1 }
+    i64 b0 = bs[pos]
+    if (b0 < 0 || b0 > 255) { return -1 }
+    if (b0 < 128) { return b0 }
+    i64 need = utf8_decode_len_at_i64(bs, pos)
+    if (need == 1) { return -1 }
+    if (need == 2) { return (b0 & 31) * 64 + (bs[pos + 1] & 63) }
+    if (need == 3) { return (b0 & 15) * 4096 + (bs[pos + 1] & 63) * 64 + (bs[pos + 2] & 63) }
+    return (b0 & 7) * 262144 + (bs[pos + 1] & 63) * 4096 + (bs[pos + 2] & 63) * 64 + (bs[pos + 3] & 63)
+    
+}
+
+    pub dyn i64[] utf8_codepoints_i64(dyn i64[] bs) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(bs)) {
+        push(out, utf8_decode_at_i64(bs, i))
+        i64 step = utf8_decode_len_at_i64(bs, i)
+        if (step <= 0) { step = 1 }
+        i += step
+    }
+    return out
+    
+}
+
+
+}

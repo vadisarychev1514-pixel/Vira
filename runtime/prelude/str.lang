@@ -1,0 +1,4103 @@
+# Библиотека прелюдии Vira: str (347 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+#@@fn str_contains
+i32 str_contains(str s, str sub) {
+    if (str_find(s, sub) >= 0) { return 1 }
+    return 0
+}
+
+#@@fn str_rfind
+i64 str_rfind(str s, str sub) {
+    i64 n = len(s)
+    i64 m = len(sub)
+    if (m == 0) { return n }
+    i64 i = n - m
+    while (i >= 0) {
+        i64 j = 0
+        while (j < m && s[i + j] == sub[j]) { j++ }
+        if (j == m) { return i }
+        i--
+    }
+    return -1
+}
+
+#@@fn str_count_occ
+i64 str_count_occ(str s, str sub) {
+    i64 m = len(sub)
+    if (m == 0) { return 0 }
+    i64 c = 0
+    i64 i = 0
+    i64 n = len(s)
+    while (i <= n - m) {
+        i64 j = 0
+        while (j < m && s[i + j] == sub[j]) { j++ }
+        if (j == m) { c++; i += m } else { i++ }
+    }
+    return c
+}
+
+#@@fn str_slice
+str str_slice(str s, i64 a, i64 b) {
+    i64 n = len(s)
+    if (a < 0) { a = 0 }
+    if (b > n) { b = n }
+    if (b <= a) { return "" }
+    str r = mall(i8, b - a + 1)
+    i64 k = 0
+    i64 i = a
+    while (i < b) { r[k] = s[i]; i++; k++ }
+    r[k] = 0
+    return r
+}
+
+#@@fn str_take
+str str_take(str s, i64 n) {
+    if (n <= 0) { return "" }
+    if (n >= len(s)) { return s }
+    return str_slice(s, 0, n)
+}
+
+#@@fn str_drop
+str str_drop(str s, i64 n) {
+    if (n <= 0) { return s }
+    if (n >= len(s)) { return "" }
+    return str_slice(s, n, len(s))
+}
+
+#@@fn str_take_last
+str str_take_last(str s, i64 n) {
+    if (n <= 0) { return "" }
+    if (n >= len(s)) { return s }
+    return str_slice(s, len(s) - n, len(s))
+}
+
+#@@fn str_drop_last
+str str_drop_last(str s, i64 n) {
+    if (n <= 0) { return s }
+    if (n >= len(s)) { return "" }
+    return str_slice(s, 0, len(s) - n)
+}
+
+#@@fn str_trim_left
+str str_trim_left(str s) {
+    i64 i = 0
+    i64 n = len(s)
+    while (i < n && (s[i] == 32 || s[i] == 9 || s[i] == 10 || s[i] == 13)) { i++ }
+    return str_slice(s, i, n)
+}
+
+#@@fn str_trim_right
+str str_trim_right(str s) {
+    i64 j = len(s)
+    while (j > 0 && (s[j - 1] == 32 || s[j - 1] == 9 || s[j - 1] == 10 || s[j - 1] == 13)) { j-- }
+    return str_slice(s, 0, j)
+}
+
+#@@fn str_trim_char
+str str_trim_char(str s, i32 c) {
+    i64 i = 0
+    i64 j = len(s)
+    while (i < j && s[i] == c) { i++ }
+    while (j > i && s[j - 1] == c) { j-- }
+    return str_slice(s, i, j)
+}
+
+#@@fn str_trim_prefix
+str str_trim_prefix(str s, str p) {
+    if (str_starts_with(s, p) == 1) { return str_drop(s, len(p)) }
+    return s
+}
+
+#@@fn str_trim_suffix
+str str_trim_suffix(str s, str p) {
+    if (str_ends_with(s, p) == 1) { return str_drop_last(s, len(p)) }
+    return s
+}
+
+#@@fn str_ljust_c
+str str_ljust_c(str s, i64 w, i32 c) {
+    str r = s
+    while (len(r) < w) { r = r + chr(c) }
+    return r
+}
+
+#@@fn str_rjust_c
+str str_rjust_c(str s, i64 w, i32 c) {
+    str r = s
+    while (len(r) < w) { r = chr(c) + r }
+    return r
+}
+
+#@@fn str_center_c
+str str_center_c(str s, i64 w, i32 c) {
+    i64 n = len(s)
+    if (n >= w) { return s }
+    i64 total = w - n
+    i64 left = total / 2
+    str r = s
+    i64 i = 0
+    while (i < left) { r = chr(c) + r; i++ }
+    while (len(r) < w) { r = r + chr(c) }
+    return r
+}
+
+#@@fn str_cmp
+i64 str_cmp(str a, str b) {
+    i64 n = len(a)
+    i64 m = len(b)
+    i64 lim = n
+    if (m < lim) { lim = m }
+    i64 i = 0
+    while (i < lim) {
+        if (a[i] != b[i]) {
+            if (a[i] < b[i]) { return -1 }
+            return 1
+        }
+        i++
+    }
+    if (n == m) { return 0 }
+    if (n < m) { return -1 }
+    return 1
+}
+
+#@@fn str_lower_code
+i32 str_lower_code(i32 c) {
+    if (c >= 65 && c <= 90) { return c + 32 }
+    return c
+}
+
+#@@fn str_upper_code
+i32 str_upper_code(i32 c) {
+    if (c >= 97 && c <= 122) { return c - 32 }
+    return c
+}
+
+#@@fn str_cmp_ci
+i64 str_cmp_ci(str a, str b) {
+    str x = str_to_lower(a)
+    str y = str_to_lower(b)
+    return str_cmp(x, y)
+}
+
+#@@fn str_is_blank
+i32 str_is_blank(str s) {
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] != 32 && s[i] != 9 && s[i] != 10 && s[i] != 13) { return 0 }
+        i++
+    }
+    return 1
+}
+
+#@@fn str_is_lowercase
+i32 str_is_lowercase(str s) {
+    if (len(s) == 0) { return 0 }
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] >= 65 && s[i] <= 90) { return 0 }
+        i++
+    }
+    return 1
+}
+
+#@@fn str_is_uppercase
+i32 str_is_uppercase(str s) {
+    if (len(s) == 0) { return 0 }
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] >= 97 && s[i] <= 122) { return 0 }
+        i++
+    }
+    return 1
+}
+
+#@@fn str_count_char
+i64 str_count_char(str s, i32 c) {
+    i64 n = 0
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] == c) { n++ }
+        i++
+    }
+    return n
+}
+
+#@@fn str_index_char
+i64 str_index_char(str s, i32 c) {
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] == c) { return i }
+        i++
+    }
+    return -1
+}
+
+#@@fn str_rindex_char
+i64 str_rindex_char(str s, i32 c) {
+    i64 i = len(s) - 1
+    while (i >= 0) {
+        if (s[i] == c) { return i }
+        i--
+    }
+    return -1
+}
+
+#@@fn str_remove_char
+str str_remove_char(str s, i32 c) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] != c) { r = r + chr(s[i]) }
+        i++
+    }
+    return r
+}
+
+#@@fn str_replace_char
+str str_replace_char(str s, i32 from_c, i32 to_c) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] == from_c) { r = r + chr(to_c) } else { r = r + chr(s[i]) }
+        i++
+    }
+    return r
+}
+
+#@@fn str_keep_range
+str str_keep_range(str s, i32 lo, i32 hi) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] >= lo && s[i] <= hi) { r = r + chr(s[i]) }
+        i++
+    }
+    return r
+}
+
+#@@fn str_digits_only
+str str_digits_only(str s) {
+    return str_keep_range(s, 48, 57)
+}
+
+#@@fn str_words
+dyn str[] str_words(str s) {
+    dyn str[] out
+    i64 n = len(s)
+    i64 i = 0
+    while (i < n) {
+        while (i < n && (s[i] == 32 || s[i] == 9 || s[i] == 10 || s[i] == 13)) { i++ }
+        i64 j = i
+        while (j < n && s[j] != 32 && s[j] != 9 && s[j] != 10 && s[j] != 13) { j++ }
+        if (j > i) { push(out, str_slice(s, i, j)) }
+        i = j
+    }
+    return out
+}
+
+#@@fn str_word_count
+i64 str_word_count(str s) {
+    dyn str[] w = str_words(s)
+    return len(w)
+}
+
+#@@fn str_nth_word
+str str_nth_word(str s, i64 k) {
+    dyn str[] w = str_words(s)
+    if (k < 0 || k >= len(w)) { return "" }
+    return w[k]
+}
+
+#@@fn str_reverse_words
+str str_reverse_words(str s) {
+    dyn str[] w = str_words(s)
+    dyn str[] r
+    i64 i = len(w) - 1
+    while (i >= 0) { push(r, w[i]); i-- }
+    return str_join(r, " ")
+}
+
+#@@fn str_cap_first
+str str_cap_first(str s) {
+    if (len(s) == 0) { return s }
+    return chr(str_upper_code(s[0])) + str_drop(s, 1)
+}
+
+#@@fn str_lower_first
+str str_lower_first(str s) {
+    if (len(s) == 0) { return s }
+    return chr(str_lower_code(s[0])) + str_drop(s, 1)
+}
+
+#@@fn str_title
+str str_title(str s) {
+    str r = ""
+    i32 word_start = 1
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c == 32 || c == 9 || c == 10 || c == 13) {
+            r = r + chr(c)
+            word_start = 1
+        } elif (word_start == 1) {
+            r = r + chr(str_upper_code(c))
+            word_start = 0
+        } else {
+            r = r + chr(str_lower_code(c))
+        }
+        i++
+    }
+    return r
+}
+
+#@@fn str_trunc
+str str_trunc(str s, i64 n) {
+    if (len(s) <= n) { return s }
+    if (n <= 3) { return str_take(s, n) }
+    return str_slice(s, 0, n - 3) + "..."
+}
+
+#@@fn str_to_codes
+dyn i32[] str_to_codes(str s) {
+    dyn i32[] out
+    i64 i = 0
+    while (i < len(s)) { push(out, s[i]); i++ }
+    return out
+}
+
+#@@fn str_from_codes
+str str_from_codes(dyn i32[] codes) {
+    str r = ""
+    i64 i = 0
+    while (i < len(codes)) { r = r + chr(codes[i]); i++ }
+    return r
+}
+
+#@@fn str_is_palindrome
+i32 str_is_palindrome(str s) {
+    i64 i = 0
+    i64 j = len(s) - 1
+    while (i < j) {
+        if (s[i] != s[j]) { return 0 }
+        i++
+        j--
+    }
+    return 1
+}
+
+#@@fn str_longest_word
+str str_longest_word(str s) {
+    dyn str[] w = str_words(s)
+    str best = ""
+    i64 i = 0
+    while (i < len(w)) {
+        if (len(w[i]) > len(best)) { best = w[i] }
+        i++
+    }
+    return best
+}
+
+#@@fn str_lines
+dyn str[] str_lines(str s) {
+    return str_split(s, "\n")
+}
+
+#@@fn str_join_lines
+str str_join_lines(dyn str[] lines) {
+    return str_join(lines, "\n")
+}
+
+#@@fn str_hex_encode
+str str_hex_encode(str s) {
+    str hexd = "0123456789abcdef"
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        r = r + chr(hexd[c / 16]) + chr(hexd[c % 16])
+        i++
+    }
+    return r
+}
+
+#@@fn str_hex_decode
+str str_hex_decode(str s) {
+    str r = ""
+    i64 i = 0
+    while (i + 1 < len(s)) {
+        i32 hi = s[i]
+        i32 lo = s[i + 1]
+        i32 a = 0
+        i32 b = 0
+        if (hi >= 97) { a = hi - 87 } elif (hi >= 65) { a = hi - 55 } else { a = hi - 48 }
+        if (lo >= 97) { b = lo - 87 } elif (lo >= 65) { b = lo - 55 } else { b = lo - 48 }
+        r = r + chr(a * 16 + b)
+        i += 2
+    }
+    return r
+}
+
+#@@fn str_base64_encode
+str str_base64_encode(str s) {
+    str alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    str r = ""
+    i64 n = len(s)
+    i64 i = 0
+    while (i < n) {
+        i32 b0 = s[i]
+        i32 b1 = 0
+        i32 b2 = 0
+        i64 rem = n - i
+        if (rem > 1) { b1 = s[i + 1] }
+        if (rem > 2) { b2 = s[i + 2] }
+        r = r + chr(alpha[b0 / 4])
+        r = r + chr(alpha[(b0 % 4) * 16 + b1 / 16])
+        if (rem > 1) { r = r + chr(alpha[(b1 % 16) * 4 + b2 / 64]) } else { r = r + "=" }
+        if (rem > 2) { r = r + chr(alpha[b2 % 64]) } else { r = r + "=" }
+        i += 3
+    }
+    return r
+}
+
+#@@fn str_base64_val
+i32 str_base64_val(i32 c) {
+    if (c >= 65 && c <= 90) { return c - 65 }
+    if (c >= 97 && c <= 122) { return c - 71 }
+    if (c >= 48 && c <= 57) { return c + 4 }
+    if (c == 43) { return 62 }
+    if (c == 47) { return 63 }
+    return 0
+}
+
+#@@fn str_base64_decode
+str str_base64_decode(str s) {
+    str r = ""
+    i64 n = len(s)
+    i64 i = 0
+    while (i + 3 < n + 1 && i < n) {
+        i32 a = str_base64_val(s[i])
+        i32 b = str_base64_val(s[i + 1])
+        r = r + chr(a * 4 + b / 16)
+        if (s[i + 2] != 61) {
+            i32 c = str_base64_val(s[i + 2])
+            r = r + chr((b % 16) * 16 + c / 4)
+            if (s[i + 3] != 61) {
+                i32 d = str_base64_val(s[i + 3])
+                r = r + chr((c % 4) * 64 + d)
+            }
+        }
+        i += 4
+    }
+    return r
+}
+
+#@@fn str_rot13
+str str_rot13(str s) {
+    return str_caesar(s, 13)
+}
+
+#@@fn str_caesar
+str str_caesar(str s, i64 shift) {
+    i64 sh = shift % 26
+    if (sh < 0) { sh += 26 }
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c >= 65 && c <= 90) { r = r + chr(65 + (c - 65 + sh) % 26) }
+        elif (c >= 97 && c <= 122) { r = r + chr(97 + (c - 97 + sh) % 26) }
+        else { r = r + chr(c) }
+        i++
+    }
+    return r
+}
+
+#@@fn str_xor_byte
+str str_xor_byte(str s, i32 k) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) { r = r + chr(s[i] ^ (k & 255)); i++ }
+    return r
+}
+
+#@@fn str_percent_encode
+str str_percent_encode(str s) {
+    str hexd = "0123456789ABCDEF"
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        i32 ok = 0
+        if (c >= 65 && c <= 90) { ok = 1 }
+        if (c >= 97 && c <= 122) { ok = 1 }
+        if (c >= 48 && c <= 57) { ok = 1 }
+        if (c == 45 || c == 95 || c == 46 || c == 126) { ok = 1 }
+        if (ok == 1) { r = r + chr(c) } else { r = r + "%" + chr(hexd[c / 16]) + chr(hexd[c % 16]) }
+        i++
+    }
+    return r
+}
+
+#@@fn str_percent_decode
+str str_percent_decode(str s) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] == 37 && i + 2 < len(s)) {
+            i32 hi = s[i + 1]
+            i32 lo = s[i + 2]
+            i32 a = 0
+            i32 b = 0
+            if (hi >= 97) { a = hi - 87 } elif (hi >= 65) { a = hi - 55 } else { a = hi - 48 }
+            if (lo >= 97) { b = lo - 87 } elif (lo >= 65) { b = lo - 55 } else { b = lo - 48 }
+            r = r + chr(a * 16 + b)
+            i += 3
+        } else {
+            r = r + chr(s[i])
+            i++
+        }
+    }
+    return r
+}
+
+#@@fn str_escape
+str str_escape(str s) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c == 34) { r = r + chr(92) + chr(34) }
+        elif (c == 92) { r = r + chr(92) + chr(92) }
+        elif (c == 10) { r = r + chr(92) + "n" }
+        elif (c == 13) { r = r + chr(92) + "r" }
+        elif (c == 9) { r = r + chr(92) + "t" }
+        else { r = r + chr(c) }
+        i++
+    }
+    return r
+}
+
+#@@fn str_unescape
+str str_unescape(str s) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] == 92 && i + 1 < len(s)) {
+            i32 c = s[i + 1]
+            if (c == 110) { r = r + chr(10) }
+            elif (c == 114) { r = r + chr(13) }
+            elif (c == 116) { r = r + chr(9) }
+            else { r = r + chr(c) }
+            i += 2
+        } else {
+            r = r + chr(s[i])
+            i++
+        }
+    }
+    return r
+}
+
+#@@fn str_djb2
+i64 str_djb2(str s) {
+    i64 h = 5381
+    i64 i = 0
+    while (i < len(s)) { h = h * 33 + s[i]; i++ }
+    return h
+}
+
+#@@fn str_sdbm
+i64 str_sdbm(str s) {
+    i64 h = 0
+    i64 i = 0
+    while (i < len(s)) { h = s[i] + h * 65599; i++ }
+    return h
+}
+
+#@@fn str_fnv1a64
+i64 str_fnv1a64(str s) {
+    i64 h = -3750763034362895579
+    i64 i = 0
+    while (i < len(s)) {
+        h ^= s[i]
+        h *= 1099511628211
+        i++
+    }
+    return h
+}
+
+#@@fn str_fnv1a32
+i64 str_fnv1a32(str s) {
+    i64 h = 2166136261
+    i64 i = 0
+    while (i < len(s)) {
+        h ^= s[i]
+        h = (h * 16777619) & 4294967295
+        i++
+    }
+    return h
+}
+
+#@@fn str_crc32
+i64 str_crc32(str s) {
+    i64 crc = 4294967295
+    i64 i = 0
+    while (i < len(s)) {
+        crc ^= s[i]
+        i64 j = 0
+        while (j < 8) {
+            if ((crc & 1) != 0) { crc = ((crc >>> 1) ^ 3988292384) & 4294967295 } else { crc = (crc >>> 1) & 4294967295 }
+            j++
+        }
+        i++
+    }
+    return (crc ^ 4294967295) & 4294967295
+}
+
+#@@fn str_adler32
+i64 str_adler32(str s) {
+    i64 a = 1
+    i64 b = 0
+    i64 i = 0
+    while (i < len(s)) {
+        a = (a + s[i]) % 65521
+        b = (b + a) % 65521
+        i++
+    }
+    return b * 65536 + a
+}
+
+#@@fn str_reverse
+str str_reverse(str s) {
+    dyn i32[] codes
+    i64 i = len(s) - 1
+    while (i >= 0) { push(codes, s[i]); i-- }
+    return str_from_codes(codes)
+}
+
+#@@fn str_swap_case
+str str_swap_case(str s) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c >= 65 && c <= 90) { r = r + chr(c + 32) }
+        elif (c >= 97 && c <= 122) { r = r + chr(c - 32) }
+        else { r = r + chr(c) }
+        i++
+    }
+    return r
+}
+
+#@@fn str_count_upper
+i64 str_count_upper(str s) {
+    i64 n = 0
+    i64 i = 0
+    while (i < len(s)) { if (s[i] >= 65 && s[i] <= 90) { n++ } i++ }
+    return n
+}
+
+#@@fn str_count_lower
+i64 str_count_lower(str s) {
+    i64 n = 0
+    i64 i = 0
+    while (i < len(s)) { if (s[i] >= 97 && s[i] <= 122) { n++ } i++ }
+    return n
+}
+
+#@@fn str_count_vowels
+i64 str_count_vowels(str s) {
+    i64 n = 0
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85) { n++ }
+        i++
+    }
+    return n
+}
+
+#@@fn str_count_consonants
+i64 str_count_consonants(str s) {
+    i64 n = 0
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        i32 isv = 0
+        if (c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85) { isv = 1 }
+        i32 isl = (c >= 97 && c <= 122) || (c >= 65 && c <= 90)
+        if (isl == 1 && isv == 0) { n++ }
+        i++
+    }
+    return n
+}
+
+#@@fn str_is_all_digits
+i32 str_is_all_digits(str s) {
+    if (len(s) == 0) { return 0 }
+    i64 i = 0
+    while (i < len(s)) { if (s[i] < 48 || s[i] > 57) { return 0 } i++ }
+    return 1
+}
+
+#@@fn str_is_all_alpha
+i32 str_is_all_alpha(str s) {
+    if (len(s) == 0) { return 0 }
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (!((c >= 97 && c <= 122) || (c >= 65 && c <= 90))) { return 0 }
+        i++
+    }
+    return 1
+}
+
+#@@fn str_is_all_alnum
+i32 str_is_all_alnum(str s) {
+    if (len(s) == 0) { return 0 }
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (!((c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57))) { return 0 }
+        i++
+    }
+    return 1
+}
+
+#@@fn str_is_all_space
+i32 str_is_all_space(str s) {
+    if (len(s) == 0) { return 0 }
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (!(c == 32 || c == 9 || c == 10 || c == 13)) { return 0 }
+        i++
+    }
+    return 1
+}
+
+#@@fn str_has_digit
+i32 str_has_digit(str s) {
+    i64 i = 0
+    while (i < len(s)) { if (s[i] >= 48 && s[i] <= 57) { return 1 } i++ }
+    return 0
+}
+
+#@@fn str_has_alpha
+i32 str_has_alpha(str s) {
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if ((c >= 97 && c <= 122) || (c >= 65 && c <= 90)) { return 1 }
+        i++
+    }
+    return 0
+}
+
+#@@fn str_starts_with_at
+i32 str_starts_with_at(str s, i64 pos, str sub) {
+    if (pos < 0 || pos + len(sub) > len(s)) { return 0 }
+    i64 i = 0
+    while (i < len(sub)) { if (s[pos + i] != sub[i]) { return 0 } i++ }
+    return 1
+}
+
+#@@fn str_starts_with
+i32 str_starts_with(str s, str sub) {
+    return str_starts_with_at(s, 0, sub)
+}
+
+#@@fn str_ends_with
+i32 str_ends_with(str s, str sub) {
+    return str_starts_with_at(s, len(s) - len(sub), sub)
+}
+
+#@@fn str_index_of_sub
+i64 str_index_of_sub(str s, str sub) {
+    if (len(sub) == 0) { return 0 }
+    i64 i = 0
+    while (i + len(sub) <= len(s)) { if (str_starts_with_at(s, i, sub) == 1) { return i } i++ }
+    return -1
+}
+
+#@@fn str_last_index_of_sub
+i64 str_last_index_of_sub(str s, str sub) {
+    if (len(sub) == 0) { return len(s) }
+    i64 i = len(s) - len(sub)
+    while (i >= 0) { if (str_starts_with_at(s, i, sub) == 1) { return i } i-- }
+    return -1
+}
+
+#@@fn str_count_sub
+i64 str_count_sub(str s, str sub) {
+    if (len(sub) == 0) { return 0 }
+    i64 n = 0
+    i64 i = 0
+    while (i + len(sub) <= len(s)) {
+        if (str_starts_with_at(s, i, sub) == 1) { n++; i += len(sub) } else { i++ }
+    }
+    return n
+}
+
+#@@fn str_replace_sub
+str str_replace_sub(str s, str from, str to) {
+    str r = ""
+    if (len(from) == 0) { return s }
+    i64 i = 0
+    while (i < len(s)) {
+        if (str_starts_with_at(s, i, from) == 1) { r = r + to; i += len(from) }
+        else { r = r + chr(s[i]); i++ }
+    }
+    return r
+}
+
+#@@fn str_trim_ws
+str str_trim_ws(str s) {
+    i64 a = 0
+    i64 b = len(s)
+    while (a < b && (s[a] == 32 || s[a] == 9 || s[a] == 10 || s[a] == 13)) { a++ }
+    while (b > a && (s[b - 1] == 32 || s[b - 1] == 9 || s[b - 1] == 10 || s[b - 1] == 13)) { b-- }
+    return str_slice(s, a, b)
+}
+
+#@@fn str_repeat_str
+str str_repeat_str(str s, i64 n) {
+    str r = ""
+    i64 i = 0
+    while (i < n) { r = r + s; i++ }
+    return r
+}
+
+#@@fn str_is_valid_ident
+i32 str_is_valid_ident(str s) {
+    if (len(s) == 0) { return 0 }
+    i32 c0 = s[0]
+    if (!((c0 >= 97 && c0 <= 122) || (c0 >= 65 && c0 <= 90) || c0 == 95)) { return 0 }
+    i64 i = 1
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (!((c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c == 95)) { return 0 }
+        i++
+    }
+    return 1
+}
+
+#@@fn str_is_valid_int_str
+i32 str_is_valid_int_str(str s) {
+    i64 i = 0
+    if (len(s) > 0 && s[0] == 45) { i = 1 }
+    if (i >= len(s)) { return 0 }
+    while (i < len(s)) { if (s[i] < 48 || s[i] > 57) { return 0 } i++ }
+    return 1
+}
+
+#@@fn str_is_valid_float_str
+i32 str_is_valid_float_str(str s) {
+    i64 i = 0
+    if (len(s) > 0 && (s[0] == 45 || s[0] == 43)) { i = 1 }
+    i64 digits = 0
+    i64 dots = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c >= 48 && c <= 57) { digits++ }
+        elif (c == 46) { dots++; if (dots > 1) { return 0 } }
+        else { return 0 }
+        i++
+    }
+    if (digits == 0) { return 0 }
+    return 1
+}
+
+#@@fn str_to_snake
+str str_to_snake(str s) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c >= 65 && c <= 90) {
+            if (len(r) > 0 && r[len(r) - 1] != 95) { r = r + "_" }
+            r = r + chr(c + 32)
+        } elif (c == 32 || c == 45) {
+            if (len(r) > 0 && r[len(r) - 1] != 95) { r = r + "_" }
+        } else { r = r + chr(c) }
+        i++
+    }
+    return r
+}
+
+#@@fn str_to_camel
+str str_to_camel(str s) {
+    str r = ""
+    i32 cap = 0
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c == 95) { cap = 1 }
+        elif (cap == 1 && c >= 97 && c <= 122) { r = r + chr(c - 32); cap = 0 }
+        elif (len(r) == 0 && c >= 65 && c <= 90) { r = r + chr(c + 32) }
+        else { r = r + chr(c) }
+        i++
+    }
+    return r
+}
+
+#@@fn str_slugify
+str str_slugify(str s) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c >= 65 && c <= 90) { c += 32 }
+        if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57)) { r = r + chr(c) }
+        elif (len(r) > 0 && r[len(r) - 1] != 45) { r = r + "-" }
+        i++
+    }
+    if (len(r) > 0 && r[len(r) - 1] == 45) { r = str_slice(r, 0, len(r) - 1) }
+    return r
+}
+
+#@@fn str_mask_digits
+str str_mask_digits(str s, str repl) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] >= 48 && s[i] <= 57) { r = r + repl } else { r = r + chr(s[i]) }
+        i++
+    }
+    return r
+}
+
+#@@fn str_before_char
+str str_before_char(str s, str ch) {
+    if (len(ch) == 0) { return s }
+    i64 i = 0
+    while (i < len(s)) { if (s[i] == ch[0]) { return str_slice(s, 0, i) } i++ }
+    return s
+}
+
+#@@fn str_after_char
+str str_after_char(str s, str ch) {
+    if (len(ch) == 0) { return s }
+    i64 i = 0
+    while (i < len(s)) { if (s[i] == ch[0]) { return str_slice(s, i + 1, len(s)) } i++ }
+    return ""
+}
+
+#@@fn str_before_last_char
+str str_before_last_char(str s, str ch) {
+    if (len(ch) == 0) { return s }
+    i64 i = len(s) - 1
+    while (i >= 0) { if (s[i] == ch[0]) { return str_slice(s, 0, i) } i-- }
+    return s
+}
+
+#@@fn str_after_last_char
+str str_after_last_char(str s, str ch) {
+    if (len(ch) == 0) { return s }
+    i64 i = len(s) - 1
+    while (i >= 0) { if (s[i] == ch[0]) { return str_slice(s, i + 1, len(s)) } i-- }
+    return ""
+}
+
+#@@fn str_extract_between
+str str_extract_between(str s, str open_m, str close_m) {
+    i64 a = str_index_of_sub(s, open_m)
+    if (a < 0) { return "" }
+    a += len(open_m)
+    i64 b = str_index_of_sub(str_slice(s, a, len(s)), close_m)
+    if (b < 0) { return "" }
+    return str_slice(s, a, a + b)
+}
+
+#@@fn str_to_int_base_i64
+i64 str_to_int_base_i64(str s, i64 base) {
+    if (base < 2 || base > 36) { return 0 }
+    i64 i = 0
+    i32 neg = 0
+    if (len(s) > 0 && (s[0] == 45 || s[0] == 43)) { if (s[0] == 45) { neg = 1 } i = 1 }
+    i64 v = 0
+    i64 any = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        i64 d = -1
+        if (c >= 48 && c <= 57) { d = c - 48 }
+        elif (c >= 97 && c <= 122) { d = c - 87 }
+        elif (c >= 65 && c <= 90) { d = c - 55 }
+        if (d < 0 || d >= base) { return 0 }
+        v = v * base + d
+        any = 1
+        i++
+    }
+    if (any == 0) { return 0 }
+    if (neg == 1) { v = -v }
+    return v
+}
+
+#@@fn str_base32_encode
+str str_base32_encode(str s) {
+    str alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    str r = ""
+    i64 acc = 0
+    i64 bits = 0
+    i64 i = 0
+    while (i < len(s)) {
+        acc = (acc << 8) | (s[i] & 255)
+        bits += 8
+        while (bits >= 5) {
+            bits -= 5
+            r = r + chr(alpha[(acc >> bits) & 31])
+            if (bits > 0) { acc &= (1 << bits) - 1 } else { acc = 0 }
+        }
+        i++
+    }
+    if (bits > 0) { r = r + chr(alpha[(acc << (5 - bits)) & 31]) }
+    i64 pad = (8 - (len(r) % 8)) % 8
+    i64 k = 0
+    while (k < pad) { r = r + "="; k++ }
+    return r
+}
+
+#@@fn str_base32_decode
+str str_base32_decode(str s) {
+    str r = ""
+    i64 acc = 0
+    i64 bits = 0
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c == 61) { i++ } else {
+            i64 v = -1
+            if (c >= 65 && c <= 90) { v = c - 65 }
+            elif (c >= 50 && c <= 55) { v = c - 24 }
+            elif (c >= 97 && c <= 122) { v = c - 71 }
+            if (v < 0) { return "" }
+            acc = (acc << 5) | v
+            bits += 5
+            if (bits >= 8) {
+                bits -= 8
+                r = r + chr((acc >> bits) & 255)
+                if (bits > 0) { acc &= (1 << bits) - 1 } else { acc = 0 }
+            }
+            i++
+        }
+    }
+    return r
+}
+
+#@@fn str_is_valid_ipv4
+i32 str_is_valid_ipv4(str s) {
+    dyn str[] parts = str_split(s, ".")
+    if (len(parts) != 4) { return 0 }
+    i64 i = 0
+    while (i < 4) {
+        str p = parts[i]
+        if (len(p) == 0 || len(p) > 3) { return 0 }
+        if (str_is_all_digits(p) == 0) { return 0 }
+        i64 v = str_to_i(p)
+        if (v < 0 || v > 255) { return 0 }
+        i++
+    }
+    return 1
+}
+
+#@@fn str_ipv4_to_i64
+i64 str_ipv4_to_i64(str s) {
+    if (str_is_valid_ipv4(s) == 0) { return -1 }
+    dyn str[] parts = str_split(s, ".")
+    i64 v = str_to_i(parts[0])
+    v = v * 256 + str_to_i(parts[1])
+    v = v * 256 + str_to_i(parts[2])
+    v = v * 256 + str_to_i(parts[3])
+    return v
+}
+
+#@@fn str_i64_to_ipv4
+str str_i64_to_ipv4(i64 x) {
+    i64 a = (x >> 24) & 255
+    i64 b = (x >> 16) & 255
+    i64 c = (x >> 8) & 255
+    i64 d = x & 255
+    return str_from_i64(a) + "." + str_from_i64(b) + "." + str_from_i64(c) + "." + str_from_i64(d)
+}
+
+#@@fn str_is_valid_email
+i32 str_is_valid_email(str s) {
+    i64 at = -1
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] == 32) { return 0 }
+        if (s[i] == 64) { if (at >= 0) { return 0 } at = i }
+        i++
+    }
+    if (at <= 0 || at >= len(s) - 1) { return 0 }
+    i64 j = at + 1
+    i64 dot = -1
+    while (j < len(s)) { if (s[j] == 46) { dot = j } j++ }
+    if (dot <= at + 1 || dot >= len(s) - 1) { return 0 }
+    return 1
+}
+
+#@@fn str_is_valid_hex_color
+i32 str_is_valid_hex_color(str s) {
+    if (!(len(s) == 4 || len(s) == 7)) { return 0 }
+    if (s[0] != 35) { return 0 }
+    i64 i = 1
+    while (i < len(s)) {
+        i32 c = s[i]
+        i32 ok = (c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)
+        if (ok == 0) { return 0 }
+        i++
+    }
+    return 1
+}
+
+#@@fn str_parse_hex_color
+dyn i64[] str_parse_hex_color(str s) {
+    dyn i64[] out
+    if (str_is_valid_hex_color(s) == 0) { return out }
+    if (len(s) == 7) {
+        push(out, hex_digit_val_i64(s[1]) * 16 + hex_digit_val_i64(s[2]))
+        push(out, hex_digit_val_i64(s[3]) * 16 + hex_digit_val_i64(s[4]))
+        push(out, hex_digit_val_i64(s[5]) * 16 + hex_digit_val_i64(s[6]))
+    } else {
+        push(out, hex_digit_val_i64(s[1]) * 17)
+        push(out, hex_digit_val_i64(s[2]) * 17)
+        push(out, hex_digit_val_i64(s[3]) * 17)
+    }
+    return out
+}
+
+#@@fn str_is_valid_uuid
+i32 str_is_valid_uuid(str s) {
+    if (len(s) != 36) { return 0 }
+    i64 i = 0
+    while (i < 36) {
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (s[i] != 45) { return 0 }
+        } elif (hex_digit_val_i64(s[i]) < 0) { return 0 }
+        i++
+    }
+    return 1
+}
+
+#@@fn str_digit_values
+dyn i64[] str_digit_values(str s) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(s)) { if (s[i] >= 48 && s[i] <= 57) { push(out, s[i] - 48) } i++ }
+    return out
+}
+
+#@@fn str_parse_csv_line
+dyn str[] str_parse_csv_line(str s) {
+    return str_split(s, ",")
+}
+
+#@@fn str_kv_pair
+dyn str[] str_kv_pair(str s) {
+    dyn str[] out
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] == 61) {
+            push(out, str_slice(s, 0, i))
+            push(out, str_slice(s, i + 1, len(s)))
+            return out
+        }
+        i++
+    }
+    push(out, s)
+    push(out, "")
+    return out
+}
+
+#@@fn str_quote
+str str_quote(str s) {
+    str r = chr(34)
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c == 34 || c == 92) { r = r + chr(92) + chr(c) }
+        elif (c == 10) { r = r + chr(92) + "n" }
+        elif (c == 9) { r = r + chr(92) + "t" }
+        elif (c == 13) { r = r + chr(92) + "r" }
+        else { r = r + chr(c) }
+        i++
+    }
+    r = r + chr(34)
+    return r
+}
+
+#@@fn str_is_subsequence
+i32 str_is_subsequence(str sub, str s) {
+    i64 j = 0
+    i64 i = 0
+    while (i < len(s) && j < len(sub)) {
+        if (s[i] == sub[j]) { j++ }
+        i++
+    }
+    if (j == len(sub)) { return 1 }
+    return 0
+}
+
+#@@fn str_is_anagram
+i32 str_is_anagram(str a, str b) {
+    if (len(a) != len(b)) { return 0 }
+    dyn i64[] cnt
+    i64 i = 0
+    while (i < 256) { push(cnt, 0); i++ }
+    i = 0
+    while (i < len(a)) { cnt[a[i] & 255]++; cnt[b[i] & 255]--; i++ }
+    i = 0
+    while (i < 256) { if (cnt[i] != 0) { return 0 } i++ }
+    return 1
+}
+
+#@@fn str_rle_encode
+str str_rle_encode(str s) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        i64 j = i + 1
+        while (j < len(s) && s[j] == s[i]) { j++ }
+        r = r + chr(s[i]) + str_from_i64(j - i)
+        i = j
+    }
+    return r
+}
+
+#@@fn str_rle_decode
+str str_rle_decode(str s) {
+    str r = ""
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        i++
+        i64 val = 0
+        while (i < len(s) && s[i] >= 48 && s[i] <= 57) { val = val * 10 + (s[i] - 48); i++ }
+        if (val == 0) { val = 1 }
+        i64 k = 0
+        while (k < val) { r = r + chr(c); k++ }
+    }
+    return r
+}
+
+#@@fn str_min_rotation_index
+i64 str_min_rotation_index(str s) {
+    i64 n = len(s)
+    if (n == 0) { return -1 }
+    i64 best = 0
+    i64 i = 1
+    while (i < n) {
+        i64 k = 0
+        i64 cmp = 0
+        while (k < n) {
+            i32 ca = s[(i + k) % n]
+            i32 cb = s[(best + k) % n]
+            if (ca != cb) {
+                if (ca < cb) { cmp = -1 } else { cmp = 1 }
+                break
+            }
+            k++
+        }
+        if (cmp < 0) { best = i }
+        i++
+    }
+    return best
+}
+
+#@@fn str_min_rotation
+str str_min_rotation(str s) {
+    i64 n = len(s)
+    if (n == 0) { return "" }
+    if (n == 1) { return s }
+    i64 idx = str_min_rotation_index(s)
+    return str_slice(s, idx, n) + str_slice(s, 0, idx)
+}
+
+#@@fn str_is_rotation_str
+i32 str_is_rotation_str(str a, str b) {
+    if (len(a) != len(b)) { return 0 }
+    if (len(a) == 0) { return 1 }
+    if (str_contains(a + a, b) == 1) { return 1 }
+    return 0
+}
+
+#@@fn str_count_overlapping
+i64 str_count_overlapping(str s, str sub) {
+    i64 m = len(sub)
+    if (m == 0) { return 0 }
+    i64 c = 0
+    i64 i = 0
+    while (i <= len(s) - m) {
+        i64 j = 0
+        while (j < m && s[i + j] == sub[j]) { j++ }
+        if (j == m) { c++ }
+        i++
+    }
+    return c
+}
+
+#@@fn str_longest_unique_substring_len
+i64 str_longest_unique_substring_len(str s) {
+    i64 best = 0
+    i64 i = 0
+    while (i < len(s)) {
+        dyn i64[] seen
+        i64 k = 0
+        while (k < 256) { push(seen, 0); k++ }
+        i64 j = i
+        while (j < len(s) && seen[s[j] & 255] == 0) { seen[s[j] & 255] = 1; j++ }
+        if (j - i > best) { best = j - i }
+        i++
+    }
+    return best
+}
+
+#@@fn str_count_distinct_chars
+i64 str_count_distinct_chars(str s) {
+    dyn i64[] seen
+    i64 i = 0
+    while (i < 256) { push(seen, 0); i++ }
+    i64 c = 0
+    i = 0
+    while (i < len(s)) {
+        if (seen[s[i] & 255] == 0) { seen[s[i] & 255] = 1; c++ }
+        i++
+    }
+    return c
+}
+
+#@@fn str_first_unique_char
+i64 str_first_unique_char(str s) {
+    dyn i64[] cnt
+    i64 i = 0
+    while (i < 256) { push(cnt, 0); i++ }
+    i = 0
+    while (i < len(s)) { cnt[s[i] & 255]++; i++ }
+    i = 0
+    while (i < len(s)) {
+        if (cnt[s[i] & 255] == 1) { return s[i] }
+        i++
+    }
+    return -1
+}
+
+#@@fn str_is_palindrome_range
+i32 str_is_palindrome_range(str s, i64 lo, i64 hi) {
+    i64 i = lo
+    i64 j = hi - 1
+    while (i < j) {
+        if (s[i] != s[j]) { return 0 }
+        i++; j--
+    }
+    return 1
+}
+
+#@@fn str_longest_palindromic_substring
+str str_longest_palindromic_substring(str s) {
+    i64 best_len = 0
+    i64 best_lo = 0
+    i64 i = 0
+    while (i < len(s)) {
+        i64 j = i + 1
+        while (j <= len(s)) {
+            if (j - i > best_len && str_is_palindrome_range(s, i, j) == 1) { best_len = j - i; best_lo = i }
+            j++
+        }
+        i++
+    }
+    return str_slice(s, best_lo, best_lo + best_len)
+}
+
+#@@fn str_count_palindromic_substrings
+i64 str_count_palindromic_substrings(str s) {
+    i64 c = 0
+    i64 i = 0
+    while (i < len(s)) {
+        i64 j = i + 1
+        while (j <= len(s)) {
+            if (str_is_palindrome_range(s, i, j) == 1) { c++ }
+            j++
+        }
+        i++
+    }
+    return c
+}
+
+#@@fn str_min_palindrome_cuts
+i64 str_min_palindrome_cuts(str s) {
+    i64 n = len(s)
+    if (n == 0) { return 0 }
+    dyn i64[] pal
+    i64 i = 0
+    while (i < n * n) { push(pal, 0); i++ }
+    i = 0
+    while (i < n) {
+        i64 j = i
+        while (j < n) {
+            if (str_is_palindrome_range(s, i, j + 1) == 1) { pal[i * n + j] = 1 }
+            j++
+        }
+        i++
+    }
+    dyn i64[] dp
+    i = 0
+    while (i < n) { push(dp, i); i++ }
+    i = 0
+    while (i < n) {
+        if (pal[0 * n + i] == 1) { dp[i] = 0 }
+        else {
+            i64 j = 1
+            while (j <= i) {
+                if (pal[j * n + i] == 1 && dp[j - 1] + 1 < dp[i]) { dp[i] = dp[j - 1] + 1 }
+                j++
+            }
+        }
+        i++
+    }
+    return dp[n - 1]
+}
+
+#@@fn str_word_break_possible
+i32 str_word_break_possible(str s, dyn str[] words) {
+    i64 n = len(s)
+    dyn i64[] dp
+    i64 i = 0
+    while (i <= n) { push(dp, 0); i++ }
+    dp[0] = 1
+    i = 1
+    while (i <= n) {
+        i64 j = 0
+        while (j < i) {
+            if (dp[j] == 1) {
+                str part = str_slice(s, j, i)
+                i64 w = 0
+                while (w < len(words)) {
+                    if (str_cmp(part, words[w]) == 0) { dp[i] = 1 }
+                    w++
+                }
+            }
+            j++
+        }
+        i++
+    }
+    return dp[n]
+}
+
+#@@fn str_common_prefix_len
+i64 str_common_prefix_len(str a, str b) {
+    i64 n = len(a)
+    if (len(b) < n) { n = len(b) }
+    i64 i = 0
+    while (i < n && a[i] == b[i]) { i++ }
+    return i
+}
+
+#@@fn str_common_suffix_len
+i64 str_common_suffix_len(str a, str b) {
+    i64 n = 0
+    while (n < len(a) && n < len(b) && a[len(a) - 1 - n] == b[len(b) - 1 - n]) { n++ }
+    return n
+}
+
+#@@fn str_common_prefix_str
+str str_common_prefix_str(str a, str b) {
+    return str_slice(a, 0, str_common_prefix_len(a, b))
+}
+
+#@@fn str_common_suffix_str
+str str_common_suffix_str(str a, str b) {
+    i64 n = str_common_suffix_len(a, b)
+    return str_slice(a, len(a) - n, len(a))
+}
+
+#@@fn str_fnv1_32
+i64 str_fnv1_32(str s) {
+    i64 h = 2166136261
+    i64 i = 0
+    while (i < len(s)) {
+        h = (h * 16777619) & 4294967295
+        h ^= s[i] & 255
+        i++
+    }
+    return h
+}
+
+#@@fn str_crc32c
+i64 str_crc32c(str s) {
+    i64 crc = 4294967295
+    i64 i = 0
+    while (i < len(s)) {
+        crc ^= s[i] & 255
+        i64 j = 0
+        while (j < 8) {
+            if ((crc & 1) != 0) { crc = ((crc >>> 1) ^ 2197175160) & 4294967295 } else { crc = (crc >>> 1) & 4294967295 }
+            j++
+        }
+        i++
+    }
+    return (crc ^ 4294967295) & 4294967295
+}
+
+#@@fn str_jenkins_hash
+i64 str_jenkins_hash(str s) {
+    i64 h = 0
+    i64 i = 0
+    while (i < len(s)) {
+        h = (h + (s[i] & 255)) & 4294967295
+        h = (h + ((h << 10) & 4294967295)) & 4294967295
+        h ^= h >>> 6
+        i++
+    }
+    h = (h + ((h << 3) & 4294967295)) & 4294967295
+    h ^= h >>> 11
+    h = (h + ((h << 15) & 4294967295)) & 4294967295
+    return h & 4294967295
+}
+
+#@@fn str_elf_hash
+i64 str_elf_hash(str s) {
+    i64 h = 0
+    i64 i = 0
+    while (i < len(s)) {
+        h = ((h << 4) + (s[i] & 255)) & 4294967295
+        i64 x = h & 4026531840
+        if (x != 0) { h ^= x >>> 24 }
+        if (x != 0) { h &= (4294967295 ^ x) }
+        i++
+    }
+    return h & 4294967295
+}
+
+#@@fn str_bkdr_hash
+i64 str_bkdr_hash(str s) {
+    i64 h = 0
+    i64 i = 0
+    while (i < len(s)) { h = (h * 131 + (s[i] & 255)) & 4294967295; i++ }
+    return h
+}
+
+#@@fn str_ap_hash
+i64 str_ap_hash(str s) {
+    i64 h = 0
+    i64 i = 0
+    while (i < len(s)) {
+        if ((i & 1) == 0) { h ^= ((h << 7) ^ (s[i] & 255) ^ (h >>> 3)) & 4294967295 }
+        else { h ^= (4294967295 ^ (((h << 11) + (s[i] & 255)) ^ (h >>> 5))) & 4294967295 }
+        i++
+    }
+    return h & 4294967295
+}
+
+#@@fn str_js_hash
+i64 str_js_hash(str s) {
+    i64 h = 1315423911
+    i64 i = 0
+    while (i < len(s)) {
+        h ^= ((h << 5) + (s[i] & 255) + (h >>> 2)) & 4294967295
+        h &= 4294967295
+        i++
+    }
+    return h
+}
+
+#@@fn str_rs_hash
+i64 str_rs_hash(str s) {
+    i64 b = 378551
+    i64 a = 63689
+    i64 h = 0
+    i64 i = 0
+    while (i < len(s)) {
+        h = (h * a + (s[i] & 255)) & 4294967295
+        a = (a * b) & 4294967295
+        i++
+    }
+    return h
+}
+
+#@@fn str_fx_hash
+i64 str_fx_hash(str s) {
+    i64 h = 0
+    i64 i = 0
+    while (i < len(s)) {
+        h = (((h << 5) | (h >>> 59)) ^ (s[i] & 255)) * 668265261
+        i++
+    }
+    return h
+}
+
+#@@fn str_fnv64_rotate_hash
+i64 str_fnv64_rotate_hash(str s) {
+    i64 h = -3750763034362895579
+    i64 i = 0
+    while (i < len(s)) {
+        h = ((h << 5) | (h >>> 59)) ^ (s[i] & 255)
+        h = h * 1099511628211
+        i++
+    }
+    return h
+}
+
+#@@fn str_count_digits
+i64 str_count_digits(str s) {
+            i64 cnt = 0
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 48 && c <= 57) { cnt++ } i++ }
+            return cnt
+        
+}
+
+#@@fn str_first_digits_index
+i64 str_first_digits_index(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 48 && c <= 57) { return i } i++ }
+            return -1
+        
+}
+
+#@@fn str_last_digits_index
+i64 str_last_digits_index(str s) {
+            i64 i = len(s) - 1
+            while (i >= 0) { i32 c = s[i]; if (c >= 48 && c <= 57) { return i } i-- }
+            return -1
+        
+}
+
+#@@fn str_nth_digits_index
+i64 str_nth_digits_index(str s, i64 k) {
+            i64 seen = 0
+            i64 i = 0
+            while (i < len(s)) {
+                i32 c = s[i]
+                if (c >= 48 && c <= 57) { if (seen == k) { return i } seen++ }
+                i++
+            }
+            return -1
+        
+}
+
+#@@fn str_has_digits
+i32 str_has_digits(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 48 && c <= 57) { return 1 } i++ }
+            return 0
+        
+}
+
+#@@fn str_remove_digits_chars
+str str_remove_digits_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (!(c >= 48 && c <= 57)) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_keep_digits_chars
+str str_keep_digits_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 48 && c <= 57) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_count_letters
+i64 str_count_letters(str s) {
+            i64 cnt = 0
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { cnt++ } i++ }
+            return cnt
+        
+}
+
+#@@fn str_first_letters_index
+i64 str_first_letters_index(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { return i } i++ }
+            return -1
+        
+}
+
+#@@fn str_last_letters_index
+i64 str_last_letters_index(str s) {
+            i64 i = len(s) - 1
+            while (i >= 0) { i32 c = s[i]; if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { return i } i-- }
+            return -1
+        
+}
+
+#@@fn str_nth_letters_index
+i64 str_nth_letters_index(str s, i64 k) {
+            i64 seen = 0
+            i64 i = 0
+            while (i < len(s)) {
+                i32 c = s[i]
+                if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { if (seen == k) { return i } seen++ }
+                i++
+            }
+            return -1
+        
+}
+
+#@@fn str_has_letters
+i32 str_has_letters(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { return 1 } i++ }
+            return 0
+        
+}
+
+#@@fn str_remove_letters_chars
+str str_remove_letters_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122))) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_keep_letters_chars
+str str_keep_letters_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_count_alnum
+i64 str_count_alnum(str s) {
+            i64 cnt = 0
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { cnt++ } i++ }
+            return cnt
+        
+}
+
+#@@fn str_first_alnum_index
+i64 str_first_alnum_index(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { return i } i++ }
+            return -1
+        
+}
+
+#@@fn str_last_alnum_index
+i64 str_last_alnum_index(str s) {
+            i64 i = len(s) - 1
+            while (i >= 0) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { return i } i-- }
+            return -1
+        
+}
+
+#@@fn str_nth_alnum_index
+i64 str_nth_alnum_index(str s, i64 k) {
+            i64 seen = 0
+            i64 i = 0
+            while (i < len(s)) {
+                i32 c = s[i]
+                if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { if (seen == k) { return i } seen++ }
+                i++
+            }
+            return -1
+        
+}
+
+#@@fn str_has_alnum
+i32 str_has_alnum(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { return 1 } i++ }
+            return 0
+        
+}
+
+#@@fn str_remove_alnum_chars
+str str_remove_alnum_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (!((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122))) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_keep_alnum_chars
+str str_keep_alnum_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_count_spaces
+i64 str_count_spaces(str s) {
+            i64 cnt = 0
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 32 || c == 9 || c == 10 || c == 13) { cnt++ } i++ }
+            return cnt
+        
+}
+
+#@@fn str_first_spaces_index
+i64 str_first_spaces_index(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 32 || c == 9 || c == 10 || c == 13) { return i } i++ }
+            return -1
+        
+}
+
+#@@fn str_last_spaces_index
+i64 str_last_spaces_index(str s) {
+            i64 i = len(s) - 1
+            while (i >= 0) { i32 c = s[i]; if (c == 32 || c == 9 || c == 10 || c == 13) { return i } i-- }
+            return -1
+        
+}
+
+#@@fn str_nth_spaces_index
+i64 str_nth_spaces_index(str s, i64 k) {
+            i64 seen = 0
+            i64 i = 0
+            while (i < len(s)) {
+                i32 c = s[i]
+                if (c == 32 || c == 9 || c == 10 || c == 13) { if (seen == k) { return i } seen++ }
+                i++
+            }
+            return -1
+        
+}
+
+#@@fn str_has_spaces
+i32 str_has_spaces(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 32 || c == 9 || c == 10 || c == 13) { return 1 } i++ }
+            return 0
+        
+}
+
+#@@fn str_remove_spaces_chars
+str str_remove_spaces_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (!(c == 32 || c == 9 || c == 10 || c == 13)) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_keep_spaces_chars
+str str_keep_spaces_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 32 || c == 9 || c == 10 || c == 13) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_count_punct
+i64 str_count_punct(str s) {
+            i64 cnt = 0
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126)) { cnt++ } i++ }
+            return cnt
+        
+}
+
+#@@fn str_first_punct_index
+i64 str_first_punct_index(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126)) { return i } i++ }
+            return -1
+        
+}
+
+#@@fn str_last_punct_index
+i64 str_last_punct_index(str s) {
+            i64 i = len(s) - 1
+            while (i >= 0) { i32 c = s[i]; if ((c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126)) { return i } i-- }
+            return -1
+        
+}
+
+#@@fn str_nth_punct_index
+i64 str_nth_punct_index(str s, i64 k) {
+            i64 seen = 0
+            i64 i = 0
+            while (i < len(s)) {
+                i32 c = s[i]
+                if ((c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126)) { if (seen == k) { return i } seen++ }
+                i++
+            }
+            return -1
+        
+}
+
+#@@fn str_has_punct
+i32 str_has_punct(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126)) { return 1 } i++ }
+            return 0
+        
+}
+
+#@@fn str_remove_punct_chars
+str str_remove_punct_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (!((c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126))) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_keep_punct_chars
+str str_keep_punct_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126)) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_count_hexdigits
+i64 str_count_hexdigits(str s) {
+            i64 cnt = 0
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) { cnt++ } i++ }
+            return cnt
+        
+}
+
+#@@fn str_first_hexdigits_index
+i64 str_first_hexdigits_index(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) { return i } i++ }
+            return -1
+        
+}
+
+#@@fn str_last_hexdigits_index
+i64 str_last_hexdigits_index(str s) {
+            i64 i = len(s) - 1
+            while (i >= 0) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) { return i } i-- }
+            return -1
+        
+}
+
+#@@fn str_nth_hexdigits_index
+i64 str_nth_hexdigits_index(str s, i64 k) {
+            i64 seen = 0
+            i64 i = 0
+            while (i < len(s)) {
+                i32 c = s[i]
+                if ((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) { if (seen == k) { return i } seen++ }
+                i++
+            }
+            return -1
+        
+}
+
+#@@fn str_has_hexdigits
+i32 str_has_hexdigits(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) { return 1 } i++ }
+            return 0
+        
+}
+
+#@@fn str_remove_hexdigits_chars
+str str_remove_hexdigits_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (!((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102))) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_keep_hexdigits_chars
+str str_keep_hexdigits_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_count_bindigits
+i64 str_count_bindigits(str s) {
+            i64 cnt = 0
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 48 || c == 49) { cnt++ } i++ }
+            return cnt
+        
+}
+
+#@@fn str_first_bindigits_index
+i64 str_first_bindigits_index(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 48 || c == 49) { return i } i++ }
+            return -1
+        
+}
+
+#@@fn str_last_bindigits_index
+i64 str_last_bindigits_index(str s) {
+            i64 i = len(s) - 1
+            while (i >= 0) { i32 c = s[i]; if (c == 48 || c == 49) { return i } i-- }
+            return -1
+        
+}
+
+#@@fn str_nth_bindigits_index
+i64 str_nth_bindigits_index(str s, i64 k) {
+            i64 seen = 0
+            i64 i = 0
+            while (i < len(s)) {
+                i32 c = s[i]
+                if (c == 48 || c == 49) { if (seen == k) { return i } seen++ }
+                i++
+            }
+            return -1
+        
+}
+
+#@@fn str_has_bindigits
+i32 str_has_bindigits(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 48 || c == 49) { return 1 } i++ }
+            return 0
+        
+}
+
+#@@fn str_remove_bindigits_chars
+str str_remove_bindigits_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (!(c == 48 || c == 49)) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_keep_bindigits_chars
+str str_keep_bindigits_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 48 || c == 49) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_count_octdigits
+i64 str_count_octdigits(str s) {
+            i64 cnt = 0
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 48 && c <= 55) { cnt++ } i++ }
+            return cnt
+        
+}
+
+#@@fn str_first_octdigits_index
+i64 str_first_octdigits_index(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 48 && c <= 55) { return i } i++ }
+            return -1
+        
+}
+
+#@@fn str_last_octdigits_index
+i64 str_last_octdigits_index(str s) {
+            i64 i = len(s) - 1
+            while (i >= 0) { i32 c = s[i]; if (c >= 48 && c <= 55) { return i } i-- }
+            return -1
+        
+}
+
+#@@fn str_nth_octdigits_index
+i64 str_nth_octdigits_index(str s, i64 k) {
+            i64 seen = 0
+            i64 i = 0
+            while (i < len(s)) {
+                i32 c = s[i]
+                if (c >= 48 && c <= 55) { if (seen == k) { return i } seen++ }
+                i++
+            }
+            return -1
+        
+}
+
+#@@fn str_has_octdigits
+i32 str_has_octdigits(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 48 && c <= 55) { return 1 } i++ }
+            return 0
+        
+}
+
+#@@fn str_remove_octdigits_chars
+str str_remove_octdigits_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (!(c >= 48 && c <= 55)) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_keep_octdigits_chars
+str str_keep_octdigits_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 48 && c <= 55) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_count_newlines
+i64 str_count_newlines(str s) {
+            i64 cnt = 0
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 10) { cnt++ } i++ }
+            return cnt
+        
+}
+
+#@@fn str_first_newlines_index
+i64 str_first_newlines_index(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 10) { return i } i++ }
+            return -1
+        
+}
+
+#@@fn str_last_newlines_index
+i64 str_last_newlines_index(str s) {
+            i64 i = len(s) - 1
+            while (i >= 0) { i32 c = s[i]; if (c == 10) { return i } i-- }
+            return -1
+        
+}
+
+#@@fn str_nth_newlines_index
+i64 str_nth_newlines_index(str s, i64 k) {
+            i64 seen = 0
+            i64 i = 0
+            while (i < len(s)) {
+                i32 c = s[i]
+                if (c == 10) { if (seen == k) { return i } seen++ }
+                i++
+            }
+            return -1
+        
+}
+
+#@@fn str_has_newlines
+i32 str_has_newlines(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 10) { return 1 } i++ }
+            return 0
+        
+}
+
+#@@fn str_remove_newlines_chars
+str str_remove_newlines_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (!(c == 10)) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_keep_newlines_chars
+str str_keep_newlines_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 10) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_count_tabs
+i64 str_count_tabs(str s) {
+            i64 cnt = 0
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 9) { cnt++ } i++ }
+            return cnt
+        
+}
+
+#@@fn str_first_tabs_index
+i64 str_first_tabs_index(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 9) { return i } i++ }
+            return -1
+        
+}
+
+#@@fn str_last_tabs_index
+i64 str_last_tabs_index(str s) {
+            i64 i = len(s) - 1
+            while (i >= 0) { i32 c = s[i]; if (c == 9) { return i } i-- }
+            return -1
+        
+}
+
+#@@fn str_nth_tabs_index
+i64 str_nth_tabs_index(str s, i64 k) {
+            i64 seen = 0
+            i64 i = 0
+            while (i < len(s)) {
+                i32 c = s[i]
+                if (c == 9) { if (seen == k) { return i } seen++ }
+                i++
+            }
+            return -1
+        
+}
+
+#@@fn str_has_tabs
+i32 str_has_tabs(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 9) { return 1 } i++ }
+            return 0
+        
+}
+
+#@@fn str_remove_tabs_chars
+str str_remove_tabs_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (!(c == 9)) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_keep_tabs_chars
+str str_keep_tabs_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c == 9) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_count_uppercase_letters
+i64 str_count_uppercase_letters(str s) {
+            i64 cnt = 0
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 65 && c <= 90) { cnt++ } i++ }
+            return cnt
+        
+}
+
+#@@fn str_first_uppercase_letters_index
+i64 str_first_uppercase_letters_index(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 65 && c <= 90) { return i } i++ }
+            return -1
+        
+}
+
+#@@fn str_last_uppercase_letters_index
+i64 str_last_uppercase_letters_index(str s) {
+            i64 i = len(s) - 1
+            while (i >= 0) { i32 c = s[i]; if (c >= 65 && c <= 90) { return i } i-- }
+            return -1
+        
+}
+
+#@@fn str_nth_uppercase_letters_index
+i64 str_nth_uppercase_letters_index(str s, i64 k) {
+            i64 seen = 0
+            i64 i = 0
+            while (i < len(s)) {
+                i32 c = s[i]
+                if (c >= 65 && c <= 90) { if (seen == k) { return i } seen++ }
+                i++
+            }
+            return -1
+        
+}
+
+#@@fn str_has_uppercase_letters
+i32 str_has_uppercase_letters(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 65 && c <= 90) { return 1 } i++ }
+            return 0
+        
+}
+
+#@@fn str_remove_uppercase_letters_chars
+str str_remove_uppercase_letters_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (!(c >= 65 && c <= 90)) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_keep_uppercase_letters_chars
+str str_keep_uppercase_letters_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 65 && c <= 90) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_count_lowercase_letters
+i64 str_count_lowercase_letters(str s) {
+            i64 cnt = 0
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 97 && c <= 122) { cnt++ } i++ }
+            return cnt
+        
+}
+
+#@@fn str_first_lowercase_letters_index
+i64 str_first_lowercase_letters_index(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 97 && c <= 122) { return i } i++ }
+            return -1
+        
+}
+
+#@@fn str_last_lowercase_letters_index
+i64 str_last_lowercase_letters_index(str s) {
+            i64 i = len(s) - 1
+            while (i >= 0) { i32 c = s[i]; if (c >= 97 && c <= 122) { return i } i-- }
+            return -1
+        
+}
+
+#@@fn str_nth_lowercase_letters_index
+i64 str_nth_lowercase_letters_index(str s, i64 k) {
+            i64 seen = 0
+            i64 i = 0
+            while (i < len(s)) {
+                i32 c = s[i]
+                if (c >= 97 && c <= 122) { if (seen == k) { return i } seen++ }
+                i++
+            }
+            return -1
+        
+}
+
+#@@fn str_has_lowercase_letters
+i32 str_has_lowercase_letters(str s) {
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 97 && c <= 122) { return 1 } i++ }
+            return 0
+        
+}
+
+#@@fn str_remove_lowercase_letters_chars
+str str_remove_lowercase_letters_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (!(c >= 97 && c <= 122)) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_keep_lowercase_letters_chars
+str str_keep_lowercase_letters_chars(str s) {
+            str r = ""
+            i64 i = 0
+            while (i < len(s)) { i32 c = s[i]; if (c >= 97 && c <= 122) { r = r + chr(c) } i++ }
+            return r
+        
+}
+
+#@@fn str_first_vowel_index
+i64 str_first_vowel_index(str s) {
+        i64 i = 0
+        while (i < len(s)) { i32 c = s[i]; if (c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85) { return i } i++ }
+        return -1
+    
+}
+
+#@@fn str_last_vowel_index
+i64 str_last_vowel_index(str s) {
+        i64 i = len(s) - 1
+        while (i >= 0) { i32 c = s[i]; if (c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85) { return i } i-- }
+        return -1
+    
+}
+
+#@@fn str_first_consonant_index
+i64 str_first_consonant_index(str s) {
+        i64 i = 0
+        while (i < len(s)) { i32 c = s[i]; if (((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) && !(c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85)) { return i } i++ }
+        return -1
+    
+}
+
+#@@fn str_last_consonant_index
+i64 str_last_consonant_index(str s) {
+        i64 i = len(s) - 1
+        while (i >= 0) { i32 c = s[i]; if (((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) && !(c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85)) { return i } i-- }
+        return -1
+    
+}
+
+#@@fn str_remove_vowels
+str str_remove_vowels(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) { i32 c = s[i]; if (!(c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85)) { r = r + chr(c) } i++ }
+        return r
+    
+}
+
+#@@fn str_remove_consonants
+str str_remove_consonants(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) { i32 c = s[i]; if (!(((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) && !(c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85))) { r = r + chr(c) } i++ }
+        return r
+    
+}
+
+#@@fn str_reverse_vowels
+str str_reverse_vowels(str s) {
+        dyn i32[] vs
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if (c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85) { push(vs, c) }
+            i++
+        }
+        str r = ""
+        i64 j = len(vs) - 1
+        i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if (c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85) { r = r + chr(vs[j]); j-- } else { r = r + chr(c) }
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_vowels_to_upper
+str str_vowels_to_upper(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) { i32 c = s[i]; if (c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85) { r = r + chr(str_upper_code(c)) } else { r = r + chr(c) } i++ }
+        return r
+    
+}
+
+#@@fn str_count_same_adjacent_pairs
+i64 str_count_same_adjacent_pairs(str s) {
+        i64 cnt = 0
+        i64 i = 1
+        while (i < len(s)) { if (s[i] == s[i - 1]) { cnt++ } i++ }
+        return cnt
+    
+}
+
+#@@fn str_count_char_runs
+i64 str_count_char_runs(str s) {
+        if (len(s) == 0) { return 0 }
+        i64 runs = 1
+        i64 i = 1
+        while (i < len(s)) { if (s[i] != s[i - 1]) { runs++ } i++ }
+        return runs
+    
+}
+
+#@@fn str_longest_char_run_len
+i64 str_longest_char_run_len(str s) {
+        if (len(s) == 0) { return 0 }
+        i64 best = 1
+        i64 cur = 1
+        i64 i = 1
+        while (i < len(s)) {
+            if (s[i] == s[i - 1]) { cur++ } else { cur = 1 }
+            if (cur > best) { best = cur }
+            i++
+        }
+        return best
+    
+}
+
+#@@fn str_most_frequent_char
+i32 str_most_frequent_char(str s) {
+        if (len(s) == 0) { return 0 }
+        i32 best = s[0]
+        i64 bc = 0
+        i64 i = 0
+        while (i < len(s)) {
+            i64 c = str_count_char(s, s[i])
+            if (c > bc) { bc = c; best = s[i] }
+            i++
+        }
+        return best
+    
+}
+
+#@@fn str_rarest_char
+i32 str_rarest_char(str s) {
+        if (len(s) == 0) { return 0 }
+        i32 best = s[0]
+        i64 bc = len(s) + 1
+        i64 i = 0
+        while (i < len(s)) {
+            i64 c = str_count_char(s, s[i])
+            if (c < bc) { bc = c; best = s[i] }
+            i++
+        }
+        return best
+    
+}
+
+#@@fn str_count_distinct_words
+i64 str_count_distinct_words(str s) {
+        dyn str[] w = str_words(s)
+        return len(strarr_dedupe(w))
+    
+}
+
+#@@fn str_longest_consecutive_letters_len
+i64 str_longest_consecutive_letters_len(str s) {
+        i64 best = 0
+        i64 cur = 0
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { cur++ } else { cur = 0 }
+            if (cur > best) { best = cur }
+            i++
+        }
+        return best
+    
+}
+
+#@@fn str_longest_consecutive_digits_len
+i64 str_longest_consecutive_digits_len(str s) {
+        i64 best = 0
+        i64 cur = 0
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if (c >= 48 && c <= 57) { cur++ } else { cur = 0 }
+            if (cur > best) { best = cur }
+            i++
+        }
+        return best
+    
+}
+
+#@@fn str_count_words_of_len
+i64 str_count_words_of_len(str s, i64 n) {
+        dyn str[] w = str_words(s)
+        i64 c = 0
+        i64 i = 0
+        while (i < len(w)) { if (len(w[i]) == n) { c++ } i++ }
+        return c
+    
+}
+
+#@@fn str_first_word_of_len
+str str_first_word_of_len(str s, i64 n) {
+        dyn str[] w = str_words(s)
+        i64 i = 0
+        while (i < len(w)) { if (len(w[i]) == n) { return w[i] } i++ }
+        return ""
+    
+}
+
+#@@fn str_is_mixed_case
+i32 str_is_mixed_case(str s) {
+        if (str_count_upper(s) > 0 && str_count_lower(s) > 0) { return 1 }
+        return 0
+    
+}
+
+#@@fn str_is_all_hex_str
+i32 str_is_all_hex_str(str s) {
+        if (len(s) == 0) { return 0 }
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if (!((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102))) { return 0 }
+            i++
+        }
+        return 1
+    
+}
+
+#@@fn str_is_all_binary_str
+i32 str_is_all_binary_str(str s) {
+        if (len(s) == 0) { return 0 }
+        i64 i = 0
+        while (i < len(s)) { if (s[i] != 48 && s[i] != 49) { return 0 } i++ }
+        return 1
+    
+}
+
+#@@fn str_is_all_octal_str
+i32 str_is_all_octal_str(str s) {
+        if (len(s) == 0) { return 0 }
+        i64 i = 0
+        while (i < len(s)) { if (s[i] < 48 || s[i] > 55) { return 0 } i++ }
+        return 1
+    
+}
+
+#@@fn str_is_unsigned_decimal_str
+i32 str_is_unsigned_decimal_str(str s) {
+        if (len(s) == 0) { return 0 }
+        i64 i = 0
+        while (i < len(s)) { if (s[i] < 48 || s[i] > 57) { return 0 } i++ }
+        return 1
+    
+}
+
+#@@fn str_is_valid_username
+i32 str_is_valid_username(str s) {
+        if (len(s) < 3 || len(s) > 24) { return 0 }
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95)) { return 0 }
+            i++
+        }
+        return 1
+    
+}
+
+#@@fn str_is_valid_slug_str
+i32 str_is_valid_slug_str(str s) {
+        if (len(s) == 0) { return 0 }
+        if (s[0] == 45 || s[len(s) - 1] == 45) { return 0 }
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if (!((c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45)) { return 0 }
+            if (c == 45 && i + 1 < len(s) && s[i + 1] == 45) { return 0 }
+            i++
+        }
+        return 1
+    
+}
+
+#@@fn str_is_ascii_str
+i32 str_is_ascii_str(str s) {
+        i64 i = 0
+        while (i < len(s)) { if (s[i] < 0 || s[i] > 127) { return 0 } i++ }
+        return 1
+    
+}
+
+#@@fn str_is_printable_ascii_str
+i32 str_is_printable_ascii_str(str s) {
+        i64 i = 0
+        while (i < len(s)) { if (s[i] < 32 || s[i] > 126) { return 0 } i++ }
+        return 1
+    
+}
+
+#@@fn str_is_valid_port_str
+i32 str_is_valid_port_str(str s) {
+        if (str_is_unsigned_decimal_str(s) == 0) { return 0 }
+        i64 v = str_to_int_base_i64(s, 10)
+        if (v < 1 || v > 65535) { return 0 }
+        return 1
+    
+}
+
+#@@fn str_is_valid_ipv6_simple
+i32 str_is_valid_ipv6_simple(str s) {
+        if (len(s) == 0) { return 0 }
+        dyn str[] parts = str_split_by_char(s, 58)
+        if (len(parts) < 2 || len(parts) > 8) { return 0 }
+        i64 i = 0
+        while (i < len(parts)) {
+            if (len(parts[i]) == 0 || len(parts[i]) > 4) { return 0 }
+            if (str_is_all_hex_str(parts[i]) == 0) { return 0 }
+            i++
+        }
+        return 1
+    
+}
+
+#@@fn str_insert_at
+str str_insert_at(str s, i64 pos, str ins) {
+        if (pos < 0) { pos = 0 }
+        if (pos > len(s)) { pos = len(s) }
+        return str_slice(s, 0, pos) + ins + str_slice(s, pos, len(s))
+    
+}
+
+#@@fn str_delete_range
+str str_delete_range(str s, i64 a, i64 b) {
+        if (a < 0) { a = 0 }
+        if (b > len(s)) { b = len(s) }
+        if (b <= a) { return s }
+        return str_slice(s, 0, a) + str_slice(s, b, len(s))
+    
+}
+
+#@@fn str_replace_range
+str str_replace_range(str s, i64 a, i64 b, str repl) {
+        if (a < 0) { a = 0 }
+        if (b > len(s)) { b = len(s) }
+        if (b < a) { b = a }
+        return str_slice(s, 0, a) + repl + str_slice(s, b, len(s))
+    
+}
+
+#@@fn str_rotate_left
+str str_rotate_left(str s, i64 k) {
+        i64 n = len(s)
+        if (n == 0) { return s }
+        i64 sh = k % n
+        if (sh < 0) { sh += n }
+        return str_slice(s, sh, n) + str_slice(s, 0, sh)
+    
+}
+
+#@@fn str_rotate_right
+str str_rotate_right(str s, i64 k) {
+        return str_rotate_left(s, -k)
+    
+}
+
+#@@fn str_sort_chars_asc
+str str_sort_chars_asc(str s) {
+        dyn i32[] codes = str_to_codes(s)
+        i64 n = len(codes)
+        i64 i = 0
+        while (i < n) {
+            i64 j = 0
+            while (j + 1 < n - i) {
+                if (codes[j] > codes[j + 1]) { i32 t = codes[j]; codes[j] = codes[j + 1]; codes[j + 1] = t }
+                j++
+            }
+            i++
+        }
+        return str_from_codes(codes)
+    
+}
+
+#@@fn str_sort_chars_desc
+str str_sort_chars_desc(str s) {
+        dyn i32[] codes = str_to_codes(s)
+        i64 n = len(codes)
+        i64 i = 0
+        while (i < n) {
+            i64 j = 0
+            while (j + 1 < n - i) {
+                if (codes[j] < codes[j + 1]) { i32 t = codes[j]; codes[j] = codes[j + 1]; codes[j + 1] = t }
+                j++
+            }
+            i++
+        }
+        return str_from_codes(codes)
+    
+}
+
+#@@fn str_dedupe_chars
+str str_dedupe_chars(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) {
+            if (str_index_char(r, s[i]) < 0) { r = r + chr(s[i]) }
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_remove_all_spaces
+str str_remove_all_spaces(str s) {
+        return str_remove_spaces_chars(s)
+    
+}
+
+#@@fn str_remove_all_ws
+str str_remove_all_ws(str s) {
+        return str_remove_spaces_chars(s)
+    
+}
+
+#@@fn str_repeat_with_sep
+str str_repeat_with_sep(str s, str sep, i64 n) {
+        str r = ""
+        i64 i = 0
+        while (i < n) {
+            if (i > 0) { r = r + sep }
+            r = r + s
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_insert_sep_between_chars
+str str_insert_sep_between_chars(str s, str sep) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) {
+            if (i > 0) { r = r + sep }
+            r = r + chr(s[i])
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_swap_adjacent_chars
+str str_swap_adjacent_chars(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) {
+            if (i + 1 < len(s)) { r = r + chr(s[i + 1]) + chr(s[i]); i += 2 } else { r = r + chr(s[i]); i++ }
+        }
+        return r
+    
+}
+
+#@@fn str_duplicate_each_char
+str str_duplicate_each_char(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) { r = r + chr(s[i]) + chr(s[i]); i++ }
+        return r
+    
+}
+
+#@@fn str_shuffle_chars_seed
+str str_shuffle_chars_seed(str s, i64 seed) {
+        dyn i32[] codes = str_to_codes(s)
+        dyn i64[] box = rng_create(seed)
+        i64 i = len(codes) - 1
+        while (i > 0) {
+            i64 j = rng_int(box, 0, i)
+            i32 t = codes[i]
+            codes[i] = codes[j]
+            codes[j] = t
+            i--
+        }
+        return str_from_codes(codes)
+    
+}
+
+#@@fn str_add_byte
+str str_add_byte(str s, i32 k) {
+        dyn i32[] codes = str_to_codes(s)
+        i64 i = 0
+        while (i < len(codes)) { codes[i] = pmod(codes[i] + k, 256); i++ }
+        return str_from_codes(codes)
+    
+}
+
+#@@fn str_sub_byte
+str str_sub_byte(str s, i32 k) {
+        return str_add_byte(s, -k)
+    
+}
+
+#@@fn str_atbash
+str str_atbash(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if (c >= 65 && c <= 90) { r = r + chr(155 - c) } elif (c >= 97 && c <= 122) { r = r + chr(219 - c) } else { r = r + chr(c) }
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_to_kebab
+str str_to_kebab(str s) {
+            str r = ""
+            i64 i = 0
+            i64 n = len(s)
+            i32 firsttok = 1
+            while (i < n) {
+                while (i < n) { i32 cc = s[i]; if ((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || (cc >= 48 && cc <= 57)) { break } i++ }
+                i64 j = i
+                while (j < n) { i32 cc = s[j]; if (!((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || (cc >= 48 && cc <= 57))) { break } j++ }
+                if (j > i) {
+                    if (firsttok == 0) { r = r + "-" }
+                    firsttok = 0
+                    i64 t = i
+                    i32 first = 1
+                    while (t < j) {
+                        i32 c = s[t]
+                        r = r + chr(str_lower_code(c))
+                        t++
+                    }
+                }
+                i = j
+            }
+            return r
+        
+}
+
+#@@fn str_to_pascal
+str str_to_pascal(str s) {
+            str r = ""
+            i64 i = 0
+            i64 n = len(s)
+            i32 firsttok = 1
+            while (i < n) {
+                while (i < n) { i32 cc = s[i]; if ((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || (cc >= 48 && cc <= 57)) { break } i++ }
+                i64 j = i
+                while (j < n) { i32 cc = s[j]; if (!((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || (cc >= 48 && cc <= 57))) { break } j++ }
+                if (j > i) {
+                    if (firsttok == 0) { r = r + "" }
+                    firsttok = 0
+                    i64 t = i
+                    i32 first = 1
+                    while (t < j) {
+                        i32 c = s[t]
+                        if (first == 1) { r = r + chr(str_upper_code(c)); first = 0 } else { r = r + chr(str_lower_code(c)) }
+                        t++
+                    }
+                }
+                i = j
+            }
+            return r
+        
+}
+
+#@@fn str_to_screaming_snake
+str str_to_screaming_snake(str s) {
+            str r = ""
+            i64 i = 0
+            i64 n = len(s)
+            i32 firsttok = 1
+            while (i < n) {
+                while (i < n) { i32 cc = s[i]; if ((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || (cc >= 48 && cc <= 57)) { break } i++ }
+                i64 j = i
+                while (j < n) { i32 cc = s[j]; if (!((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || (cc >= 48 && cc <= 57))) { break } j++ }
+                if (j > i) {
+                    if (firsttok == 0) { r = r + "_" }
+                    firsttok = 0
+                    i64 t = i
+                    i32 first = 1
+                    while (t < j) {
+                        i32 c = s[t]
+                        r = r + chr(str_upper_code(c))
+                        t++
+                    }
+                }
+                i = j
+            }
+            return r
+        
+}
+
+#@@fn str_to_train_case
+str str_to_train_case(str s) {
+            str r = ""
+            i64 i = 0
+            i64 n = len(s)
+            i32 firsttok = 1
+            while (i < n) {
+                while (i < n) { i32 cc = s[i]; if ((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || (cc >= 48 && cc <= 57)) { break } i++ }
+                i64 j = i
+                while (j < n) { i32 cc = s[j]; if (!((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || (cc >= 48 && cc <= 57))) { break } j++ }
+                if (j > i) {
+                    if (firsttok == 0) { r = r + "-" }
+                    firsttok = 0
+                    i64 t = i
+                    i32 first = 1
+                    while (t < j) {
+                        i32 c = s[t]
+                        if (first == 1) { r = r + chr(str_upper_code(c)); first = 0 } else { r = r + chr(str_lower_code(c)) }
+                        t++
+                    }
+                }
+                i = j
+            }
+            return r
+        
+}
+
+#@@fn str_sentence_case
+str str_sentence_case(str s) {
+        str r = ""
+        i32 cap = 1
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) {
+                if (cap == 1) { r = r + chr(str_upper_code(c)) } else { r = r + chr(str_lower_code(c)) }
+                cap = 0
+            } else {
+                r = r + chr(c)
+                if (c == 46 || c == 33 || c == 63) { cap = 1 }
+            }
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_swap_first_case
+str str_swap_first_case(str s) {
+        if (len(s) == 0) { return s }
+        i32 c = s[0]
+        if (c >= 65 && c <= 90) { return chr(str_lower_code(c)) + str_drop(s, 1) }
+        if (c >= 97 && c <= 122) { return chr(str_upper_code(c)) + str_drop(s, 1) }
+        return s
+    
+}
+
+#@@fn str_initials
+str str_initials(str s) {
+        dyn str[] w = str_words(s)
+        str r = ""
+        i64 i = 0
+        while (i < len(w)) {
+            if (len(w[i]) > 0) { r = r + chr(str_upper_code(w[i][0])) }
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_sort_words
+str str_sort_words(str s) {
+        dyn str[] w = str_words(s)
+        dyn str[] u = strarr_sorted_copy(w)
+        return str_join(u, " ")
+    
+}
+
+#@@fn str_unique_words
+str str_unique_words(str s) {
+        dyn str[] w = str_words(s)
+        dyn str[] u = strarr_dedupe(w)
+        return str_join(u, " ")
+    
+}
+
+#@@fn str_word_count_pairs
+str str_word_count_pairs(str s) {
+        dyn str[] w = str_words(s)
+        dyn str[] u = strarr_dedupe(w)
+        str r = ""
+        i64 i = 0
+        while (i < len(u)) {
+            i64 c = 0
+            i64 j = 0
+            while (j < len(w)) { if (str_cmp(w[j], u[i]) == 0) { c++ } j++ }
+            if (i > 0) { r = r + "," }
+            r = r + u[i] + "=" + int_to_base_str_i64(c, 10)
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_reverse_each_word
+str str_reverse_each_word(str s) {
+        str r = ""
+        i64 i = 0
+        i64 n = len(s)
+        while (i < n) {
+            i32 c = s[i]
+            if (c == 32 || c == 9 || c == 10 || c == 13) {
+                r = r + chr(c)
+                i++
+            } else {
+                i64 j = i
+                while (j < n) { i32 cc = s[j]; if (cc == 32 || cc == 9 || cc == 10 || cc == 13) { break } j++ }
+                i64 t = j - 1
+                while (t >= i) { r = r + chr(s[t]); t-- }
+                i = j
+            }
+        }
+        return r
+    
+}
+
+#@@fn str_rotate_words_left
+str str_rotate_words_left(str s, i64 k) {
+        dyn str[] w = str_words(s)
+        i64 n = len(w)
+        if (n == 0) { return "" }
+        i64 sh = k % n
+        if (sh < 0) { sh += n }
+        dyn str[] out
+        i64 i = 0
+        while (i < n) { push(out, w[(i + sh) % n]); i++ }
+        return str_join(out, " ")
+    
+}
+
+#@@fn str_wrap_words
+str str_wrap_words(str s, i64 width) {
+        if (width <= 0) { return s }
+        dyn str[] w = str_words(s)
+        dyn str[] lines
+        str cur = ""
+        i64 i = 0
+        while (i < len(w)) {
+            if (len(cur) == 0) {
+                cur = w[i]
+            } elif (len(cur) + 1 + len(w[i]) <= width) {
+                cur = cur + " " + w[i]
+            } else {
+                push(lines, cur)
+                cur = w[i]
+            }
+            i++
+        }
+        if (len(cur) > 0) { push(lines, cur) }
+        return strarr_join_plain(lines, chr(10))
+    
+}
+
+#@@fn str_indent_lines
+str str_indent_lines(str s, str prefix) {
+        dyn str[] lines = str_lines(s)
+        dyn str[] out
+        i64 i = 0
+        while (i < len(lines)) { push(out, prefix + lines[i]); i++ }
+        return strarr_join_plain(out, chr(10))
+    
+}
+
+#@@fn str_strip_tags
+str str_strip_tags(str s) {
+        str r = ""
+        i32 intag = 0
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if (intag == 1) {
+                if (c == 62) { intag = 0 }
+            } elif (c == 60) {
+                intag = 1
+            } else {
+                r = r + chr(c)
+            }
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_html_escape
+str str_html_escape(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if (c == 38) { r = r + "&amp;" } elif (c == 60) { r = r + "&lt;" } elif (c == 62) { r = r + "&gt;" }
+            elif (c == 34) { r = r + "&quot;" } elif (c == 39) { r = r + "&#39;" } else { r = r + chr(c) }
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_html_unescape
+str str_html_unescape(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) {
+            if (s[i] == 38) {
+                i64 j = i + 1
+                while (j < len(s) && s[j] != 59 && j - i <= 8) { j++ }
+                if (j < len(s) && s[j] == 59) {
+                    str ent = str_slice(s, i + 1, j)
+                    if (str_cmp(ent, "amp") == 0) { r = r + "&" } elif (str_cmp(ent, "lt") == 0) { r = r + "<" }
+                    elif (str_cmp(ent, "gt") == 0) { r = r + ">" } elif (str_cmp(ent, "quot") == 0) { r = r + chr(34) }
+                    elif (str_cmp(ent, "apos") == 0 || str_cmp(ent, "#39") == 0) { r = r + chr(39) }
+                    else { r = r + str_slice(s, i, j + 1) }
+                    i = j + 1
+                } else { r = r + "&"; i++ }
+            } else {
+                r = r + chr(s[i])
+                i++
+            }
+        }
+        return r
+    
+}
+
+#@@fn str_escape_regex
+str str_escape_regex(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if (c == 92 || c == 46 || c == 94 || c == 36 || c == 124 || c == 63 || c == 42 || c == 43 || c == 40 || c == 41 || c == 91 || c == 93 || c == 123 || c == 125) {
+                r = r + chr(92)
+            }
+            r = r + chr(c)
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_truncate_ellipsis
+str str_truncate_ellipsis(str s, i64 n) {
+        if (len(s) <= n) { return s }
+        if (n < 4) { return str_take(s, n) }
+        return str_take(s, n - 3) + "..."
+    
+}
+
+#@@fn str_truncate_middle
+str str_truncate_middle(str s, i64 n) {
+        if (len(s) <= n) { return s }
+        if (n < 5) { return str_take(s, n) }
+        i64 left = (n - 3) / 2
+        i64 right = n - 3 - left
+        return str_take(s, left) + "..." + str_drop(s, len(s) - right)
+    
+}
+
+#@@fn str_find_all_indices
+dyn i64[] str_find_all_indices(str s, str pat) {
+        dyn i64[] out
+        i64 m = len(pat)
+        if (m == 0) { return out }
+        i64 i = 0
+        while (i + m <= len(s)) {
+            if (str_cmp(str_slice(s, i, i + m), pat) == 0) { push(out, i) }
+            i++
+        }
+        return out
+    
+}
+
+#@@fn str_nth_occurrence_index
+i64 str_nth_occurrence_index(str s, str pat, i64 k) {
+        dyn i64[] idx = str_find_all_indices(s, pat)
+        if (k < 0 || k >= len(idx)) { return -1 }
+        return idx[k]
+    
+}
+
+#@@fn str_index_of_from
+i64 str_index_of_from(str s, str sub, i64 start) {
+        if (start < 0) { start = 0 }
+        i64 i = start
+        while (i < len(s)) {
+            if (str_starts_with_at(s, i, sub) == 1) { return i }
+            i++
+        }
+        return -1
+    
+}
+
+#@@fn str_kmp_prefix_function
+dyn i64[] str_kmp_prefix_function(str s) {
+        dyn i64[] pi
+        i64 n = len(s)
+        i64 i = 0
+        while (i < n) { push(pi, 0); i++ }
+        i = 1
+        i64 lenp = 0
+        while (i < n) {
+            if (s[i] == s[lenp]) {
+                lenp++
+                pi[i] = lenp
+                i++
+            } elif (lenp != 0) {
+                lenp = pi[lenp - 1]
+            } else {
+                pi[i] = 0
+                i++
+            }
+        }
+        return pi
+    
+}
+
+#@@fn str_split_by_char
+dyn str[] str_split_by_char(str s, i32 delim) {
+        dyn str[] out
+        str cur = ""
+        i64 i = 0
+        while (i < len(s)) {
+            if (s[i] == delim) { push(out, cur); cur = "" } else { cur = cur + chr(s[i]) }
+            i++
+        }
+        push(out, cur)
+        return out
+    
+}
+
+#@@fn str_split_by_newline
+dyn str[] str_split_by_newline(str s) {
+        return str_split_by_char(s, 10)
+    
+}
+
+#@@fn str_split_by_tab
+dyn str[] str_split_by_tab(str s) {
+        return str_split_by_char(s, 9)
+    
+}
+
+#@@fn str_split_by_comma
+dyn str[] str_split_by_comma(str s) {
+        return str_split_by_char(s, 44)
+    
+}
+
+#@@fn str_replace_nth_occurrence
+str str_replace_nth_occurrence(str s, str from_v, str to_v, i64 k) {
+        i64 idx = str_nth_occurrence_index(s, from_v, k)
+        if (idx < 0) { return s }
+        return str_slice(s, 0, idx) + to_v + str_slice(s, idx + len(from_v), len(s))
+    
+}
+
+#@@fn str_strip_prefix_repeat
+str str_strip_prefix_repeat(str s, str p) {
+        str r = s
+        while (len(p) > 0 && str_starts_with(r, p) == 1) { r = str_drop(r, len(p)) }
+        return r
+    
+}
+
+#@@fn str_strip_suffix_repeat
+str str_strip_suffix_repeat(str s, str p) {
+        str r = s
+        while (len(p) > 0 && str_ends_with(r, p) == 1) { r = str_drop_last(r, len(p)) }
+        return r
+    
+}
+
+#@@fn str_hamming_distance
+i64 str_hamming_distance(str a, str b) {
+        i64 n = len(a)
+        if (len(b) > n) { n = len(b) }
+        i64 d = 0
+        i64 i = 0
+        while (i < n) {
+            i32 ca = 0
+            i32 cb = 0
+            if (i < len(a)) { ca = a[i] }
+            if (i < len(b)) { cb = b[i] }
+            if (ca != cb) { d++ }
+            i++
+        }
+        return d
+    
+}
+
+#@@fn str_longest_k_distinct_substr_len
+i64 str_longest_k_distinct_substr_len(str s, i64 k) {
+        if (k <= 0) { return 0 }
+        i64 best = 0
+        i64 n = len(s)
+        i64 a = 0
+        while (a < n) {
+            dyn i32[] seen
+            i64 b = a
+            while (b < n) {
+                i32 c = s[b]
+                i32 found = 0
+                i64 t = 0
+                while (t < len(seen)) { if (seen[t] == c) { found = 1 } t++ }
+                if (found == 0) {
+                    if (len(seen) >= k) { break }
+                    push(seen, c)
+                }
+                b++
+                if (b - a > best) { best = b - a }
+            }
+            a++
+        }
+        return best
+    
+}
+
+#@@fn str_is_palindrome_ci
+i32 str_is_palindrome_ci(str s) {
+        return str_is_palindrome(s)
+    
+}
+
+#@@fn str_morse_encode
+str str_morse_encode(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if (c >= 65 && c <= 90) { c += 32 }
+            if (c == 32) {
+                r = r + "/ "
+            } else {
+            str code = ""
+            if (c == 97) { code = ".-" }
+            elif (c == 98) { code = "-..." }
+            elif (c == 99) { code = "-.-." }
+            elif (c == 100) { code = "-.." }
+            elif (c == 101) { code = "." }
+            elif (c == 102) { code = "..-." }
+            elif (c == 103) { code = "--." }
+            elif (c == 104) { code = "...." }
+            elif (c == 105) { code = ".." }
+            elif (c == 106) { code = ".---" }
+            elif (c == 107) { code = "-.-" }
+            elif (c == 108) { code = ".-.." }
+            elif (c == 109) { code = "--" }
+            elif (c == 110) { code = "-." }
+            elif (c == 111) { code = "---" }
+            elif (c == 112) { code = ".--." }
+            elif (c == 113) { code = "--.-" }
+            elif (c == 114) { code = ".-." }
+            elif (c == 115) { code = "..." }
+            elif (c == 116) { code = "-" }
+            elif (c == 117) { code = "..-" }
+            elif (c == 118) { code = "...-" }
+            elif (c == 119) { code = ".--" }
+            elif (c == 120) { code = "-..-" }
+            elif (c == 121) { code = "-.--" }
+            elif (c == 122) { code = "--.." }
+            elif (c == 48) { code = "-----" }
+            elif (c == 49) { code = ".----" }
+            elif (c == 50) { code = "..---" }
+            elif (c == 51) { code = "...--" }
+            elif (c == 52) { code = "....-" }
+            elif (c == 53) { code = "....." }
+            elif (c == 54) { code = "-...." }
+            elif (c == 55) { code = "--..." }
+            elif (c == 56) { code = "---.." }
+            elif (c == 57) { code = "----." }
+                if (len(code) > 0) { r = r + code + " " }
+            }
+            i++
+        }
+        if (len(r) > 0 && r[len(r) - 1] == 32) { r = str_drop_last(r, 1) }
+        return r
+    
+}
+
+#@@fn str_morse_decode
+str str_morse_decode(str s) {
+        dyn str[] toks = str_words(s)
+        str r = ""
+        i64 i = 0
+        while (i < len(toks)) {
+            str tok = toks[i]
+            if (str_cmp(tok, "/") == 0) {
+                r = r + " "
+            } else {
+            if (str_cmp(tok, ".-") == 0) { r = r + "A" }
+            elif (str_cmp(tok, "-...") == 0) { r = r + "B" }
+            elif (str_cmp(tok, "-.-.") == 0) { r = r + "C" }
+            elif (str_cmp(tok, "-..") == 0) { r = r + "D" }
+            elif (str_cmp(tok, ".") == 0) { r = r + "E" }
+            elif (str_cmp(tok, "..-.") == 0) { r = r + "F" }
+            elif (str_cmp(tok, "--.") == 0) { r = r + "G" }
+            elif (str_cmp(tok, "....") == 0) { r = r + "H" }
+            elif (str_cmp(tok, "..") == 0) { r = r + "I" }
+            elif (str_cmp(tok, ".---") == 0) { r = r + "J" }
+            elif (str_cmp(tok, "-.-") == 0) { r = r + "K" }
+            elif (str_cmp(tok, ".-..") == 0) { r = r + "L" }
+            elif (str_cmp(tok, "--") == 0) { r = r + "M" }
+            elif (str_cmp(tok, "-.") == 0) { r = r + "N" }
+            elif (str_cmp(tok, "---") == 0) { r = r + "O" }
+            elif (str_cmp(tok, ".--.") == 0) { r = r + "P" }
+            elif (str_cmp(tok, "--.-") == 0) { r = r + "Q" }
+            elif (str_cmp(tok, ".-.") == 0) { r = r + "R" }
+            elif (str_cmp(tok, "...") == 0) { r = r + "S" }
+            elif (str_cmp(tok, "-") == 0) { r = r + "T" }
+            elif (str_cmp(tok, "..-") == 0) { r = r + "U" }
+            elif (str_cmp(tok, "...-") == 0) { r = r + "V" }
+            elif (str_cmp(tok, ".--") == 0) { r = r + "W" }
+            elif (str_cmp(tok, "-..-") == 0) { r = r + "X" }
+            elif (str_cmp(tok, "-.--") == 0) { r = r + "Y" }
+            elif (str_cmp(tok, "--..") == 0) { r = r + "Z" }
+            elif (str_cmp(tok, "-----") == 0) { r = r + "0" }
+            elif (str_cmp(tok, ".----") == 0) { r = r + "1" }
+            elif (str_cmp(tok, "..---") == 0) { r = r + "2" }
+            elif (str_cmp(tok, "...--") == 0) { r = r + "3" }
+            elif (str_cmp(tok, "....-") == 0) { r = r + "4" }
+            elif (str_cmp(tok, ".....") == 0) { r = r + "5" }
+            elif (str_cmp(tok, "-....") == 0) { r = r + "6" }
+            elif (str_cmp(tok, "--...") == 0) { r = r + "7" }
+            elif (str_cmp(tok, "---..") == 0) { r = r + "8" }
+            elif (str_cmp(tok, "----.") == 0) { r = r + "9" }
+            }
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_is_palindrome_ignore_case
+i32 str_is_palindrome_ignore_case(str s) {
+        i64 i = 0
+        i64 j = len(s) - 1
+        while (i < j) {
+            if (str_lower_code(s[i]) != str_lower_code(s[j])) { return 0 }
+            i++
+            j--
+        }
+        return 1
+    
+}
+
+#@@fn str_is_palindrome_alnum
+i32 str_is_palindrome_alnum(str s) {
+        str t = str_keep_alnum_chars(s)
+        i64 a = 0
+        i64 b = len(t) - 1
+        while (a < b) {
+            if (str_lower_code(t[a]) != str_lower_code(t[b])) { return 0 }
+            a++
+            b--
+        }
+        return 1
+    
+}
+
+#@@fn str_longest_palindromic_prefix_len
+i64 str_longest_palindromic_prefix_len(str s) {
+        i64 n = len(s)
+        i64 L = n
+        while (L > 0) {
+            if (str_is_palindrome(str_slice(s, 0, L)) == 1) { return L }
+            L--
+        }
+        return 0
+    
+}
+
+#@@fn str_base64url_encode
+str str_base64url_encode(str s) {
+        str b = str_base64_encode(s)
+        str r = ""
+        i64 i = 0
+        while (i < len(b)) {
+            i32 c = b[i]
+            if (c == 43) { r = r + "-" } elif (c == 47) { r = r + "_" } elif (c == 61) { } else { r = r + chr(c) }
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_base64url_decode
+str str_base64url_decode(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if (c == 45) { r = r + "+" } elif (c == 95) { r = r + "/" } else { r = r + chr(c) }
+            i++
+        }
+        while (len(r) % 4 != 0) { r = r + "=" }
+        return str_base64_decode(r)
+    
+}
+
+#@@fn str_form_url_encode
+str str_form_url_encode(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) {
+            i32 c = s[i]
+            if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 95 || c == 46 || c == 126) {
+                r = r + chr(c)
+            } elif (c == 32) {
+                r = r + "+"
+            } else {
+                r = r + "%" + str_hex(c)
+            }
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_form_url_decode
+str str_form_url_decode(str s) {
+        str r = ""
+        i64 i = 0
+        while (i < len(s)) { if (s[i] == 43) { r = r + " " } else { r = r + chr(s[i]) } i++ }
+        return str_percent_decode(r)
+    
+}
+
+#@@fn str_csv_join_fields
+str str_csv_join_fields(dyn str[] fields) {
+        str r = ""
+        i64 i = 0
+        while (i < len(fields)) {
+            if (i > 0) { r = r + "," }
+            str f = fields[i]
+            if (str_contains(f, ",") == 1 || str_contains(f, chr(34)) == 1 || str_contains(f, chr(10)) == 1) {
+                r = r + chr(34)
+                i64 j = 0
+                while (j < len(f)) {
+                    if (f[j] == 34) { r = r + chr(34) }
+                    r = r + chr(f[j])
+                    j++
+                }
+                r = r + chr(34)
+            } else {
+                r = r + f
+            }
+            i++
+        }
+        return r
+    
+}
+
+#@@fn str_csv_escape_field
+str str_csv_escape_field(str f) {
+        dyn str[] one
+        push(one, f)
+        return str_csv_join_fields(one)
+    
+}
+
+#@@fn str_parse_semver
+dyn i64[] str_parse_semver(str s) {
+        dyn str[] parts = str_split_by_char(s, 46)
+        dyn i64[] out
+        if (len(parts) != 3) { return out }
+        i64 i = 0
+        while (i < 3) {
+            if (str_is_unsigned_decimal_str(parts[i]) == 0) { return out }
+            push(out, str_to_int_base_i64(parts[i], 10))
+            i++
+        }
+        return out
+    
+}
+
+#@@fn str_compare_semver
+i64 str_compare_semver(str a, str b) {
+        dyn i64[] va = str_parse_semver(a)
+        dyn i64[] vb = str_parse_semver(b)
+        if (len(va) != 3 || len(vb) != 3) { return 0 }
+        i64 i = 0
+        while (i < 3) {
+            if (va[i] < vb[i]) { return -1 }
+            if (va[i] > vb[i]) { return 1 }
+            i++
+        }
+        return 0
+    
+}
+
+#@@fn str_ipv4_octets
+dyn i64[] str_ipv4_octets(str s) {
+        dyn i64[] out
+        if (str_is_valid_ipv4(s) == 0) { return out }
+        dyn str[] parts = str_split_by_char(s, 46)
+        i64 i = 0
+        while (i < len(parts)) { push(out, str_to_int_base_i64(parts[i], 10)); i++ }
+        return out
+    
+}
+
+#@@fn str_ipv4_is_loopback
+i32 str_ipv4_is_loopback(str s) {
+        dyn i64[] o = str_ipv4_octets(s)
+        if (len(o) != 4) { return 0 }
+        if (o[0] == 127) { return 1 }
+        return 0
+    
+}
+
+#@@fn str_ipv4_is_private
+i32 str_ipv4_is_private(str s) {
+        dyn i64[] o = str_ipv4_octets(s)
+        if (len(o) != 4) { return 0 }
+        if (o[0] == 10) { return 1 }
+        if (o[0] == 172 && o[1] >= 16 && o[1] <= 31) { return 1 }
+        if (o[0] == 192 && o[1] == 168) { return 1 }
+        return 0
+    
+}
+
+#@@fn str_to_bytes_i64
+dyn i64[] str_to_bytes_i64(str s) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(s)) { i64 b = s[i]; if (b < 0) { b += 256 } push(out, b); i++ }
+    return out
+    
+}
+
+#@@fn str_utf8_from_bytes_i64
+str str_utf8_from_bytes_i64(dyn i64[] bs) {
+    str r = mall(i8, len(bs) + 1)
+    i64 k = 0
+    while (k < len(bs)) { i64 v = bs[k]; if (v < 0) { v = 0 } if (v > 255) { v = 255 } r[k] = v; k++ }
+    r[k] = 0
+    return r
+    
+}
+
+#@@fn str_utf8_codepoints_i64
+dyn i64[] str_utf8_codepoints_i64(str s) {
+    dyn i64[] bs = str_to_bytes_i64(s)
+    return utf8_codepoints_i64(bs)
+    
+}
+
+#@@fn str_utf8_char_count_i64
+i64 str_utf8_char_count_i64(str s) {
+    dyn i64[] cps = str_utf8_codepoints_i64(s)
+    return len(cps)
+    
+}
+
+#@@fn str_utf8_is_valid_i64
+i32 str_utf8_is_valid_i64(str s) {
+    dyn i64[] cps = str_utf8_codepoints_i64(s)
+    i64 i = 0
+    while (i < len(cps)) {
+        if (cps[i] == -1) { return 0 }
+        i++
+    }
+    return 1
+    
+}
+
+#@@fn str_utf8_nth_cp_i64
+i64 str_utf8_nth_cp_i64(str s, i64 n) {
+    dyn i64[] cps = str_utf8_codepoints_i64(s)
+    if (n < 0 || n >= len(cps)) { return -1 }
+    return cps[n]
+    
+}
+
+#@@fn str_utf8_byte_offset_of_char_i64
+i64 str_utf8_byte_offset_of_char_i64(str s, i64 n) {
+    if (n < 0) { return -1 }
+    dyn i64[] bs = str_to_bytes_i64(s)
+    i64 chars = 0
+    i64 i = 0
+    while (i < len(bs)) {
+        if (chars == n) { return i }
+        i64 step = utf8_decode_len_at_i64(bs, i)
+        if (step <= 0) { step = 1 }
+        i += step
+        chars++
+    }
+    return -1
+    
+}
+
+#@@fn str_utf8_slice_i64
+str str_utf8_slice_i64(str s, i64 a, i64 b) {
+    dyn i64[] cps = str_utf8_codepoints_i64(s)
+    i64 n = len(cps)
+    if (a < 0) { a = 0 }
+    if (b > n) { b = n }
+    if (b <= a) { return "" }
+    i64 ba = str_utf8_byte_offset_of_char_i64(s, a)
+    i64 bb = len(s)
+    if (b < n) { bb = str_utf8_byte_offset_of_char_i64(s, b) }
+    if (ba < 0) { ba = len(s) }
+    if (bb < 0) { bb = len(s) }
+    return str_slice(s, ba, bb)
+    
+}
+
+#@@fn str_utf8_reverse_i64
+str str_utf8_reverse_i64(str s) {
+    dyn i64[] cps = str_utf8_codepoints_i64(s)
+    dyn i64[] rev
+    i64 i = len(cps) - 1
+    while (i >= 0) { push(rev, cps[i]); i-- }
+    return codepoints_to_utf8_str_i64(rev)
+    
+}
+
+#@@fn str_utf8_take_i64
+str str_utf8_take_i64(str s, i64 n) {
+    if (n <= 0) { return "" }
+    return str_utf8_slice_i64(s, 0, n)
+    
+}
+
+#@@fn str_utf8_drop_i64
+str str_utf8_drop_i64(str s, i64 n) {
+    if (n <= 0) { return s }
+    return str_utf8_slice_i64(s, n, str_utf8_char_count_i64(s))
+    
+}
+
+#@@fn str_utf8_take_last_i64
+str str_utf8_take_last_i64(str s, i64 n) {
+    if (n <= 0) { return "" }
+    i64 cnt = str_utf8_char_count_i64(s)
+    if (n >= cnt) { return s }
+    return str_utf8_slice_i64(s, cnt - n, cnt)
+    
+}
+
+#@@fn str_utf8_drop_last_i64
+str str_utf8_drop_last_i64(str s, i64 n) {
+    if (n <= 0) { return s }
+    i64 cnt = str_utf8_char_count_i64(s)
+    if (n >= cnt) { return "" }
+    return str_utf8_slice_i64(s, 0, cnt - n)
+    
+}
+
+#@@fn str_utf8_index_of_cp_i64
+i64 str_utf8_index_of_cp_i64(str s, i64 cp) {
+    dyn i64[] cps = str_utf8_codepoints_i64(s)
+    i64 i = 0
+    while (i < len(cps)) {
+        if (cps[i] == cp) { return i }
+        i++
+    }
+    return -1
+    
+}
+
+#@@fn str_utf8_last_index_of_cp_i64
+i64 str_utf8_last_index_of_cp_i64(str s, i64 cp) {
+    dyn i64[] cps = str_utf8_codepoints_i64(s)
+    i64 i = len(cps) - 1
+    while (i >= 0) {
+        if (cps[i] == cp) { return i }
+        i--
+    }
+    return -1
+    
+}
+
+#@@fn str_utf8_chars_i64
+dyn str[] str_utf8_chars_i64(str s) {
+    dyn str[] out
+    i64 n = str_utf8_char_count_i64(s)
+    i64 i = 0
+    while (i < n) { push(out, str_utf8_slice_i64(s, i, i + 1)); i++ }
+    return out
+    
+}
+
+#@@fn str_parse_grouped_int_i64
+i64 str_parse_grouped_int_i64(str s) {
+    str clean = ""
+    i64 i = 0
+    while (i < len(s)) {
+        i64 c = s[i]
+        if (c < 0) { c += 256 }
+        if (c >= 0 && c != 95) { clean = clean + chr(c) }
+        i++
+    }
+    return str_to_int_base_i64(clean, 10)
+    
+}
+
+#@@fn str_is_valid_hm_str
+i32 str_is_valid_hm_str(str s) {
+        if (len(s) != 5) { return 0 }
+        if (s[2] != 58) { return 0 }
+        i64 i = 0
+        while (i < 5) {
+            if (i != 2) { if (s[i] < 48 || s[i] > 57) { return 0 } }
+            i++
+        }
+        i64 h = str_to_i(str_slice(s, 0, 2))
+        i64 m = str_to_i(str_slice(s, 3, 5))
+        if (h > 23 || m > 59) { return 0 }
+        return 1
+    
+}
+
+#@@fn str_longest_common_prefix_many
+str str_longest_common_prefix_many(dyn str[] a) {
+        str r = ""
+        if (len(a) == 0) { return r }
+        r = a[0]
+        i64 i = 1
+        while (i < len(a)) { r = str_common_prefix_str(r, a[i]); i++ }
+        return r
+    
+}
+
+#@@fn str_longest_common_suffix_many
+str str_longest_common_suffix_many(dyn str[] a) {
+        str r = ""
+        if (len(a) == 0) { return r }
+        r = a[0]
+        i64 i = 1
+        while (i < len(a)) { r = str_common_suffix_str(r, a[i]); i++ }
+        return r
+    
+}
+
+#@@fn str_is_identifier_i64
+i64 str_is_identifier_i64(str s) {
+        i64 n = len(s)
+        if (n == 0) { return 0 }
+        i32 c0 = s[0]
+        i64 ok0 = 0
+        if ((c0 >= 65 && c0 <= 90) || (c0 >= 97 && c0 <= 122) || c0 == 95) { ok0 = 1 }
+        if (ok0 == 0) { return 0 }
+        i64 i = 1
+        while (i < n) {
+            i32 c = s[i]
+            i64 ok = 0
+            if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95) { ok = 1 }
+            if (ok == 0) { return 0 }
+            i++
+        }
+        return 1
+    
+}
+
+#@@fn str_extract_ints_i64
+dyn i64[] str_extract_ints_i64(str s) {
+        dyn i64[] out
+        i64 n = len(s)
+        i64 i = 0
+        while (i < n) {
+            i32 c = s[i]
+            if (c >= 48 && c <= 57) {
+                i64 start = i
+                i64 v = 0
+                while (i < n && s[i] >= 48 && s[i] <= 57) { v = v * 10 + (s[i] - 48); i++ }
+                i64 neg = 0
+                if (start > 0 && s[start - 1] == 45) { neg = 1 }
+                if (neg == 1 && start >= 2 && s[start - 2] >= 48 && s[start - 2] <= 57) { neg = 0 }
+                if (neg == 1) { v = 0 - v }
+                push(out, v)
+            }
+            if (c < 48 || c > 57) { i++ }
+        }
+        return out
+    
+}
+
+#@@fn str_sum_ints_i64
+i64 str_sum_ints_i64(str s) {
+        dyn i64[] v = str_extract_ints_i64(s)
+        i64 sum = 0
+        i64 i = 0
+        while (i < len(v)) { sum += v[i]; i++ }
+        return sum
+    
+}
+
+#@@fn str_natural_cmp_i64
+i64 str_natural_cmp_i64(str a, str b) {
+        i64 i = 0
+        i64 j = 0
+        i64 na = len(a)
+        i64 nb = len(b)
+        while (i < na && j < nb) {
+            i32 ca = a[i]
+            i32 cb = b[j]
+            i64 da = 0
+            i64 db = 0
+            if (ca >= 48 && ca <= 57) { da = 1 }
+            if (cb >= 48 && cb <= 57) { db = 1 }
+            if (da == 1 && db == 1) {
+                i64 sa = i
+                while (i < na && a[i] >= 48 && a[i] <= 57) { i++ }
+                i64 sb = j
+                while (j < nb && b[j] >= 48 && b[j] <= 57) { j++ }
+                i64 qa = sa
+                while (qa < i && a[qa] == 48) { qa++ }
+                i64 qb = sb
+                while (qb < j && b[qb] == 48) { qb++ }
+                i64 la = i - qa
+                i64 lb = j - qb
+                if (la < lb) { return -1 }
+                if (la > lb) { return 1 }
+                i64 k = 0
+                while (k < la) {
+                    if (a[qa + k] < b[qb + k]) { return -1 }
+                    if (a[qa + k] > b[qb + k]) { return 1 }
+                    k++
+                }
+            }
+            if (da == 0 || db == 0) {
+                if (ca < cb) { return -1 }
+                if (ca > cb) { return 1 }
+                i++
+                j++
+            }
+        }
+        if (i < na) { return 1 }
+        if (j < nb) { return -1 }
+        return 0
+    
+}
+
+#@@fn str_longest_palindromic_substring_len_i64
+i64 str_longest_palindromic_substring_len_i64(str s) {
+        i64 n = len(s)
+        i64 best = 0
+        i64 c = 0
+        while (c < n) {
+            i64 l = c
+            i64 r = c
+            while (l >= 0 && r < n && s[l] == s[r]) {
+                if ((r - l + 1) > best) { best = r - l + 1 }
+                l--
+                r++
+            }
+            l = c
+            r = c + 1
+            while (l >= 0 && r < n && s[l] == s[r]) {
+                if ((r - l + 1) > best) { best = r - l + 1 }
+                l--
+                r++
+            }
+            c++
+        }
+        return best
+    
+}
+
+#@@fn str_count_distinct_chars_i64
+i64 str_count_distinct_chars_i64(str s) {
+        i64 n = len(s)
+        i64 cnt = 0
+        i64 i = 0
+        while (i < n) {
+            i64 seen = 0
+            i64 j = 0
+            while (j < i) {
+                if (s[j] == s[i]) { seen = 1 }
+                j++
+            }
+            if (seen == 0) { cnt++ }
+            i++
+        }
+        return cnt
+    
+}
+
+#@@fn str_first_non_repeated_char_i64
+i64 str_first_non_repeated_char_i64(str s) {
+        i64 n = len(s)
+        i64 i = 0
+        while (i < n) {
+            i64 cnt = 0
+            i64 j = 0
+            while (j < n) {
+                if (s[j] == s[i]) { cnt++ }
+                j++
+            }
+            if (cnt == 1) {
+                i64 b = s[i]
+                if (b < 0) { b += 256 }
+                return b
+            }
+            i++
+        }
+        return -1
+    
+}
+

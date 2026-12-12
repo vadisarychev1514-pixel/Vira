@@ -1,0 +1,210 @@
+# std/regex.va — Pattern search over strings for Vira (literal needles + '.' wildcard).
+# Honest scope: this is NOT a full regular-expression engine. The plain
+# functions (find_first, count_all, matches, replace_all, split_by_pattern,
+# ...) search for a LITERAL needle. The *_wildcard functions add exactly one
+# pattern feature: '.' matches any single byte. find_first_of / count_any
+# implement a positive character set ("first/count of bytes belonging to
+# this set"), equivalent to strpbrk/strcspn-style scans. There is no
+# [...] character-class syntax, no quantifiers (*, +, ?), no anchors (^, $)
+# and no escape mechanism: to search for a literal '.', use the plain
+# (non-wildcard) functions. All positions and counts are byte offsets
+# (Vira strings are byte arrays; a multibyte UTF-8 character counts per
+# byte). Overlapping vs non-overlapping semantics are per-function below.
+#
+# Implementation: thin wrappers over the core string builtins
+# (str_find / str_count / str_replace / str_split, runtime/sd_runtime.ll)
+# plus short manual byte scans for the reverse/overlapping/wildcard cases.
+#
+# The array-returning functions are declared with dyn T[] return types:
+#   dyn i64[] pos = regex.find_all_positions(haystack, needle)
+# (module dyn-return support in the compiler parser, tested below.)
+
+module regex {
+    # First index of literal needle in haystack, or -1 if absent.
+    # Empty needle returns 0 (same as the str_find builtin).
+    pub i64 find_first(str haystack, str needle) {
+        return str_find(haystack, needle)
+    }
+
+    # Last index of literal needle in haystack, or -1 if absent.
+    # Empty needle returns len(haystack) (mirrors prelude str_rfind).
+    pub i64 find_last(str haystack, str needle) {
+        i64 n = len(haystack)
+        i64 m = len(needle)
+        if (m == 0) { return n }
+        i64 i = n - m
+        while (i >= 0) {
+            i64 j = 0
+            while (j < m && haystack[i + j] == needle[j]) { j++ }
+            if (j == m) { return i }
+            i--
+        }
+        return -1
+    }
+
+    # Number of non-overlapping occurrences of literal needle
+    # (matches the str_count builtin: after a match the scan advances
+    # by len(needle)). Empty needle returns 0.
+    pub i64 count_all(str haystack, str needle) {
+        return str_count(haystack, needle)
+    }
+
+    # Number of occurrences of literal needle counting overlaps
+    # (e.g. count_overlapping("aaa", "aa") == 2). Empty needle returns 0.
+    pub i64 count_overlapping(str haystack, str needle) {
+        i64 n = len(haystack)
+        i64 m = len(needle)
+        if (m == 0) { return 0 }
+        i64 c = 0
+        i64 i = 0
+        while (i <= n - m) {
+            i64 j = 0
+            while (j < m && haystack[i + j] == needle[j]) { j++ }
+            if (j == m) { c++ }
+            i++
+        }
+        return c
+    }
+
+    # Start positions of every occurrence of literal needle, ascending,
+    # counting overlaps (e.g. find_all_positions("aaa", "aa") == [0, 1]).
+    # Empty needle returns an empty array.
+    pub dyn i64[] find_all_positions(str haystack, str needle) {
+        dyn i64[] out
+        i64 n = len(haystack)
+        i64 m = len(needle)
+        if (m == 0) { return out }
+        i64 i = 0
+        while (i <= n - m) {
+            i64 j = 0
+            while (j < m && haystack[i + j] == needle[j]) { j++ }
+            if (j == m) { push(out, i) }
+            i++
+        }
+        return out
+    }
+
+    # The matched substrings themselves, in order, counting overlaps
+    # (e.g. find_all("aaa", "aa") == ["aa", "aa"]).
+    # Empty needle returns an empty array.
+    pub dyn str[] find_all(str haystack, str needle) {
+        dyn str[] out
+        dyn i64[] pos = find_all_positions(haystack, needle)
+        i64 m = len(needle)
+        i64 k = 0
+        while (k < len(pos)) {
+            push(out, str_sub(haystack, pos[k], pos[k] + m))
+            k++
+        }
+        return out
+    }
+
+    # Split haystack at every non-overlapping occurrence of literal
+    # needle (the str_split builtin). Adjacent/leading/trailing needles
+    # produce empty parts. Empty needle returns [haystack] unchanged
+    # (guarded here; the builtin would split into single bytes).
+    pub dyn str[] split_by_pattern(str haystack, str needle) {
+        dyn str[] out
+        if (len(needle) == 0) {
+            push(out, haystack)
+            return out
+        }
+        return str_split(haystack, needle)
+    }
+
+    # True iff literal needle occurs anywhere in haystack (substring
+    # search, NOT anchored and NOT a full-string match like Python
+    # re.fullmatch; closest analogue is re.search with a literal needle).
+    # Empty needle returns true (str_find("") == 0).
+    pub i1 matches(str haystack, str needle) {
+        return str_find(haystack, needle) >= 0
+    }
+
+    # Replace every non-overlapping occurrence of literal needle with
+    # repl (the str_replace builtin, left-to-right). Empty needle
+    # returns haystack unchanged.
+    pub str replace_all(str haystack, str needle, str repl) {
+        return str_replace(haystack, needle, repl)
+    }
+
+    # Replace only the first occurrence of literal needle with repl.
+    # If needle is absent (or empty), haystack is returned unchanged.
+    pub str replace_first(str haystack, str needle, str repl) {
+        if (len(needle) == 0) { return haystack }
+        i64 idx = str_find(haystack, needle)
+        if (idx < 0) { return haystack }
+        return str_sub(haystack, 0, idx) + repl + str_sub(haystack, idx + len(needle), len(haystack))
+    }
+
+    # First index where pattern matches haystack, where '.' (byte 46)
+    # in pattern matches any single byte (including '\n') and every
+    # other pattern byte matches only itself. Returns -1 if there is
+    # no match. Empty pattern returns 0. This is the one pattern-style
+    # feature of this module; there is no way to escape a literal '.'
+    # here — use find_first for a literal dot.
+    pub i64 find_first_wildcard(str haystack, str pattern) {
+        i64 n = len(haystack)
+        i64 m = len(pattern)
+        if (m == 0) { return 0 }
+        i64 i = 0
+        while (i + m <= n) {
+            i64 j = 0
+            while (j < m && (pattern[j] == 46 || haystack[i + j] == pattern[j])) { j++ }
+            if (j == m) { return i }
+            i++
+        }
+        return -1
+    }
+
+    # True iff find_first_wildcard(haystack, pattern) finds a match.
+    pub i1 matches_wildcard(str haystack, str pattern) {
+        return find_first_wildcard(haystack, pattern) >= 0
+    }
+
+    # Number of non-overlapping wildcard matches: after a match the
+    # scan advances by len(pattern). Empty pattern returns 0.
+    pub i64 count_wildcard(str haystack, str pattern) {
+        i64 n = len(haystack)
+        i64 m = len(pattern)
+        if (m == 0) { return 0 }
+        i64 c = 0
+        i64 i = 0
+        while (i + m <= n) {
+            i64 j = 0
+            while (j < m && (pattern[j] == 46 || haystack[i + j] == pattern[j])) { j++ }
+            if (j == m) { c++; i += m } else { i++ }
+        }
+        return c
+    }
+
+    # First index i such that haystack[i] is one of the bytes in chars
+    # (strpbrk-style), or -1 if none. Empty chars returns -1.
+    pub i64 find_first_of(str haystack, str chars) {
+        i64 i = 0
+        while (i < len(haystack)) {
+            i64 j = 0
+            while (j < len(chars)) {
+                if (haystack[i] == chars[j]) { return i }
+                j++
+            }
+            i++
+        }
+        return -1
+    }
+
+    # How many bytes of haystack belong to the set chars.
+    # Empty chars returns 0.
+    pub i64 count_any(str haystack, str chars) {
+        i64 c = 0
+        i64 i = 0
+        while (i < len(haystack)) {
+            i64 j = 0
+            while (j < len(chars)) {
+                if (haystack[i] == chars[j]) { c++; break }
+                j++
+            }
+            i++
+        }
+        return c
+    }
+}

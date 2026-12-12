@@ -1,0 +1,15 @@
+# std/process.va — Запуск процессов и команд на Vira
+
+module process {
+    pub i32 run(str cmd) {
+        return sys_exec(cmd)
+    }
+
+    pub Result<i32, str> checked_run(str cmd) {
+        i32 rc = sys_exec(cmd)
+        if (rc != 0) {
+            return Err("process exited with non-zero status")
+        }
+        return Ok(rc)
+    }
+}

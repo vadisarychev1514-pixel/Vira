@@ -1,0 +1,277 @@
+# Библиотека прелюдии Vira: float (47 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+#@@fn f_is_nan
+i32 f_is_nan(double x) {
+    if (x != x) { return 1 }
+    return 0
+}
+
+#@@fn f_sigmoid
+double f_sigmoid(double x) {
+    if (x >= 0.0) { return 1.0 / (1.0 + exp(-x)) }
+    double e = exp(x)
+    return e / (1.0 + e)
+}
+
+#@@fn f_softplus
+double f_softplus(double x) {
+    if (x > 30.0) { return x }
+    return log(1.0 + exp(x))
+}
+
+#@@fn f_smoothstep
+double f_smoothstep(double x) {
+    double t = clampf(x, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+}
+
+#@@fn f_angle_norm
+double f_angle_norm(double x) {
+    double two_pi = 2.0 * math_pi()
+    double r = x
+    while (r >= two_pi) { r -= two_pi }
+    while (r < 0.0) { r += two_pi }
+    return r
+}
+
+#@@fn f_dist
+double f_dist(double x1, double y1, double x2, double y2) {
+    double dx = x2 - x1
+    double dy = y2 - y1
+    return sqrt(dx * dx + dy * dy)
+}
+
+#@@fn f_dist3
+double f_dist3(double x1, double y1, double z1, double x2, double y2, double z2) {
+    double dx = x2 - x1
+    double dy = y2 - y1
+    double dz = z2 - z1
+    return sqrt(dx * dx + dy * dy + dz * dz)
+}
+
+#@@fn f_quadratic_disc
+double f_quadratic_disc(double a, double b, double c) {
+    return b * b - 4.0 * a * c
+}
+
+#@@fn f_circle_area
+double f_circle_area(double r) {
+    return math_pi() * r * r
+}
+
+#@@fn f_sphere_volume
+double f_sphere_volume(double r) {
+    return 4.0 * math_pi() * r * r * r / 3.0
+}
+
+#@@fn f_cylinder_volume
+double f_cylinder_volume(double r, double h) {
+    return math_pi() * r * r * h
+}
+
+#@@fn f_cone_volume
+double f_cone_volume(double r, double h) {
+    return math_pi() * r * r * h / 3.0
+}
+
+#@@fn f_triangle_square
+double f_triangle_square(double a, double b, double c) {
+    double p = (a + b + c) / 2.0
+    double v = p * (p - a) * (p - b) * (p - c)
+    if (v <= 0.0) { return 0.0 }
+    return sqrt(v)
+}
+
+#@@fn f_to_celsius
+double f_to_celsius(double f) {
+    return (f - 32.0) * 5.0 / 9.0
+}
+
+#@@fn f_to_fahrenheit
+double f_to_fahrenheit(double c) {
+    return c * 9.0 / 5.0 + 32.0
+}
+
+#@@fn f_lerp_d
+double f_lerp_d(double a, double b, double t) {
+    return a + (b - a) * t
+}
+
+#@@fn f_clamp_d
+double f_clamp_d(double x, double lo, double hi) {
+    if (x < lo) { return lo }
+    if (x > hi) { return hi }
+    return x
+}
+
+#@@fn f_inverse_lerp_d
+double f_inverse_lerp_d(double a, double b, double x) {
+    if (b == a) { return 0.0 }
+    return (x - a) / (b - a)
+}
+
+#@@fn f_remap_d
+double f_remap_d(double x, double in0, double in1, double out0, double out1) {
+    return out0 + (out1 - out0) * f_inverse_lerp_d(in0, in1, x)
+}
+
+#@@fn f_sign_d
+double f_sign_d(double x) {
+    if (x > 0.0) { return 1.0 }
+    if (x < 0.0) { return -1.0 }
+    return 0.0
+}
+
+#@@fn f_abs_d
+double f_abs_d(double x) {
+    if (x < 0.0) { return -x }
+    return x
+}
+
+#@@fn f_min_d
+double f_min_d(double a, double b) {
+    if (a < b) { return a }
+    return b
+}
+
+#@@fn f_max_d
+double f_max_d(double a, double b) {
+    if (a > b) { return a }
+    return b
+}
+
+#@@fn f_deg_to_rad_d
+double f_deg_to_rad_d(double x) {
+    return x * math_pi() / 180.0
+}
+
+#@@fn f_rad_to_deg_d
+double f_rad_to_deg_d(double x) {
+    return x * 180.0 / math_pi()
+}
+
+#@@fn f_hypot2d_d
+double f_hypot2d_d(double x, double y) {
+    return sqrt(x * x + y * y)
+}
+
+#@@fn f_frac_part_d
+double f_frac_part_d(double x) {
+    return x - floor(x)
+}
+
+#@@fn f_is_integer_d
+i32 f_is_integer_d(double x) {
+    if (floor(x) == x) { return 1 }
+    return 0
+}
+
+#@@fn f_nearly_equal_d
+i32 f_nearly_equal_d(double a, double b, double eps) {
+    if (fabs(a - b) <= eps) { return 1 }
+    return 0
+}
+
+#@@fn f_wrap_degrees_d
+double f_wrap_degrees_d(double x) {
+    double r = f_angle_norm(f_deg_to_rad_d(x))
+    double deg = f_rad_to_deg_d(r)
+    if (deg >= 180.0) { deg -= 360.0 }
+    return deg
+}
+
+#@@fn f_shortest_angle_diff_deg_d
+double f_shortest_angle_diff_deg_d(double a, double b) {
+    return f_wrap_degrees_d(b - a)
+}
+
+#@@fn f_lerp_angle_deg_d
+double f_lerp_angle_deg_d(double a, double b, double t) {
+    return a + f_shortest_angle_diff_deg_d(a, b) * t
+}
+
+#@@fn f_bezier1d_d
+double f_bezier1d_d(double p0, double p1, double p2, double t) {
+    double u = 1.0 - t
+    return u * u * p0 + 2.0 * u * t * p1 + t * t * p2
+}
+
+#@@fn f_bezier2d_x_d
+double f_bezier2d_x_d(double p0, double p1, double p2, double t) {
+    return f_bezier1d_d(p0, p1, p2, t)
+}
+
+#@@fn f_bezier2d_y_d
+double f_bezier2d_y_d(double p0, double p1, double p2, double t) {
+    return f_bezier1d_d(p0, p1, p2, t)
+}
+
+#@@fn f_smootherstep_d
+double f_smootherstep_d(double x) {
+    double t = f_clamp_d(x, 0.0, 1.0)
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+}
+
+#@@fn f_ease_in_quad_d
+double f_ease_in_quad_d(double t) {
+    return t * t
+}
+
+#@@fn f_ease_out_quad_d
+double f_ease_out_quad_d(double t) {
+    return 1.0 - (1.0 - t) * (1.0 - t)
+}
+
+#@@fn f_ease_in_out_quad_d
+double f_ease_in_out_quad_d(double t) {
+    if (t < 0.5) { return 2.0 * t * t }
+    double u = -2.0 * t + 2.0
+    return 1.0 - u * u / 2.0
+}
+
+#@@fn f_ease_in_cubic_d
+double f_ease_in_cubic_d(double t) {
+    return t * t * t
+}
+
+#@@fn f_ease_out_cubic_d
+double f_ease_out_cubic_d(double t) {
+    double u = 1.0 - t
+    return 1.0 - u * u * u
+}
+
+#@@fn f_ease_in_out_cubic_d
+double f_ease_in_out_cubic_d(double t) {
+    if (t < 0.5) { return 4.0 * t * t * t }
+    double u = -2.0 * t + 2.0
+    return 1.0 - u * u * u / 2.0
+}
+
+#@@fn f_gaussian_d
+double f_gaussian_d(double x, double mu, double sigma) {
+    if (sigma <= 0.0) { return 0.0 }
+    double z = (x - mu) / sigma
+    return exp(-0.5 * z * z) / (sigma * sqrt(2.0 * math_pi()))
+}
+
+#@@fn f_celsius_to_kelvin_d
+double f_celsius_to_kelvin_d(double c) {
+    return c + 273.15
+}
+
+#@@fn f_kelvin_to_celsius_d
+double f_kelvin_to_celsius_d(double k) {
+    return k - 273.15
+}
+
+#@@fn f_mph_to_kmh_d
+double f_mph_to_kmh_d(double mph) {
+    return mph * 1.609344
+}
+
+#@@fn f_kmh_to_mph_d
+double f_kmh_to_mph_d(double kmh) {
+    return kmh / 1.609344
+}
+

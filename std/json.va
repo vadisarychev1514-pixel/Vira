@@ -1,0 +1,19 @@
+# std/json.va — JSON-обёртки и парсинг на Vira
+
+module json {
+    pub str get(str payload, str key) {
+        return json_get(payload, key)
+    }
+
+    pub Result<str, str> get_required(str payload, str key) {
+        str v = json_get(payload, key)
+        if (len(v) == 0) {
+            return Err("missing json key: " + key)
+        }
+        return Ok(v)
+    }
+
+    pub str kv(str key, str val) {
+        return "{\"" + key + "\":\"" + val + "\"}"
+    }
+}
