@@ -26,8 +26,6 @@ tempCodeRunnerFile*
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
-# Локальные планы и конфиг Kilo
-.kilo/
 
 # Бенчмарки
 bench20/*/*_bin
