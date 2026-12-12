@@ -25,7 +25,7 @@ jobs:
           repository: vadisarychev1514-pixel/vira.wiki
           path: wiki
 
-      - name: Build static site from wiki (python-markdown; Jekyll/Liquid падает на {{ в ch.03)
+      - name: Build static site from wiki (python-markdown; style of localhost:3000 landing: paper/ink, Space Grotesk+Manrope, DM Mono+JetBrains Mono)
         run: |
           python3 -m venv .venv
           .venv/bin/pip install -q markdown
@@ -38,49 +38,125 @@ jobs:
           out.mkdir(exist_ok=True)
 
           CSS = """
-          body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.6;color:#1f2328;background:#fff;margin:0}
-          header{background:#0d1117;color:#fff;padding:14px 20px}
-          header a{color:#fff;text-decoration:none;font-weight:600;font-size:18px}
-          header nav{margin-top:6px;font-size:14px}
-          header nav a{color:#9ecbff;font-weight:400;font-size:14px;margin-right:14px}
-          main{max-width:880px;margin:0 auto;padding:28px 20px 60px}
-          h1{font-size:30px;border-bottom:1px solid #d8dee4;padding-bottom:10px}
-          h2{font-size:22px;margin-top:36px;border-bottom:1px solid #d8dee4;padding-bottom:6px}
-          h3{font-size:18px;margin-top:28px}
-          code{background:#eff1f3;border-radius:6px;padding:.15em .4em;font-size:.92em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-          pre{background:#f6f8fa;border-radius:8px;padding:14px 16px;overflow-x:auto}
-          pre code{background:none;padding:0}
-          a{color:#0969da}
-          table{border-collapse:collapse;margin:16px 0}
-          th,td{border:1px solid #d8dee4;padding:7px 12px;text-align:left}
-          th{background:#f6f8fa}
-          blockquote{border-left:4px solid #d8dee4;color:#59636e;margin-left:0;padding-left:16px}
-          footer{border-top:1px solid #d8dee4;color:#59636e;font-size:14px;padding:18px 20px;text-align:center}
-          @media (prefers-color-scheme: dark){
-          body{background:#0d1117;color:#e6edf3}
-          code{background:#1c2128}
-          pre{background:#161b22}
-          h1,h2{border-color:#30363d}
-          th{background:#161b22}
-          th,td{border-color:#30363d}
-          blockquote{border-color:#30363d;color:#8b949e}
-          footer{border-color:#30363d;color:#8b949e}
-          a{color:#58a6ff}
+          :root{--paper:#eee7d5;--ink:#171713;--coral:#e84f37;--coral-text:#a62b18;--yellow:#f3bf3d;--blue:#295f75;--line:#28271f;--muted:#635e52;--codebg:#1c2726;--codeink:#e8e3cf}
+          *{box-sizing:border-box}
+          html{scroll-behavior:smooth}
+          body{margin:0;background-color:var(--paper);background-image:radial-gradient(rgba(23,23,19,.13) .7px,transparent .7px);background-size:7px 7px;color:var(--ink);font-family:'Space Grotesk','Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:17px;line-height:1.65}
+          .top-strip{background:var(--ink);color:var(--paper);display:flex;justify-content:space-between;align-items:center;gap:16px;padding:8px 4vw;font:10px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase}
+          .top-strip a{color:var(--paper);text-decoration:none}
+          .top-strip a:hover{color:var(--yellow)}
+          .site-head{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:16px 4vw;border-bottom:1px solid var(--line)}
+          .brand{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}
+          .brand-mark{width:38px;height:38px;flex-shrink:0;background:var(--yellow);border:1px solid var(--ink);box-shadow:3px 3px 0 var(--ink);display:grid;place-items:center;font-weight:700;font-size:20px}
+          .brand-name{font-weight:700;font-size:23px;letter-spacing:-.03em;line-height:1}
+          .brand-sub{display:block;font:9px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+          .nav-links{display:flex;align-items:center;gap:26px;font:11px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase}
+          .nav-links a{color:var(--ink);text-decoration:none;padding:4px 1px}
+          .nav-links a:hover{border-bottom:2px solid var(--coral)}
+          .nav-links a.nav-cta{background:var(--yellow);border:1px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:9px 14px}
+          .nav-links a.nav-cta:hover{background:var(--coral);color:var(--paper);border-bottom:1px solid var(--ink)}
+          .ticker{background:var(--coral);color:var(--paper);border-bottom:1px solid var(--ink);display:flex;flex-wrap:wrap;justify-content:center;gap:10px 30px;padding:13px 4vw;font:11px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase}
+          .ticker b{color:var(--yellow);font-weight:400}
+          main{max-width:930px;margin:0 auto;padding:46px 24px 30px}
+          .kicker{font:11px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--coral-text);margin:0 0 12px}
+          h1{font-size:clamp(38px,5.5vw,60px);font-weight:700;letter-spacing:-.05em;line-height:1.05;margin:0 0 28px}
+          body.home h1{font-size:clamp(44px,6.5vw,74px);line-height:1.04}
+          h1 code,h2 code,h3 code,h4 code{background:none;border:0;padding:0;font-size:.85em}
+          h2{font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.12;margin:46px 0 14px;border-bottom:1px solid var(--line);padding-bottom:8px}
+          h3{font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.25;margin:32px 0 10px}
+          h4{font-size:18px;margin:26px 0 8px}
+          p{margin:0 0 16px}
+          li{margin-bottom:7px}
+          a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--coral);text-underline-offset:3px}
+          a:hover{background:var(--yellow);text-decoration:none}
+          code{font-family:'DM Mono','JetBrains Mono',ui-monospace,monospace;font-size:.88em;background:rgba(23,23,19,.09);padding:.12em .45em}
+          pre{background:var(--codebg);color:var(--codeink);border:1px solid var(--ink);box-shadow:8px 8px 0 var(--blue);padding:22px 24px;overflow-x:auto;margin:24px 0}
+          pre code{background:none;border:0;padding:0;font-size:14px;line-height:1.7;color:inherit}
+          table{border-collapse:collapse;margin:22px 0;font-size:15px;line-height:1.5}
+          th{background:var(--ink);color:var(--paper);font:11px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase;text-align:left}
+          th,td{border:1px solid var(--line);padding:9px 13px;vertical-align:top}
+          tbody tr:nth-child(even){background:rgba(23,23,19,.05)}
+          blockquote{border-left:4px solid var(--coral);margin:22px 0;padding:2px 0 2px 20px;color:var(--muted)}
+          blockquote p{margin:0 0 8px}
+          hr{border:0;border-top:1px solid var(--line);margin:38px 0}
+          img{max-width:100%;border:1px solid var(--line)}
+          strong{font-weight:700}
+          .cards{list-style:none;padding:0;margin:22px 0 30px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;counter-reset:card}
+          .cards li::before{counter-increment:card;content:counter(card,decimal-leading-zero);display:block;font:11px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.1em;color:var(--coral-text);margin-bottom:8px}
+          .cards li{margin:0;background:var(--paper);border:1px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:16px 18px;transition:transform .18s ease,box-shadow .18s ease}
+          .cards li:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--coral)}
+          .cards a{text-decoration:none;font-weight:600}
+          .cards a:hover{background:none;text-decoration:underline;text-decoration-color:var(--coral)}
+          .pager{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-top:58px;border-top:1px solid var(--line);padding-top:26px}
+          .pg{font:11px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.07em;text-transform:uppercase;text-decoration:none;color:var(--ink);background:var(--paper);border:1px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:13px 17px;transition:transform .18s ease,box-shadow .18s ease}
+          .pg:hover{background:var(--paper);transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
+          .pg.next{background:var(--yellow);box-shadow:4px 4px 0 var(--coral)}
+          .pg.next:hover{background:var(--yellow);box-shadow:6px 6px 0 var(--coral)}
+          .pg.prev::before{content:'\\2190  '}
+          .pg.next::after{content:'  \\2192'}
+          footer{background:var(--ink);color:#9a978b;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px 26px;padding:20px 4vw;margin-top:60px;font:10px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase}
+          footer a{color:var(--paper);text-decoration:none}
+          footer a:hover{color:var(--yellow);background:none}
+          footer .f-links{display:flex;gap:22px}
+          :focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+          @media (max-width:640px){
+          body{font-size:16px}
+          .nav-links{gap:16px}
+          .nav-links a:not(.nav-cta){display:none}
+          main{padding:34px 18px 10px}
+          table{display:block;overflow-x:auto}
+          pre{padding:16px;box-shadow:5px 5px 0 var(--blue)}
+          .pg{flex:1 1 100%;text-align:center}
+          }
+          @media (prefers-reduced-motion: reduce){
+          html{scroll-behavior:auto}
+          *,*::before,*::after{transition:none !important}
+          .cards li:hover,.pg:hover{transform:none}
           }
           """
 
-          TEMPLATE = (
+          HEAD = (
               "<!DOCTYPE html>\n<html lang=\"ru\">\n<head>\n<meta charset=\"utf-8\">\n"
               "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+              "<meta name=\"description\" content=\"Документация языка Vira (.va) и LANG CONC (.lang): 28 глав учебника, справочник прелюдии (1864 функции), коды ошибок VA.\">\n"
               "<title>__TITLE__ — Vira / LANG CONC</title>\n"
-              "<style>__CSS__</style>\n</head>\n<body>\n"
-              "<header><a href=\"index.html\">Vira / LANG CONC</a>"
-              "<nav><a href=\"index.html\">Оглавление</a>"
-              "<a href=\"https://github.com/vadisarychev1514-pixel/Vira\">Репозиторий</a>"
-              "<a href=\"https://github.com/vadisarychev1514-pixel/Vira/wiki\">Вики</a></nav></header>\n"
-              "<main>\n__BODY__\n</main>\n"
-              "<footer>Документация языка Vira (.va) и LANG CONC (.lang) · "
-              "<a href=\"index.html\">оглавление</a></footer>\n</body>\n</html>\n"
+              "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n"
+              "<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n"
+              "<link href=\"https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap\" rel=\"stylesheet\">\n"
+              "<style>__CSS__</style>\n</head>\n"
+          )
+
+          HEADER = (
+              "<body __BODYCLASS__>\n"
+              "<div class=\"top-strip\"><span>Vira / Lang Conc — документация</span>"
+              "<span><a href=\"https://github.com/vadisarychev1514-pixel/Vira\">GitHub</a> · "
+              "<a href=\"https://github.com/vadisarychev1514-pixel/Vira/wiki\">Вики</a> · "
+              "<a href=\"index.html\">Оглавление</a></span></div>\n"
+              "<header class=\"site-head\">"
+              "<a class=\"brand\" href=\"index.html\"><span class=\"brand-mark\">V</span>"
+              "<span><span class=\"brand-name\">Vira</span><span class=\"brand-sub\">Lang Conc (.lang) · Vira (.va)</span></span></a>"
+              "<nav class=\"nav-links\">"
+              "<a href=\"index.html\">Оглавление</a>"
+              "<a href=\"01-History-and-Philosophy.html\">Главы</a>"
+              "<a href=\"27-Error-Codes-Limits-Tooling.html\">Коды VA</a>"
+              "<a class=\"nav-cta\" href=\"https://github.com/vadisarychev1514-pixel/Vira\">GitHub</a>"
+              "</nav></header>\n"
+          )
+
+          TICKER = (
+              "<div class=\"ticker\">"
+              "<span>Vira (.va)</span><b>&#10033;</b><span>Lang Conc (.lang)</span><b>&#10033;</b>"
+              "<span>28 глав</span><b>&#10033;</b><span>1864 функции прелюдии</span><b>&#10033;</b>"
+              "<span>Коды ошибок VA</span><b>&#10033;</b><span>Open source</span>"
+              "</div>\n"
+          )
+
+          FOOTER = (
+              "<footer><span>Vira / Lang Conc — документация</span>"
+              "<span class=\"f-links\"><a href=\"index.html\">Оглавление</a>"
+              "<a href=\"https://github.com/vadisarychev1514-pixel/Vira\">GitHub</a>"
+              "<a href=\"https://github.com/vadisarychev1514-pixel/Vira/wiki\">Вики</a></span></footer>\n"
+              "</body>\n</html>\n"
           )
 
           def title_of(text, fallback):
@@ -90,20 +166,57 @@ jobs:
           def fix_links(html):
               return re.sub(r'href="([^"#]+)\.md((?:#[^"]*)?)"', r'href="\1.html\2"', html)
 
-          count = 0
+          def mark_cards(body):
+              def repl(m):
+                  tag, inner = m.group(1), m.group(2)
+                  if '<ul' in inner or '<ol' in inner:
+                      return m.group(0)
+                  lis = re.findall(r'<li>(.*?)</li>', inner, flags=re.S)
+                  if lis and all(re.match(r'\s*<a href=', li) for li in lis):
+                      return '<' + tag + ' class="cards">' + inner + '</' + tag + '>'
+                  return m.group(0)
+              return re.sub(r'<(ul|ol)>(.*?)</\1>', repl, body, flags=re.S)
+
+          def kicker_of(title, stem):
+              m = re.match(r'(\d+)\.', title)
+              if m:
+                  return 'Глава ' + m.group(1) + ' — Vira Docs'
+              return 'Vira / Lang Conc — документация'
+
+          entries = []
           for p in sorted(wiki.glob('*.md')):
               if p.name.startswith('_'):
                   continue
-              name = 'index.md' if p.name == 'Home.md' else p.name
+              stem = 'index' if p.name == 'Home.md' else p.stem
               t = p.read_text(encoding='utf-8')
               t = re.sub(r'\[\[([^\]|]+)\|([^\]]+)\]\]', r'[\1](\2.md)', t)
               t = re.sub(r'\[\[([^\]]+)\]\]', r'[\1](\1.md)', t)
-              body = markdown.markdown(t, extensions=['fenced_code', 'tables', 'sane_lists'])
+              entries.append({'stem': stem, 'title': title_of(t, stem), 'text': t})
+
+          entries.sort(key=lambda e: (e['stem'] != 'index', e['stem']))
+
+          for i, e in enumerate(entries):
+              body = markdown.markdown(e['text'], extensions=['fenced_code', 'tables', 'sane_lists'])
               body = fix_links(body)
-              title = title_of(t, name)
-              page = TEMPLATE.replace('__TITLE__', title).replace('__CSS__', CSS).replace('__BODY__', body)
-              (out / (pathlib.Path(name).stem + '.html')).write_text(page, encoding='utf-8')
-              count += 1
+              if e['stem'] == 'index':
+                  body = mark_cards(body)
+              pager = ''
+              parts = []
+              if i > 0:
+                  prev = entries[i - 1]
+                  parts.append('<a class="pg prev" href="' + prev['stem'] + '.html">' + prev['title'] + '</a>')
+              if i < len(entries) - 1:
+                  nxt = entries[i + 1]
+                  parts.append('<a class="pg next" href="' + nxt['stem'] + '.html">' + nxt['title'] + '</a>')
+              if parts:
+                  pager = '<nav class="pager">' + ''.join(parts) + '</nav>\n'
+              page = HEAD.replace('__TITLE__', e['title']).replace('__CSS__', CSS)
+              page += HEADER.replace('__BODYCLASS__', 'class="home"' if e['stem'] == 'index' else '')
+              if e['stem'] == 'index':
+                  page += TICKER
+              page += '<main>\n<p class="kicker">' + kicker_of(e['title'], e['stem']) + '</p>\n'
+              page += body + '\n' + pager + '</main>\n' + FOOTER
+              (out / (e['stem'] + '.html')).write_text(page, encoding='utf-8')
 
           for p in wiki.rglob('*'):
               if p.is_file() and p.suffix.lower() != '.md':
@@ -111,7 +224,7 @@ jobs:
                   dest.parent.mkdir(parents=True, exist_ok=True)
                   shutil.copy2(p, dest)
 
-          print(f'generated {count} pages into _site/')
+          print(f'generated {len(entries)} pages into _site/')
           PY
 
       - name: Upload artifact
