@@ -1,0 +1,25 @@
+# D6 P2: Dict-поле класса как индексируемая цель.
+# Раньше: запись из метода — SEGFAULT (NULL-словарь свежего объекта),
+# внешняя запись obj.m[k] = v — VA302, внешнее чтение — VA404 (мусорный IR).
+# Теперь: словарь создаётся лениво при первой записи, чтение пустого
+# словаря даёт значение по умолчанию.
+
+class Counter {
+    Dict<str, i32> counts;
+
+    void add(str key, i32 v) { counts[key] = v }
+}
+
+int main() {
+    Counter c = new Counter()
+    c.add("alpha", 1)
+    c.add("beta", 2)
+    print(c.counts["alpha"])
+    print(c.counts["beta"])
+    c.counts["gamma"] = 3
+    print(c.counts["gamma"])
+    Counter fresh = new Counter()
+    print(fresh.counts["none"])
+    if (c.counts["alpha"] == 1 && c.counts["beta"] == 2 && c.counts["gamma"] == 3 && fresh.counts["none"] == 0) { print("OK") }
+    return 0
+}

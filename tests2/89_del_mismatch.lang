@@ -1,0 +1,42 @@
+# 89: VA325 — функция с чужой сигнатурой не проходит в делегат
+# (раньше компилировалось без диагностики и падало SEGFAULT при вызове).
+# Внутренние сборки идут ./langc — свежесобранный компилятор из текущих
+# исходников (в CI — шаг selfbuild); ./lang — bootstrap, fallback.
+
+int main() {
+    # Свежесобранный компилятор важнее bootstrap: ./langc собирается из
+    # текущих исходников (в CI — шаг selfbuild), ./lang — fallback.
+    str lang = ""
+    if (len(file_read("langc")) > 0) { lang = "./langc" }
+    if (len(lang) == 0 && len(file_read("lang")) > 0) { lang = "./lang" }
+    if (len(lang) == 0) { print("no lang binary"); return 1 }
+
+    str td = "tests2/.vira_test2_tmp/t89"
+    sys_exec("mkdir -p " + td)
+
+    # несовпадение по типу параметра: делегат ждёт i32, функция берёт str
+    str bad_type = "delegate i32 Op(i32)\n"
+    bad_type = bad_type + "str alien(str s) { return s }\n"
+    bad_type = bad_type + "int main() { Op f = alien; return 0 }\n"
+    file_write(td + "/bad_type.lang", bad_type)
+
+    # несовпадение по числу параметров: делегат ждёт 1, функция имеет 2
+    str bad_count = "delegate i32 Op(i32)\n"
+    bad_count = bad_count + "i32 add2(i32 a, i32 b) { return a + b }\n"
+    bad_count = bad_count + "int main() { Op f = add2; return 0 }\n"
+    file_write(td + "/bad_count.lang", bad_count)
+
+    i32 rc1 = sys_exec(lang + " build " + td + "/bad_type.lang -o " + td + "/bad_type.bin > " + td + "/bad_type.log 2>&1")
+    str log1 = file_read(td + "/bad_type.log")
+    if (rc1 == 0) { print("FAIL: type mismatch built"); return 1 }
+    if (str_find(log1, "VA325") < 0) { print("FAIL: no VA325 for type"); return 1 }
+    if (str_find(log1, ".lang:") < 0) { print("FAIL: no file:line for type"); return 1 }
+    print("VA325 type ok")
+
+    i32 rc2 = sys_exec(lang + " build " + td + "/bad_count.lang -o " + td + "/bad_count.bin > " + td + "/bad_count.log 2>&1")
+    str log2 = file_read(td + "/bad_count.log")
+    if (rc2 == 0) { print("FAIL: count mismatch built"); return 1 }
+    if (str_find(log2, "VA325") < 0) { print("FAIL: no VA325 for count"); return 1 }
+    print("VA325 count ok")
+    return 0
+}

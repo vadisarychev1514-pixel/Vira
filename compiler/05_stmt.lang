@@ -415,6 +415,11 @@ void gen_decl() {
             lty = res_ty(init_e)
             if (lty == "ptr" && len(res_val(init_e)) > 5 && str_sub(res_val(init_e), 0, 5) == "@__la") { ety = "del:i64" }
         }
+        # VA325: именованная функция, назначаемая делегату при объявлении,
+        # обязана совпадать сигнатурой (раньше — тихий SEGFAULT при вызове).
+        if (len(ety) > 4 && str_sub(ety, 0, 4) == "del:" && res_ty(init_e) == "ptr" && len(res_val(init_e)) > 1 && res_val(init_e)[0] == 64) {
+            check_del_fn_sig(ety, str_sub(res_val(init_e), 1, len(res_val(init_e))), "delegate signature mismatch", 1)
+        }
         if (raw_kw != "var" && raw_kw != "var_type" && raw_kw != "var_int" && va_compat_ty(res_ty(init_e), lty, res_val(init_e)) == 0) { va_err("VA301", "type mismatch in declaration of " + vname) }
         if (len(blk_var_bases) > 0) {
             i32 dbi = len(var_names) - 1
@@ -775,7 +780,7 @@ void gen_switch(i32 is_c) {
 void gen_stmt() {
     str v = pk_val(0)
     if (v == "{") { gen_block(); return }
-    while (at("[") == 1) { tk_pos++; while (at("]") == 0 && pk_kind(0) != 0) { tk_pos++ } accept("]") }
+    skip_attrs(1)
     v = pk_val(0)
     if (v == "do") {
         tk_pos++

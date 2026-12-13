@@ -24,6 +24,10 @@ global dyn str[] pkg_dirs = []
 
 global str cur_src_dir = ""
 
+# Имя файла (с расширением) текущей единицы компиляции — для диагностики
+# вида "файл:строка". Пусто вне compile_file/check (драйверные коды).
+global str cur_src_file = ""
+
 # Состояние кодогенератора
 
 global dyn str[] ir = []
@@ -180,6 +184,13 @@ global str yield_reg = ""
 global dyn str[] del_names = []
 
 global dyn str[] del_rets = []
+
+# Сигнатуры делегатов: ключ типов параметров (формат ovl_key: типы через
+# запятую) и число параметров. Заполняются при разборе `delegate` в обоих
+# проходах; по ним VA325 сверяет присваивание и вызов.
+global dyn str[] del_keys = []
+
+global dyn i32[] del_np = []
 
 global dyn str[] cls_attr_cls = []
 
@@ -367,6 +378,145 @@ str find_del_ret(str nm) {
     return ""
 }
 
+i32 find_del_idx(str nm) {
+    i32 i = 0
+    while (i < len(del_names)) {
+        if (del_names[i] == nm) { return i }
+        i++
+    }
+    return -1
+}
+
+# Ключ сигнатуры "i32,str" в читаемый вид "i32, str".
+str del_key_pretty(str key) {
+    if (len(key) == 0) { return "" }
+    dyn str[] ps = str_split(key, ",")
+    str out = ""
+    i32 i = 0
+    while (i < len(ps)) {
+        if (i > 0) { out = out + ", " }
+        out = out + ps[i]
+        i++
+    }
+    return out
+}
+
+# VA325: сверить сигнатуру функции с делегатом.
+# marker — elem-метка переменной: "del:RET:NAME" у именованного делегата,
+# "del:RET" у лямбд (без имени — проверка неприменима, как и раньше).
+# fname — имя присваиваемой/вызываемой функции (без "@").
+# Проверка применяется только к именованным функциям с реестром параметров
+# (fn_p_*); лямбды и функции без реестра проходят как прежде.
+# Возвращает 1, если всё хорошо (или проверка неприменима), 0 — если ошибка
+# уже выведена через va_err.
+i32 check_del_fn_sig(str marker, str fname, str what, i32 show_got_ret) {
+    if (len(marker) < 5 || str_sub(marker, 0, 4) != "del:") { return 1 }
+    str dtail = str_sub(marker, 4, len(marker))
+    i32 dc = str_find(dtail, ":")
+    if (dc < 0) { return 1 }
+    str dnm = str_sub(dtail, dc + 1, len(dtail))
+    if (len(dnm) == 0) { return 1 }
+    i32 di = find_del_idx(dnm)
+    if (di < 0) { return 1 }
+    if (len(fname) > 4 && str_sub(fname, 0, 4) == "__la") { return 1 }
+    # Истинная сигнатура функции: у обычных функций — ovl-таблица (она
+    # заполняется один раз в 1-м проходе), т.к. плоский реестр fn_p_* копится
+    # из обоих проходов и fn_np_of для них завышен вдвое. Для функций вне ovl
+    # (extern, операторы, методы) — прямой реестр.
+    i32 p0 = -1
+    i32 np = 0
+    i32 onp = ovl_np_of(fname)
+    if (onp > 0) {
+        p0 = ovl_p0_of(fname)
+        np = onp
+    } else {
+        p0 = fn_p0_of(fname)
+        if (p0 < 0) { return 1 }
+        np = fn_np_of(fname)
+    }
+    dyn str[] gat = []
+    i32 gi = 0
+    while (gi < np) { push(gat, fn_p_ty[p0 + gi]); gi++ }
+    str msg = what + ": expected (" + del_key_pretty(del_keys[di]) + ") -> " + del_rets[di] + ", got (" + del_key_pretty(ovl_key(gat)) + ")"
+    if (show_got_ret == 1) { msg = msg + " -> " + find_fn_ret(fname) }
+    if (np != del_np[di]) {
+        va_err("VA325", msg)
+        return 0
+    }
+    dyn str[] pty = []
+    if (del_np[di] > 0) { pty = str_split(del_keys[di], ",") }
+    i32 j = 0
+    while (j < del_np[di]) {
+        if (ovl_arg_match(fn_p_ty[p0 + j], pty[j]) == 0) {
+            va_err("VA325", msg)
+            return 0
+        }
+        j++
+    }
+    # Тип возврата — часть сигнатуры: чужой ret ломает ABI так же,
+    # как чужие параметры.
+    if (find_fn_ret(fname) != del_rets[di]) {
+        va_err("VA325", msg)
+        return 0
+    }
+    return 1
+}
+
+# Разобрать заголовок атрибута (токены после "["): Ид (. Ид)* [ ( ... ) ].
+# Возвращает 1 и имя (части) в out_name, если стоим ровно на "]".
+i32 parse_attr_name(dyn str[] out_name) {
+    if (pk_kind(0) != 3) { return 0 }
+    push(out_name, pk_val(0))
+    tk_pos++
+    while (accept(".") == 1) {
+        if (pk_kind(0) != 3) { return 0 }
+        push(out_name, pk_val(0))
+        tk_pos++
+    }
+    if (accept("(") == 1) {
+        i32 pd = 1
+        while (pd > 0 && pk_kind(0) != 0) {
+            if (at("(") == 1) { pd++ }
+            if (at(")") == 1) { pd-- }
+            tk_pos++
+        }
+        if (pd != 0) { return 0 }
+    }
+    if (at("]") == 1) { return 1 }
+    return 0
+}
+
+# Пропустить блок атрибутов [...] с диагностикой: семантики у атрибутов нет,
+# поэтому синтаксически валидный — warning VA115, кривой — ошибка VA115.
+# Потребление токенов совпадает со старым немым skip: до первой "]" включительно.
+# diag=0 — тихий пропуск (1-й проход: атрибуты ещё раз встретятся во 2-м,
+# чтобы предупреждение было одно на атрибут), diag=1 — с диагностикой.
+void skip_attrs(i32 diag) {
+    while (at("[") == 1) {
+        tk_pos++
+        dyn str[] anm = []
+        i32 aok = parse_attr_name(anm)
+        if (pk_kind(0) == 0) {
+            if (diag == 1) { va_err("VA115", "malformed attribute: missing ]") }
+            return
+        }
+        if (aok == 1) {
+            str nm = ""
+            i32 qi = 0
+            while (qi < len(anm)) {
+                if (qi > 0) { nm = nm + "." }
+                nm = nm + anm[qi]
+                qi++
+            }
+            if (diag == 1) { va_warn("VA115", "attribute ignored: " + nm) }
+        } else {
+            if (diag == 1) { va_err("VA115", "malformed attribute") }
+        }
+        while (at("]") == 0 && pk_kind(0) != 0) { tk_pos++ }
+        accept("]")
+    }
+}
+
 i32 is_in_list(dyn str[] arr, str val) {
     i32 i = 0
     while (i < len(arr)) {
@@ -483,20 +633,44 @@ i32 va_line() {
     return ln
 }
 
+# Локация для диагностики: "файл:строка", а без имени файла — прежний
+# формат "line N" (драйверные коды без лексического потока).
+str va_loc(i32 ln) {
+    if (ln < 1) { ln = va_line() }
+    if (len(cur_src_file) > 0) { return cur_src_file + ":" + str_from_i64(ln) }
+    return "line " + str_from_i64(ln)
+}
+
 void va_err(str code, str msg) {
     parse_errs++
-    print(code + ": " + msg + " at line " + str_from_i64(va_line()))
+    print(code + ": " + msg + " at " + va_loc(0))
 }
 
 void va_err_ln(str code, str msg, i32 ln) {
     parse_errs++
-    if (ln < 1) { ln = va_line() }
-    print(code + ": " + msg + " at line " + str_from_i64(ln))
+    print(code + ": " + msg + " at " + va_loc(ln))
 }
 
 void va_err_no_line(str code, str msg) {
     parse_errs++
     print(code + ": " + msg)
+}
+
+# Предупреждение с явной локацией (когда к моменту печати парсер уже
+# ушёл с интересующей строки, как у Thread в 03_expr).
+
+# Предупреждения: не растят parse_errs, считаются и выводятся сводкой
+# "N warning(s)" в конце compile_file.
+global i32 warn_count = 0
+
+void va_warn(str code, str msg) {
+    warn_count++
+    print("warning " + code + ": " + msg + " at " + va_loc(0))
+}
+
+void va_warn_ln(str code, str msg, i32 ln) {
+    warn_count++
+    print("warning " + code + ": " + msg + " at " + va_loc(ln))
 }
 
 i32 va_is_ptr_like(str t) {
@@ -716,6 +890,17 @@ str get_base(str path) {
         i--
     }
     return str_sub(path, slash + 1, dot)
+}
+
+# Имя файла с расширением (последний сегмент пути) — для диагностики
+# вида "lab.lang:12"; get_base отбрасывает расширение.
+str file_name_of(str path) {
+    i64 i = len(path) - 1
+    while (i >= 0) {
+        if (path[i] == 47) { return str_sub(path, i + 1, len(path)) }
+        i--
+    }
+    return path
 }
 
 str get_dir(str path) {

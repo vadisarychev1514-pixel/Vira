@@ -1,0 +1,32 @@
+# D6 P5: dict_keys(Dict<K,V>) -> dyn str[] в порядке первых вставок.
+# Пустой словарь и NULL-словарь (поле свежего объекта) дают пустой массив.
+
+class Cnt {
+    Dict<str, i32> counts;
+
+    void add(str k) { counts[k] = 1 }
+}
+
+int main() {
+    Dict<str, i32> d = new Dict<str, i32>()
+    d["alpha"] = 1
+    d["beta"] = 2
+    d["gamma"] = 3
+    dyn str[] ks = dict_keys(d)
+    print(len(ks))
+    i64 i = 0
+    while (i < len(ks)) {
+        print(ks[i] + "=" + str_from_i64(d[ks[i]]))
+        i++
+    }
+    Dict<str, i32> empty = new Dict<str, i32>()
+    print("empty:" + str_from_i64(len(dict_keys(empty))))
+    Cnt c = new Cnt()
+    c.add("x")
+    dyn str[] nk = dict_keys(c.counts)
+    print("field:" + nk[0])
+    Cnt fresh = new Cnt()
+    print("null-keys:" + str_from_i64(len(dict_keys(fresh.counts))))
+    print("null-read:" + str_from_i64(fresh.counts["zzz"]))
+    return 0
+}
