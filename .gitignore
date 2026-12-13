@@ -4,6 +4,7 @@ langc
 lang_new
 lang19_static
 ct
+examples/hello
 bin/
 build/
 *.o
