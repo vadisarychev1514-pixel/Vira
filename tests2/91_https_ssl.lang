@@ -1,0 +1,41 @@
+# 91: HTTPS без libssl — RuntimeError: VA421 HttpsTlsUnavailable, exit 1
+# (раньше — тихий пустой ответ и exit 0). connect идёт раньше TLS-проверки,
+# поэтому негативный прогон держит локальный TCP-слушатель.
+
+int main() {
+    # Свежесобранный компилятор важнее bootstrap: ./langc собирается из
+    # текущих исходников (в CI — шаг selfbuild), ./lang — fallback.
+    str lang = ""
+    if (len(file_read("langc")) > 0) { lang = "./langc" }
+    if (len(lang) == 0 && len(file_read("lang")) > 0) { lang = "./lang" }
+    if (len(lang) == 0) { print("no lang binary"); return 1 }
+
+    str td = "tests2/.vira_test2_tmp/t91"
+    sys_exec("mkdir -p " + td + "/fake")
+
+    str prog = "int main() {\n"
+    prog = prog + "    str r = http_get(\"https://127.0.0.1:44191/x\")\n"
+    prog = prog + "    print(len(r))\n"
+    prog = prog + "    return 0\n"
+    prog = prog + "}\n"
+    file_write(td + "/tls.lang", prog)
+
+    i32 brc = sys_exec(lang + " build " + td + "/tls.lang -o " + td + "/tls.bin > " + td + "/tls.log 2>&1")
+    if (brc != 0) { print("FAIL: tls prog build"); print(file_read(td + "/tls.log")); return 1 }
+
+    # слушатель, чтобы connect внутри жертвы прошёл: TLS-проверка будет после него
+    i32 lfd = tcp_listen(44191)
+    if (lfd < 0) { print("FAIL: listener port busy"); return 1 }
+
+    # фейковый libssl: пустые файлы — dlopen отказывает
+    sys_exec(": > " + td + "/fake/libssl.so.3 && : > " + td + "/fake/libssl.so")
+
+    i32 rrc = sys_exec("env LD_LIBRARY_PATH=" + td + "/fake " + td + "/tls.bin > " + td + "/tls.out 2> " + td + "/tls.err")
+    if (rrc == 0) { print("FAIL: silent success without libssl"); return 1 }
+    str err = file_read(td + "/tls.err")
+    if (str_find(err, "VA421") < 0) { print("FAIL: no VA421"); print(err); return 1 }
+    if (str_find(err, "HttpsTlsUnavailable") < 0) { print("FAIL: no HttpsTlsUnavailable"); return 1 }
+    print("VA421 ok")
+    tcp_close(lfd)
+    return 0
+}

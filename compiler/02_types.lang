@@ -416,7 +416,10 @@ str parse_ty_str(dyn str[] out_elem) {
     }
     str dret = find_del_ret(b)
     if (dret != "") {
-        push(out_elem, "del:" + dret)
+        # Имя делегата в метке (del:RET:NAME) нужно VA325: по нему находится
+        # сигнатура del_keys/del_np. Лямбды (другие места) кладут del:RET
+        # без имени — проверка сигнатуры для них неприменима.
+        push(out_elem, "del:" + dret + ":" + b)
         return lty
     }
     push(out_elem, "")

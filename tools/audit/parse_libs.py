@@ -31,6 +31,14 @@ def parse_params(s):
             res.append((p, "?"))
     return res
 
+def canon_ret(ret):
+    # канонизация dyn-возвратов: 'dyni64[]' -> 'dyn i64[]'
+    # (слепое удаление пробелов склеивало слово с элементом)
+    dm = re.match(r'^dyn(\w+)\[\]$', ret)
+    if dm:
+        return f"dyn {dm.group(1)}[]"
+    return ret
+
 def parse_file(path):
     lines = open(path, encoding="utf-8").read().split("\n")
     fns = []
@@ -42,7 +50,7 @@ def parse_file(path):
         if cur and ln and not ln[0].isspace() and ln[0] != "#" and "(" in ln:
             m = SIG.match(ln.rstrip())
             if m:
-                ret = m.group(1).replace(" ", "")
+                ret = canon_ret(m.group(1).replace(" ", ""))
                 nm = m.group(2)
                 params = parse_params(m.group(3))
                 fns.append({"name": nm, "ret": ret, "params": params,

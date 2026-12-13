@@ -1,0 +1,112 @@
+# 06_text_stats.lang — обработка текста: разбор журнала обращений.
+# Формат строки: "IP METHOD PATH STATUS BYTES" (5 полей, BYTES — целое).
+# Запуск: ./06_text_stats [logfile]   — без файла берётся встроенный демо-лог.
+# Печатает сводку (коды ответов, байты, топ путей) и сверяет её с контрольными числами.
+#
+# Замечание к реализации: Dict<str, i32> работает как ЛОКАЛЬНАЯ переменная, но
+# индекс-присваивание на ПОЛЕ КЛАССА падает SEGFAULT (см. отчёт D6, репро probe_b1);
+# поэтому счётчики здесь — локальные, а не методы класса-обёртки.
+
+str strip_punct(str w) {
+    str t = str_trim(w)
+    while (len(t) > 0) {
+        str first = str_sub(t, 0, 1)
+        str last = str_sub(t, len(t) - 1, len(t))
+        if (!str_is_alpha(first)) { t = str_sub(t, 1, len(t)) }
+        elif (!str_is_alpha(last)) { t = str_sub(t, 0, len(t) - 1) }
+        else { break }
+    }
+    return t
+}
+
+bool is_valid_int(str s) {
+    str t = str_trim(s)
+    if (len(t) == 0) { return false }
+    i64 start = 0
+    if (t[0] == 45 || t[0] == 43) { start = 1 }
+    if (start >= len(t)) { return false }
+    return str_is_digit(str_sub(t, start, len(t)))
+}
+
+i32 main(i32 argc, str* argv) {
+    str src = ""
+    if (argc > 1) { src = file_read(argv[1]) }
+    if (len(src) == 0) {
+        # Встроенный демо-лог: 7 строк, 6 валидных, 1 битая.
+        src = "10.0.0.5 GET /api/fact 200 512\n"
+        src = src + "10.0.0.5 GET /health 200 15\n"
+        src = src + "10.0.0.9 POST /api/fact 405 0\n"
+        src = src + "10.0.0.7 GET /api/fact 200 512\n"
+        src = src + "10.0.0.7 GET /nope 404 118\n"
+        src = src + "10.0.0.5 GET /health 200 15\n"
+        src = src + "broken line without fields\n"
+    }
+
+    # Счётчики: Dict<str, i32> для чтения по ключу + параллельные массивы
+    # с порядком первых вставок (итерации по ключам словаря нет).
+    Dict<str, i32> st_count = new Dict<str, i32>()
+    dyn str[] st_order = []
+    Dict<str, i32> p_count = new Dict<str, i32>()
+    dyn str[] p_order = []
+    ptr sb = strbuf_new()
+
+    dyn str[] lines = str_split(src, "\n")
+    i64 ok_lines = 0
+    i64 skipped = 0
+    i64 total_bytes = 0
+
+    for i in range(len(lines)) {
+        str ln = str_trim(lines[i])
+        if (len(ln) == 0) { cont }
+        dyn str[] f = str_split(ln, " ")
+        if (len(f) != 5 || !is_valid_int(f[3]) || !is_valid_int(f[4])) {
+            skipped++
+            strbuf_append(sb, $"skip: {ln}\n")
+            cont
+        }
+        ok_lines++
+        str code = f[3]
+        str path = f[2]
+        if (st_count[code] == 0) { push(st_order, code) }
+        st_count[code] = st_count[code] + 1
+        if (p_count[path] == 0) { push(p_order, path) }
+        p_count[path] = p_count[path] + 1
+        total_bytes += str_to_i(f[4])
+    }
+
+    # Сводка по кодам ответов (в порядке первых вставок).
+    print($"parsed lines: {ok_lines}, bytes total: {total_bytes}")
+    for k in range(len(st_order)) {
+        str code = st_order[k]
+        print($"  status {code}: {st_count[code]}")
+    }
+
+    # Топ-2 пути: сортировка выбором по счётчику.
+    i64 show = len(p_order)
+    if (show > 2) { show = 2 }
+    dyn i32[] used = []
+    resize(used, len(p_order))
+    for k in range(len(used)) { used[k] = 0 }
+    for r in range(show) {
+        i64 best = -1
+        for m in range(len(p_order)) {
+            if (used[m] == 1) { cont }
+            if (best < 0 || p_count[p_order[m]] > p_count[p_order[best]]) { best = m }
+        }
+        if (best < 0) { break }
+        used[best] = 1
+        print($"  top path {r + 1}: {p_order[best]} x{p_count[p_order[best]]}")
+    }
+
+    print($"skipped lines: {skipped}")
+
+    # Самопроверка по встроенному логу: 6 валидных, байт 512+15+0+512+118+15 = 1172,
+    # статус 200 — 4 раза, 405/404 — по 1; пути /api/fact x3 (включая POST), /health x2; пропущено 1.
+    if (ok_lines != 6) { return 1 }
+    if (total_bytes != 1172) { return 2 }
+    if (st_count["200"] != 4 || st_count["405"] != 1 || st_count["404"] != 1) { return 3 }
+    if (p_count["/api/fact"] != 3 || p_count["/health"] != 2) { return 4 }
+    if (skipped != 1) { return 5 }
+    print("self-check ok")
+    return 0
+}

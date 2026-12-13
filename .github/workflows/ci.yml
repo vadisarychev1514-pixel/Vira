@@ -1,0 +1,136 @@
+name: CI
+
+# Сборка компилятора бутстрап-бинарем и тесты на каждый PR (спека OD-2, D4).
+# Канонический путь сборки langc — selfbuild.sh: объектник генерирует драйвер
+# (--emit-obj), линковка вручную clang++ + LLVM 19 + статик-архивы LLD.
+on:
+  push:
+    branches: [LANG]
+    tags: ['v*']
+  pull_request:
+    # LANG — после merge релизной ветки; release/** — PRы волн OD-2
+    # (workflow из merge-рефа запускается и на PR, добавляющем этот файл).
+    branches: [LANG, 'release/**']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    # Пин 24.04: glibc 2.39, llvm-19/lld-19 в архиве; ubuntu-latest = 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LLVM 19 toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            llvm-19-dev lld-19 liblld-19 liblld-19-dev clang-19
+
+      - name: Fetch bootstrap lang binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Пин seed-релиза; для смены задай repo variable BOOTSTRAP_TAG.
+          BOOTSTRAP_TAG: ${{ vars.BOOTSTRAP_TAG || 'v0.2.0' }}
+        run: |
+          mkdir -p /tmp/bootstrap
+          gh release download "$BOOTSTRAP_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern 'vira-lang-*-linux-x86_64.tar.gz' \
+            --dir /tmp/bootstrap --clobber
+          tar -xzf /tmp/bootstrap/vira-lang-*.tar.gz -C /tmp/bootstrap
+          cp /tmp/bootstrap/lang . && chmod +x lang
+          ./lang --version
+
+      - name: Build self-hosted compiler (langc)
+        env:
+          CXX_LINKER: clang++-19
+        run: bash selfbuild.sh /usr/lib/llvm-19
+
+      - name: Run test suites (self-built compiler)
+        # Сьюты гоняем через свежесобранный langc: тестовая обвязка собирает
+        # каждый тест самим компилятором-драйвером (self_bin), а bootstrap
+        # бинарь старее тестов 79-86 (синтаксис модульных импортов).
+        run: |
+          ./langc test
+          ./langc test2
+
+      - name: Self-host check (object files must match byte-for-byte)
+        run: |
+          set -e
+          ./lang build compiler/langc.lang --emit-obj
+          mv langc.o langc.o.bootstrap
+          ./langc build compiler/langc.lang --emit-obj
+          mv langc.o langc.o.selfhost
+          # Детерминизм компилятора: два прогона langc дают байт-идентичный
+          # объектник. Bootstrap-объектник — дымовая проверка сборки: семя
+          # может отставать от текущего вывода компилятора (шаблон рантайма
+          # эмитится драйвером в программу, поэтому правка шаблона меняет
+          # вывод до обновления семени), байт-сравнение — только langc-vs-langc.
+          ./langc build compiler/langc.lang --emit-obj
+          mv langc.o langc.o.selfhost2
+          sha256sum langc.o.bootstrap langc.o.selfhost langc.o.selfhost2
+          cmp langc.o.selfhost langc.o.selfhost2
+          echo "selfhost OK: два объектника, собранные langc, идентичны"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LLVM 19 toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            llvm-19-dev lld-19 liblld-19 liblld-19-dev clang-19
+
+      - name: Fetch bootstrap lang binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BOOTSTRAP_TAG: ${{ vars.BOOTSTRAP_TAG || 'v0.2.0' }}
+        run: |
+          mkdir -p /tmp/bootstrap
+          gh release download "$BOOTSTRAP_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern 'vira-lang-*-linux-x86_64.tar.gz' \
+            --dir /tmp/bootstrap --clobber
+          tar -xzf /tmp/bootstrap/vira-lang-*.tar.gz -C /tmp/bootstrap
+          cp /tmp/bootstrap/lang . && chmod +x lang
+          ./lang --version
+
+      - name: Build langc
+        env:
+          CXX_LINKER: clang++-19
+        run: bash selfbuild.sh /usr/lib/llvm-19
+
+      - name: Package (lang + runtime/ + std/ + README + SHA256SUMS)
+        run: |
+          mkdir -p pkg/runtime pkg/std
+          cp langc pkg/lang
+          cp -r runtime/. pkg/runtime/
+          cp -r std/. pkg/std/
+          cp README.md pkg/
+          tar -czf "vira-lang-${GITHUB_REF_NAME#v}-linux-x86_64.tar.gz" -C pkg .
+          sha256sum "vira-lang-${GITHUB_REF_NAME#v}-linux-x86_64.tar.gz" > SHA256SUMS
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "vira-lang-${GITHUB_REF_NAME#v}-linux-x86_64.tar.gz" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --verify-tag --generate-notes \
+            --title "Vira ${GITHUB_REF_NAME#v}"

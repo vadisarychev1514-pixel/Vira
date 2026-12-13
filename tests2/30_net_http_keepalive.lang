@@ -20,7 +20,7 @@ void serve_worker() {
 int main() {
     Thread t = Thread(serve_worker)
     t.start()
-    while (g_up == 0) { }
+    while (g_up == 0) { wait(1) }
 
     i32 fd = tcp_connect("127.0.0.1", 19652)
     if (fd < 0) { return 1 }

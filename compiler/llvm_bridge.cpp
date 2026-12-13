@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
+#include <unistd.h>
 #include <mutex>
 #include <string>
 #include <sys/stat.h>
@@ -638,7 +639,11 @@ extern "C" int lang_compile_ir(const char *ir_text, const char *out_path,
     }
   }
 
-  std::string obj_path = emit_obj_only ? std::string(out_path) : (std::string(out_path) + ".o");
+  // PID-суффикс: у параллельных сборок не должно быть общего <out>.o —
+  // иначе один процесс удаляет объектник до того, как другой слинкует
+  // ("cannot open ... .bin.o").
+  std::string obj_path = emit_obj_only ? std::string(out_path)
+                                       : (std::string(out_path) + "." + std::to_string(getpid()) + ".o");
   if (LLVMTargetMachineEmitToFile(tm, mod, const_cast<char *>(obj_path.c_str()),
                                   LLVMObjectFile, &err) != 0) {
     std::fprintf(stderr, "VA408: LLVM emit error: %s\n", err ? err : "unknown");
@@ -655,8 +660,18 @@ extern "C" int lang_compile_ir(const char *ir_text, const char *out_path,
 
   if (emit_obj_only) return 0;
 
-  bool ok = link_elf(obj_path, out_path, triple, extra_libs);
-  if (!ok) { std::fprintf(stderr, "VA408: link failed\n"); }
+  // Линкуем во временное имя и переименовываем атомарно: параллельная
+  // сборка не должна увидеть недописанный <out>.
+  std::string tmp_out = std::string(out_path) + ".tmp." + std::to_string(getpid());
+  bool ok = link_elf(obj_path, tmp_out, triple, extra_libs);
+  if (ok && std::rename(tmp_out.c_str(), out_path) != 0) {
+    std::fprintf(stderr, "VA408: rename %s -> %s failed\n", tmp_out.c_str(), out_path);
+    ok = false;
+  }
+  if (!ok) {
+    std::fprintf(stderr, "VA408: link failed\n");
+    std::remove(tmp_out.c_str());
+  }
   std::remove(obj_path.c_str());
   return ok ? 0 : 1;
 }
