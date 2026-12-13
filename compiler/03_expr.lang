@@ -3115,7 +3115,18 @@ str gen_primary() {
                 expect(")")
                 cfn = ovl_resolve(v, atys)
             }
-            if (find_fn_exists(cfn) == 0) { va_err("VA202", "undefined function " + v) }
+            if (find_fn_exists(cfn) == 0) {
+                # Подсказка при строгом импорте: функция есть в прелюдии, но её
+                # библиотека не импортирована — подскажем import.
+                str hint = ""
+                i64 pi = pl_find(v)
+                if (pi >= 0 && g_strict_import == 1 && pl_lib_imported(g_lib_of[pi]) == 0) {
+                    str hlib = g_lib_of[pi]
+                    if (str_ends(hlib, ".lang")) { hlib = str_sub(hlib, 0, len(hlib) - 5) }
+                    hint = " (возможно, нужен import " + hlib + ";)"
+                }
+                va_err("VA202", "undefined function " + v + hint)
+            }
             str rt = ovl_ret_of(cfn)
             if (rt == "void") {
                 emit("  call void @" + cfn + "(" + args + ")")
