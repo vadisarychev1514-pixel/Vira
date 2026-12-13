@@ -3306,16 +3306,32 @@ str gen_primary() {
                 tk_pos++
                 str idx = gen_expr()
                 expect("]")
+                # NULL-словарь (поле свежего объекта) читается как пустой —
+                # значение по умолчанию, без SEGFAULT. Как в ветке внешнего
+                # чтения obj.field[key] в 04_ops. D6 P2.
+                str dslot = fresh_tmp(); emit("  %" + dslot + " = alloca i64")
                 str hdr = fresh_tmp()
                 emit("  %" + hdr + " = load ptr, ptr " + get_var_ptr_ref(v))
+                str dzn = fresh_tmp(); emit("  %" + dzn + " = icmp eq ptr %" + hdr + ", null")
+                str dgl = fresh_lbl("dgl"); str dgc = fresh_lbl("dgc"); str dgm = fresh_lbl("dgm")
+                emit("  br i1 %" + dzn + ", label %" + dgl + ", label %" + dgc)
+                emit(dgl + ":")
+                emit("  store i64 0, ptr %" + dslot)
+                emit("  br label %" + dgm)
+                emit(dgc + ":")
                 str lv = fresh_tmp()
                 emit("  %" + lv + " = call i64 @__dict_get(ptr %" + hdr + ", ptr " + res_val(idx) + ")")
+                emit("  store i64 %" + lv + ", ptr %" + dslot)
+                emit("  br label %" + dgm)
+                emit(dgm + ":")
+                str drv = fresh_tmp()
+                emit("  %" + drv + " = load i64, ptr %" + dslot)
                 if (ety == "__dict_s") {
                     str sp = fresh_tmp()
-                    emit("  %" + sp + " = inttoptr i64 %" + lv + " to ptr")
+                    emit("  %" + sp + " = inttoptr i64 %" + drv + " to ptr")
                     return "i8*:%" + sp
                 }
-                return "i64:%" + lv
+                return "i64:%" + drv
             }
             if (vt0 == "ptr" && ety != "") {
                 tk_pos++
