@@ -1,0 +1,13 @@
+[
+  {"fn": "f_circle_area", "args": [2.0], "expected": "12.566370614359172"},
+  {"fn": "f_circle_area", "args": [1.0], "expected": "3.1415926535897931"},
+  {"fn": "f_sphere_volume", "args": [1.5], "expected": "14.137166941154069"},
+  {"fn": "f_celsius_to_kelvin_d", "args": [37.0], "expected": "310.14999999999998"},
+  {"fn": "f_deg_to_rad_d", "args": [180.0], "expected": "3.1415926535897931"},
+  {"fn": "f_rad_to_deg_d", "args": [3.141592653589793], "expected": "180"},
+  {"fn": "f_lerp_d", "args": [2.0, 4.0, 0.5], "expected": "3"},
+  {"fn": "f_sigmoid", "args": [0.0], "expected": "0.5"},
+  {"fn": "f_sigmoid", "args": [2.0], "expected": "0.88079707797788231"},
+  {"fn": "f_frac_part_d", "args": [3.75], "expected": "0.75"},
+  {"fn": "f_dist", "args": [0.0, 0.0, 3.0, 4.0], "expected": "5"}
+]

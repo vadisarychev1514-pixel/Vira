@@ -1,0 +1,5 @@
+[
+  {"fn": "str_utf8_from_bytes_i64", "args": [[208, 159]], "expected": "d09f"},
+  {"fn": "str_utf8_from_bytes_i64", "args": [[104, 105]], "expected": "6869"},
+  {"fn": "str_utf8_from_bytes_i64", "args": [[208, 159, 209, 128, 208, 184, 208, 178, 208, 181, 209, 130]], "expected": "d09fd180d0b8d0b2d0b5d182"}
+]

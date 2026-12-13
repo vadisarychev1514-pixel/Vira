@@ -350,6 +350,7 @@ fn("str_hex_encode", "str str_hex_encode(str s)", """
     i64 i = 0
     while (i < len(s)) {
         i32 c = s[i]
+        if (c < 0) { c += 256 }
         r = r + chr(hexd[c / 16]) + chr(hexd[c % 16])
         i++
     }
@@ -875,10 +876,10 @@ fn("gray_encode_i64", "i64 gray_encode_i64(i64 x)", """
 """)
 fn("gray_decode_i64", "i64 gray_decode_i64(i64 g)", """
     i64 x = g
-    i64 s = g >> 1
+    i64 s = g >>> 1
     while (s != 0) {
         x ^= s
-        s >>= 1
+        s = s >>> 1
     }
     return x
 """)

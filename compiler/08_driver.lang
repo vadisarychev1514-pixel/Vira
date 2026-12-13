@@ -355,7 +355,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         if (len(cur_src_dir) == 0) { cdir0 = ".vira_cache" }
         i64 fh = -3750763034362895579
         fh = hash64_more(fh, src)
-        fh = hash64_more(fh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=58|")
+        fh = hash64_more(fh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=60|")
         fh = hash64_more(fh, read_rt("net_runtime.ll"))
         fh = hash64_more(fh, "|")
         fh = hash64_more(fh, read_rt("sd_runtime.ll"))
@@ -407,7 +407,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     # cv: бампить при изменениях header-шаблонов драйвера (epoll/net) и рантаймов
     i64 hh = -3750763034362895579
     hh = hash64_more(hh, prep_src)
-    hh = hash64_more(hh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=58|")
+    hh = hash64_more(hh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=60|")
     hh = hash64_more(hh, read_rt("net_runtime.ll"))
     hh = hash64_more(hh, "|")
     hh = hash64_more(hh, read_rt("sd_runtime.ll"))
@@ -559,6 +559,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     push(hparts2, "@.str_empty = private unnamed_addr constant [1 x i8] c\"\\00\"\n")
     push(hparts2, "@.fmt_g = private unnamed_addr constant [3 x i8] c\"%g\\00\"\n")
     push(hparts2, "@.fmt_g_sp = private unnamed_addr constant [4 x i8] c\"%g \\00\"\n")
+    push(hparts2, "@.fmt_g17 = private unnamed_addr constant [6 x i8] c\"%.17g\\00\"\n")
     push(hparts2, "@.str_true = private unnamed_addr constant [5 x i8] c\"true\\00\"\n")
     push(hparts2, "@.str_false = private unnamed_addr constant [6 x i8] c\"false\\00\"\n")
     push(hparts2, "@.str_ty_int = private unnamed_addr constant [4 x i8] c\"int\\00\"\n")
@@ -728,7 +729,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         rt = rt + "define internal ptr @__str_from_i64(i64 %n) {\n  %buf = call ptr @__arena_alloc(i64 32)\n  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %buf, i64 32, ptr @.sc_lld, i64 %n)\n  ret ptr %buf\n}\n"
     }
     if (need_dyn == 1 || str_find(body, "@__str_from_f64") >= 0) {
-        rt = rt + "define internal ptr @__str_from_f64(double %v) {\n  %buf = call ptr @__arena_alloc(i64 48)\n  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %buf, i64 48, ptr @.fmt_g, double %v)\n  ret ptr %buf\n}\n"
+        rt = rt + "define internal ptr @__str_from_f64(double %v) {\n  %buf = call ptr @__arena_alloc(i64 48)\n  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %buf, i64 48, ptr @.fmt_g17, double %v)\n  ret ptr %buf\n}\n"
     }
     if (str_find(body, "@__file_read") >= 0) {
         rt = rt + "define internal ptr @__file_read(ptr %path) {\n  %f = call ptr @fopen(ptr %path, ptr @.fr_rb)\n  %nu = icmp eq ptr %f, null\n  br i1 %nu, label %fail, label %ok\nfail:\n  ret ptr @.str_empty\nok:\n  call i32 @fseek(ptr %f, i64 0, i32 2)\n  %sz = call i64 @ftell(ptr %f)\n  call i32 @fseek(ptr %f, i64 0, i32 0)\n  %sz1 = add i64 %sz, 1\n  %buf = call ptr @malloc(i64 %sz1)\n  call i64 @fread(ptr %buf, i64 1, i64 %sz, ptr %f)\n  %ep = getelementptr inbounds i8, ptr %buf, i64 %sz\n  store i8 0, ptr %ep\n  call i32 @fclose(ptr %f)\n  ret ptr %buf\n}\n"

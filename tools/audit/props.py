@@ -14,7 +14,7 @@ Properties (pure functions, no global state):
 """
 import sys, json, os
 
-D = "/tmp/audit_sweep"
+D = os.environ.get("AUDIT_DIR", "/tmp/audit_sweep")
 ALLOWED_EXC = {"DivisionByZero", "ShiftOutOfRange", "IndexOutOfBounds"}
 
 def parse(lib):
@@ -42,7 +42,7 @@ def as_int_list(s):
         return None
 
 def main():
-    libs = sys.argv[1:] or [l[:-8] for l in os.listdir(D) if l.endswith(".va.recs.json")]
+    libs = sys.argv[1:] or [l[:-13] for l in os.listdir(D) if l.endswith(".va.recs.json")]
     for lib in libs:
         recs, res = parse(lib)
         bad = []
@@ -74,6 +74,31 @@ def main():
                     inp = r["args"][0] if r["args"] else None
                     if lst is None or not isinstance(inp, list):
                         continue
+                    # Двух-аргументные merge/union/intersect/difference: порядок
+                    # и дубликаты — семантика функции (тир A сверяет точно);
+                    # здесь проверяем только подмножество входов.
+                    if len(r["args"]) == 2 and isinstance(r["args"][1], list):
+                        if not set(lst) <= set(inp) | set(r["args"][1]):
+                            bad.append(("P3-notsubset", fn, r["args"], lst))
+                        continue
+                    if fn.endswith("_insert_sorted_copy") and len(r["args"]) == 2:
+                        # Вставка значения в отсортированную копию: мультимножество
+                        # вход + значение; sortedness — только для отсортированного
+                        # входа (вход не обязан быть отсортированным).
+                        try:
+                            bnum = int(r["args"][1])
+                        except Exception:
+                            continue
+                        if sorted(lst) != sorted(inp + [bnum]):
+                            bad.append(("P3-insert", fn, r["args"], lst))
+                        elif sorted(inp) == inp and sorted(lst) != lst:
+                            bad.append(("P3-insert", fn, r["args"], lst))
+                        continue
+                    if "_sorted_by_abs" in fn:
+                        # Сортировка по |x|: перестановка входа, ключ не убывает.
+                        if sorted(lst) != sorted(inp) or lst != sorted(lst, key=abs):
+                            bad.append(("P3-abs", fn, inp, lst))
+                        continue
                     if sorted(lst) != lst and "desc" not in fn:
                         bad.append(("P3-notsorted", fn, inp, lst))
                     if sorted(lst) != sorted(inp):
@@ -91,13 +116,32 @@ def main():
                     inp = r["args"][0] if r["args"] else None
                     if not isinstance(inp, list) or not isinstance(v, str):
                         continue
+                    # Не «простая сумма»: суммы по диапазону/окну/лиму (есть
+                    # доп. аргументы), Кадане и олимпийский трим — их тир A
+                    # сверяет точно.
+                    if len(r["args"]) != 1 or fn.endswith(("_subarray_sum", "_trimmed_sum")):
+                        continue
                     try:
                         iv = int(v)
                     except Exception:
                         continue
                     if iv != sum(inp):
                         bad.append(("P5-sum", fn, inp, iv, sum(inp)))
+            if fn.endswith(("_index_min", "_index_max")):
+                # *_index_* возвращают ИНДЕКС экстремума — проверяем по месту.
+                for r, v in outs:
+                    inp = r["args"][0] if r["args"] else None
+                    if not isinstance(inp, list) or not isinstance(v, str) or not v.lstrip("-").isdigit():
+                        continue
+                    iv = int(v)
+                    if not inp:
+                        continue
+                    want = min(inp) if fn.endswith("_index_min") else max(inp)
+                    if not (0 <= iv < len(inp)) or inp[iv] != want:
+                        bad.append(("P6-index", fn, inp, iv, want))
             if fn.endswith("_min") or fn.endswith("_max"):
+                if fn.endswith(("_index_min", "_index_max", "_second_min", "_second_max")):
+                    continue
                 for r, v in outs:
                     inp = r["args"][0] if r["args"] else None
                     if not isinstance(inp, list) or not isinstance(v, str) or not v.lstrip("-").isdigit():
