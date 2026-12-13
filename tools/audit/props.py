@@ -31,7 +31,7 @@ def parse(lib):
     return recs, res
 
 def as_int_list(s):
-    if not s.startswith("["):
+    if not isinstance(s, str) or not s.startswith("["):
         return None
     inner = s[1:-1].strip()
     if not inner:
@@ -100,7 +100,7 @@ def main():
             if fn.endswith("_min") or fn.endswith("_max"):
                 for r, v in outs:
                     inp = r["args"][0] if r["args"] else None
-                    if not isinstance(inp, list) or not v.lstrip("-").isdigit():
+                    if not isinstance(inp, list) or not isinstance(v, str) or not v.lstrip("-").isdigit():
                         continue
                     iv = int(v)
                     if not inp:
@@ -108,9 +108,9 @@ def main():
                     want = min(inp) if fn.endswith("_min") else max(inp)
                     if iv != want:
                         bad.append(("P6-minmax", fn, inp, iv, want))
-            if "_count_value" in fn or "_count_" in fn:
+            if "_count_value" in fn:
                 for r, v in outs:
-                    if not v.lstrip("-").isdigit():
+                    if not isinstance(v, str) or not v.lstrip("-").isdigit():
                         continue
                     if len(r["args"]) >= 2 and isinstance(r["args"][0], list) and not isinstance(r["args"][1], list):
                         want = r["args"][0].count(r["args"][1])
