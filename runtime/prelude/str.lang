@@ -415,6 +415,7 @@ str str_hex_encode(str s) {
     i64 i = 0
     while (i < len(s)) {
         i32 c = s[i]
+        if (c < 0) { c += 256 }
         r = r + chr(hexd[c / 16]) + chr(hexd[c % 16])
         i++
     }
