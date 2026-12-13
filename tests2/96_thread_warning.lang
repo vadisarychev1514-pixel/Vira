@@ -1,0 +1,37 @@
+# D6 P4: предупреждение Thread — человекочитаемое, с номером строки,
+# и НЕ срабатывает на именованной функции (корректный основной случай).
+
+str build_log(str tag, str src) {
+    # Уникальное имя исходника: кэш сборки хранится рядом с исходником и при
+    # попадании отдаёт бинарь БЕЗ диагностики на stderr — а тестируем здесь
+    # именно предупреждение. Нонc из now_ms гарантирует холодную компиляцию.
+    str sp = "/tmp/va96_" + tag + "_" + str_from_i64(now_ms()) + ".va"
+    str bp = "/tmp/va96_" + tag + ".bin"
+    str op = "/tmp/va96_" + tag + ".out"
+    file_write(sp, src)
+    str bin = "./langc"
+    if (len(file_read(bin)) == 0) { bin = "./lang" }
+    sys_exec("\"" + bin + "\" build \"" + sp + "\" -o \"" + bp + "\" > \"" + op + "\" 2>&1")
+    str out = file_read(op)
+    remove_file(sp)
+    remove_file(bp)
+    remove_file(op)
+    return out
+}
+
+i64 found(str log, str what) {
+    if (str_find(log, what) >= 0) { return 1 }
+    return 0
+}
+
+int main() {
+    # именованная функция — предупреждения быть не должно
+    str ok_log = build_log("ok", "void worker() {\n}\n\nint main() {\n    Thread t = Thread(worker)\n    return 0\n}\n")
+    print("named-fn-warn:" + str_from_i64(found(ok_log, "VA116")))
+    # строковая переменная — предупреждение с кодом, строкой и подсказкой
+    str bad_log = build_log("bad", "int main() {\n    str s = \"x\"\n    Thread t = Thread(s)\n    return 0\n}\n")
+    print("ptr-warn:" + str_from_i64(found(bad_log, "VA116")))
+    print("ptr-hint:" + str_from_i64(found(bad_log, "must be a named function")))
+    print("ptr-line:" + str_from_i64(found(bad_log, ".va:3")))
+    return 0
+}

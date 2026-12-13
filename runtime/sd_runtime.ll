@@ -5124,3 +5124,41 @@ next:
 done:
   ret void
 }
+
+; D6 P5: ключи словаря в порядке первых вставок -> dyn-массив строк
+; (заголовок %__DynArr: data, len, cap, флаг=1 malloc). NULL-словарь
+; (неинициализированное поле) читается как пустой массив.
+define dso_local noalias noundef ptr @__dict_keys(ptr noundef readonly %0) local_unnamed_addr {
+  %isn = icmp eq ptr %0, null
+  br i1 %isn, label %empty, label %read
+
+empty:                                             ; NULL-словарь = пустой массив
+  %eh = tail call noalias dereferenceable_or_null(32) ptr @malloc(i64 noundef 32)
+  %ed = tail call noalias dereferenceable_or_null(8) ptr @malloc(i64 noundef 8)
+  store ptr %ed, ptr %eh, align 8
+  %el = getelementptr inbounds nuw i8, ptr %eh, i64 8
+  store i64 0, ptr %el, align 8
+  %ec = getelementptr inbounds nuw i8, ptr %eh, i64 16
+  store i64 0, ptr %ec, align 8
+  %ef = getelementptr inbounds nuw i8, ptr %eh, i64 24
+  store i64 1, ptr %ef, align 8
+  ret ptr %eh
+
+read:
+  %h = load ptr, ptr %0, align 8
+  %data = load ptr, ptr %h, align 8
+  %lp = getelementptr inbounds nuw i8, ptr %h, i64 8
+  %n = load i64, ptr %lp, align 8
+  %out = tail call noalias dereferenceable_or_null(32) ptr @malloc(i64 noundef 32)
+  %bytes = shl nsw i64 %n, 3
+  %nd = tail call noalias noundef ptr @malloc(i64 noundef %bytes)
+  %cp = tail call ptr @memcpy(ptr %nd, ptr %data, i64 %bytes)
+  store ptr %nd, ptr %out, align 8
+  %ol = getelementptr inbounds nuw i8, ptr %out, i64 8
+  store i64 %n, ptr %ol, align 8
+  %oc = getelementptr inbounds nuw i8, ptr %out, i64 16
+  store i64 %n, ptr %oc, align 8
+  %of = getelementptr inbounds nuw i8, ptr %out, i64 24
+  store i64 1, ptr %of, align 8
+  ret ptr %out
+}
