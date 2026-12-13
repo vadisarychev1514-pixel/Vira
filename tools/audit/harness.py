@@ -195,7 +195,9 @@ def build(libs_sel, cases=1, seed=7):
                 lines.append('        print("EXC:" + e)')
                 lines.append("    }")
                 records.append({"lib": lib, "fn": f["name"], "i": i, "args": argv, "tys": tys, "ret": f["ret"]})
-    src = ["i32 main() {"] + lines + ["    return 0", "}", ""]
+    # Строгий импорт: подключаем ровно те библиотеки, что попали в выборку.
+    imp = ["import %s;" % l for l in libs.keys()]
+    src = imp + ["", "i32 main() {"] + lines + ["    return 0", "}", ""]
     return "\n".join(src), records
 
 if __name__ == "__main__":
