@@ -15782,7 +15782,18 @@ for _lib in LIB_ORDER:
         continue
     with open(LIBDIR / (_lib + ".lang"), "w", encoding="utf-8") as _f:
         _f.write(f"# Библиотека прелюдии Vira: {_lib} ({len(_items)} функций). Генерируется tools/gen_prelude.py;\n")
-        _f.write("# драйвер подмешивает только используемые функции (ленивая прелюдия).\n\n")
+        _f.write("# драйвер подмешивает только используемые функции (ленивая прелюдия).\n")
+        if _lib == "mat":
+            _f.write("#\n# КОНТРАКТ: размеры должны быть согласованы с данными —\n")
+            _f.write("#   len(a) == r*c (для *_i64(a, r, c)), len(a) == n*n (для квадратных, *_i64(a, n)).\n")
+            _f.write("# На рассогласованных размерах поведение — IndexOutOfBounds (VA414):\n")
+            _f.write("# это предусловие вызывающего, проверка не дублируется в каждой функции.\n")
+        if _lib == "graph":
+            _f.write("#\n# КОНТРАКТ: adj — плоская матрица смежности n x n,\n")
+            _f.write("#   len(adj) == n*n, вершины 0..n-1, adj[v*n+w] != 0 <=> ребро v->w.\n")
+            _f.write("# На рассогласованных размерах/номерах — IndexOutOfBounds (VA414):\n")
+            _f.write("# это предусловие вызывающего, проверка не дублируется в каждой функции.\n")
+        _f.write("\n")
         for _name, _sig, _body in _items:
             _actual = _sig.split("(")[0].rsplit(" ", 1)[-1]
             assert _actual == _name, (_name, _actual)
