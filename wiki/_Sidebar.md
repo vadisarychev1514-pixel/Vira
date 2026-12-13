@@ -37,4 +37,4 @@
 - [25. Беззнаковые, FFI, where, Raw и ADT](25-Unsigned-FFI-Constraints-RawStrings-ADT.md)
 
 ### Приложение. Справочник
-- [28. Справочник прелюдии (1864)](28-Prelude-Reference.md)
+- [28. Справочник прелюдии (1866)](28-Prelude-Reference.md)

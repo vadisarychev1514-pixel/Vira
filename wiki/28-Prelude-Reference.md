@@ -1,4 +1,4 @@
-# 28. Справочник: прелюдия (1864 функции) и встроенные функции
+# 28. Справочник: прелюдия (1866 функций) и встроенные функции
 
 Полный список сигнатур стандартной прелюдии — сгенерирован из `runtime/prelude.lang`
 (источник правды в репозитории: `docs/ДОКУМЕНТАЦИЯ.md`, приложение «Справочник стандартной прелюдии»).
@@ -14,16 +14,16 @@
 Встроенные: print, read, typeof, mall, reall, clear, len, push, pop, resize, min, max, abs, swap, sqrt, floor, ceil, round, fabs, sin, cos, tan, log, exp, pow, str_to_i, str_to_f, str_sub, str_at, str_split, str_join, str_trim, str_find, str_replace, str_to_upper, str_to_lower, strbuf_new, strbuf_append, strbuf_str, rand, srand, time, exit, sort, sizeof, nameof, get_fields, map_new, map_set, map_get, map_has, dict_new, dict_set, dict_get, dict_has, list_new, pq_new, pq_push, pq_pop, pq_top, pq_len, isqrt, factorial, sign, popcount, clz, ctz, byteswap, gcd, lcm, ipow, pmod, rotl, rotr, clamp, asin, acos, atan, trunc, fract, log10, log2, exp2, sinh, cosh, tanh, deg2rad, rad2deg, hypot, atan2, minf, maxf, signf, clampf, lerp, absf, powf, min3, max3, str_repeat, str_reverse, str_count, str_starts_with, str_ends_with, str_pad_left, str_pad_right, str_capitalize, str_swapcase, str_is_digit, str_is_alpha, str_is_alnum, chr, ord, str_hex, str_bin, str_oct, basename, dirname, str_replace_all, arr_sum, arr_max, arr_min, arr_contains, arr_index_of, arr_count, arr_reverse, arr_fill, arr_binsearch, arr_unique, arr_rotate, arr_concat, arr_clone, arr_slice, arr_join, arr_parse, strarr_contains, strarr_index_of, tcp_connect, tcp_listen, tcp_listen_reuseport, tcp_accept, tcp_send, tcp_recv, tcp_close, tcp_recv_request, tcp_recv_request_i, tcp_async_accept, tcp_async_write, net_wait_fd, net_set_nonblock, net_set_nodelay, num_cores, epoll_create, epoll_add, epoll_wait, http_get, http_post, http_reply, http_reply_json, http_reply_status, http_reply_keepalive, http_method, http_path, http_body, json_get, arena_new, arena_alloc, arena_handle, arena_at, arena_reset, arena_free, arena_contains, file_read, file_write, now_ms, sys_exec, remove_file, llvm_compile
 ```
 
-## Стандартная прелюдия: 1864 функции в 19 библиотеках
+## Стандартная прелюдия: 1866 функций в 19 библиотеках
 
 Прелюдия подмешивается лениво: драйвер добавляет только использованные функции
 и их транзитивные зависимости (см. главу 26). Суффикс `_copy` — новый массив,
 аргумент не изменяется. Полные тела функций — в `runtime/prelude/<библиотека>.lang`.
 
-Все 1864 функции прелюдии по библиотекам; сигнатуры сгенерированы из
+Все 1866 функций прелюдии по библиотекам; сигнатуры сгенерированы из
 `runtime/prelude.lang`. Полные тела — в `runtime/prelude/<lib>.lang`.
 
-Автоподключаемая прелюдия — 1864 функции в 19 библиотеках (`runtime/prelude/`); сигнатуры ниже — в порядке следования в `runtime/prelude.lang`, сгруппированы по библиотекам.
+Автоподключаемая прелюдия — 1866 функций в 19 библиотеках (`runtime/prelude/`); сигнатуры ниже — в порядке следования в `runtime/prelude.lang`, сгруппированы по библиотекам.
 
 Общие соглашения прелюдии:
 
