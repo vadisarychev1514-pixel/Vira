@@ -1,0 +1,10 @@
+# modpow/modinv при mod=0: 0 / -1, без VA413; parse-функции на мусоре не бросают VA502.
+i32 main() {
+    print(modpow_i64(2, 10, 0))
+    print(modpow_i64(2, 10, 1000))
+    print(modinv_i64(3, 0))
+    print(modinv_i64(3, 11))
+    print(parse_iso_date("bad"))
+    print(parse_i64_list("1,abc,3"))
+    return 0
+}

@@ -1,0 +1,10 @@
+# set/clear/toggle/test_bit_i64: индекс по модулю 64 (как rotate_*), не VA418.
+i32 main() {
+    print(set_bit_i64(0, 3))
+    print(set_bit_i64(0, 64))
+    print(set_bit_i64(0, -1))
+    print(toggle_bit_i64(0, 1))
+    print(test_bit_i64(8, 3))
+    print(clear_bit_i64(15, 0))
+    return 0
+}

@@ -1,26 +1,64 @@
-# Библиотека прелюдии Vira: prob (11 функций). Генерируется tools/gen_prelude.py;
+# Библиотека прелюдии Vira: prob (13 функций). Генерируется tools/gen_prelude.py;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+#@@fn prob_mul_overflows_i64
+i32 prob_mul_overflows_i64(i64 a, i64 b) {
+        if (a == 0 || b == 0) { return 0 }
+        if (a == -1 && b == -9223372036854775808 - 1) { return 1 }
+        if (b == -1 && a == -9223372036854775808 - 1) { return 1 }
+        i64 r = a * b
+        if (a != 0 && r / a != b) { return 1 }
+        return 0
+    
+}
+
+#@@fn prob_pow_overflows_i64
+i32 prob_pow_overflows_i64(i64 base, i64 n) {
+        if (n <= 0) { return 0 }
+        if (base == 0 || base == 1) { return 0 }
+        if (base == -1) { return 0 }
+        i64 r = 1
+        i64 i = 0
+        while (i < n) {
+            if (prob_mul_overflows_i64(r, base) == 1) { return 1 }
+            r = r * base
+            i++
+        }
+        return 0
+    
+}
 
 #@@fn prob_binomial_pmf_x1000000_i64
 i64 prob_binomial_pmf_x1000000_i64(i64 n, i64 k, i64 pn, i64 pd) {
         if (pd <= 0 || pn < 0 || pn > pd || n < 0) { return 0 }
         if (k < 0 || k > n) { return 0 }
-        i64 p1 = 1
-        i64 i = 0
-        while (i < k) { p1 *= pn; i++ }
-        i64 p2 = 1
-        i = 0
-        while (i < n - k) { p2 *= (pd - pn); i++ }
+        if (prob_pow_overflows_i64(pd, n) == 1) { return 0 }
         i64 den = 1
-        i = 0
+        i64 i = 0
         while (i < n) { den *= pd; i++ }
-        return binomial_i64(n, k) * p1 * p2 * 1000000 / den
+        # Считаем числитель по слогам, сокращая на den на каждом шаге, чтобы
+        # binomial(n,k)*pn^k*(pd-pn)^(n-k) не переполнял i64 раньше времени.
+        i64 acc = 1
+        i64 j = 0
+        while (j < k) {
+            acc = acc * pn
+            if (acc > den) { acc = den }
+            j++
+        }
+        j = 0
+        while (j < n - k) {
+            acc = acc * (pd - pn)
+            if (acc > den) { acc = den }
+            j++
+        }
+        return binomial_i64(n, k) * 1000000 * acc / den
     
 }
 
 #@@fn prob_binomial_cdf_le_x1000000_i64
 i64 prob_binomial_cdf_le_x1000000_i64(i64 n, i64 k, i64 pn, i64 pd) {
         if (pd <= 0 || pn < 0 || pn > pd || n < 0) { return 0 }
+        if (prob_pow_overflows_i64(pd, n) == 1) { return 0 }
         i64 den = 1
         i64 i = 0
         while (i < n) { den *= pd; i++ }
@@ -43,6 +81,7 @@ i64 prob_binomial_cdf_le_x1000000_i64(i64 n, i64 k, i64 pn, i64 pd) {
 #@@fn prob_at_least_one_success_x1000000_i64
 i64 prob_at_least_one_success_x1000000_i64(i64 n, i64 pn, i64 pd) {
         if (pd <= 0 || n < 0) { return 0 }
+        if (prob_pow_overflows_i64(pd, n) == 1 || prob_pow_overflows_i64(pd - pn, n) == 1) { return 0 }
         i64 den = 1
         i64 i = 0
         while (i < n) { den *= pd; i++ }
@@ -63,6 +102,7 @@ i64 prob_binomial_expected_x1000_i64(i64 n, i64 pn, i64 pd) {
 #@@fn prob_binomial_variance_x1000000_i64
 i64 prob_binomial_variance_x1000000_i64(i64 n, i64 pn, i64 pd) {
         if (pd == 0) { return 0 }
+        if (prob_mul_overflows_i64(pd, pd) == 1) { return 0 }
         return n * pn * (pd - pn) * 1000000 / (pd * pd)
     
 }
