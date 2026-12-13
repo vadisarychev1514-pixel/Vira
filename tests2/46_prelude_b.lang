@@ -1,3 +1,4 @@
+import scalar;
 int main() {
     print(euler_phi_i64(9), euler_phi_i64(36), mobius_i64(30), mobius_i64(4))
     print(rad_i64(72), is_squarefree_i64(30), is_squarefree_i64(12))

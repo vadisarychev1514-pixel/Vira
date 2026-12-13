@@ -1,4 +1,6 @@
 # BATCH7: matrices/graphs.
+import graph;
+import mat;
 int main() {
     dyn i64[] m24 = [3, -2, 0, 5, -1, 4, -6, 2]
     dyn i64[] m34 = [1, -2, 3, 0, -4, 5, -6, 7, 8, -9, 0, 2]

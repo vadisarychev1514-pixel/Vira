@@ -1,6 +1,7 @@
 # Ручной и ленивый импорт в python-стиле: import math подключает scalar+floatlib
 # целиком; lazy import frac не включает текст библиотеки — драйвер подмешивает
 # только используемые функции прелюдии при первом обращении.
+import scalar;
 import math;
 lazy import frac;
 i32 main() {

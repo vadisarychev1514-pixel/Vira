@@ -2,6 +2,9 @@
 # runtime/prelude/date.lang скриптом tools/gen_std_modules.py.
 # Не править вручную: правки вносить в прелюдию и перегенерировать.
 
+import str;
+import scalar;
+
 module date {
 # Библиотека прелюдии Vira: date (67 функций). Генерируется tools/gen_prelude.py;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).

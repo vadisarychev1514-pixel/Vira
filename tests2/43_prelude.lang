@@ -1,4 +1,12 @@
 # Прелюдия: строки, математика, массивы, множества, даты, хэши, кодировки, RNG.
+import arr_i32;
+import arr_i64;
+import date;
+import float;
+import scalar;
+import set;
+import str;
+import strarr;
 int main() {
     print(str_contains("hello world", "wor"), str_rfind("abcabc", "bc"), str_count_occ("aaa", "aa"))
     print(str_slice("hello", 1, 4), str_take_last("hello", 2), str_drop("hello", 2))

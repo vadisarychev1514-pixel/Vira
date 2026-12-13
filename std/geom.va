@@ -2,6 +2,8 @@
 # runtime/prelude/geom.lang скриптом tools/gen_std_modules.py.
 # Не править вручную: правки вносить в прелюдию и перегенерировать.
 
+import scalar;
+
 module geom {
 # Библиотека прелюдии Vira: geom (129 функций). Генерируется tools/gen_prelude.py;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).

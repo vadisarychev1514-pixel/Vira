@@ -1,3 +1,6 @@
+import date;
+import scalar;
+import str;
 int main() {
     print(str_reverse("abc"), str_swap_case("AbC1"))
     print(str_count_upper("AbC"), str_count_lower("AbC"), str_count_vowels("hello"), str_count_consonants("hello"))

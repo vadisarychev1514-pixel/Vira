@@ -2,6 +2,11 @@
 # используемые функции с транзитивными зависимостями (frac_* -> gcd2_i64,
 # stats_* -> i64arr_sorted_copy, date_*_iso -> parse/format/weekday,
 # str_* -> str_extract_ints_i64, graph_* — своя библиотека).
+import date;
+import frac;
+import graph;
+import stats;
+import str;
 int main() {
     dyn i64[] f1 = frac_make_i64(1, 2)
     dyn i64[] f2 = frac_make_i64(1, 3)

@@ -43,6 +43,11 @@ def gen_module(lib_base):
     out.append("# std/%s.va — модуль %s (import \"std/%s.va\"), сгенерирован из" % (mod, mod, mod))
     out.append("# runtime/prelude/%s.lang скриптом tools/gen_std_modules.py." % lib_base)
     out.append("# Не править вручную: правки вносить в прелюдию и перегенерировать.")
+    deps = detect_deps(lines, lib_base)
+    if deps:
+        out.append("")
+        for d in deps:
+            out.append("import %s;" % d)
     out.append("")
     out.append("module %s {" % mod)
     nfn = 0
@@ -59,6 +64,27 @@ def gen_module(lib_base):
     out.append("}")
     out.append("")
     return mod, "\n".join(out), nfn
+
+
+def _all_prelude_names():
+    names = {}
+    man = open(os.path.join(PRELUDE_DIR, "manifest.txt"), encoding="utf-8").read().split()
+    for lf in man:
+        base = lf[:-5] if lf.endswith(".lang") else lf
+        for ln in open(os.path.join(PRELUDE_DIR, lf), encoding="utf-8"):
+            if ln.startswith("#@@fn "):
+                names[ln[6:].split()[0]] = base
+    return names, [lf[:-5] for lf in man]
+
+def detect_deps(lines, self_base):
+    all_names, order = _all_prelude_names()
+    text = "\n".join(lines)
+    deps = set()
+    for tok in re.findall(r"[A-Za-z_]\w*", text):
+        lib = all_names.get(tok)
+        if lib and lib != self_base:
+            deps.add(lib)
+    return sorted(deps, key=lambda x: order.index(x) if x in order else 999)
 
 
 def main():

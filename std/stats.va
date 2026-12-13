@@ -2,6 +2,9 @@
 # runtime/prelude/stats.lang скриптом tools/gen_std_modules.py.
 # Не править вручную: правки вносить в прелюдию и перегенерировать.
 
+import arr_i64;
+import scalar;
+
 module stats {
 # Библиотека прелюдии Vira: stats (42 функций). Генерируется tools/gen_prelude.py;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).

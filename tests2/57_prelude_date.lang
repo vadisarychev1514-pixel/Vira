@@ -1,4 +1,7 @@
 # Батч 6: даты/время (ordinal, JDN, ISO-неделя, бизнес-дни, время, длительность).
+import date;
+import scalar;
+import str;
 int main() {
     print(ordinal_from_ymd(1, 1, 1))
     print(ordinal_from_ymd(1970, 1, 1))

@@ -38,8 +38,8 @@ int main() {
     print("compl-members", str_find(out, "\"label\":\"frac_make_i64\"") >= 0 && str_find(out, "\"label\":\"frac_add_i64\"") >= 0)
     print("compl-no-builtin", str_find(out, "\"label\":\"factorial\"") < 0)
     print("compl-import", str_find(out, "\"label\":\"std/frac.va\"") >= 0 && str_find(out, "\"label\":\"std/scalar.va\"") >= 0)
-    print("def-member", str_find(out, "std/frac.va") >= 0 && str_find(out, "\"line\":8") >= 0)
-    print("def-module", str_find(out, "\"line\":4") >= 0)
+    print("def-member", str_find(out, "std/frac.va") >= 0 && str_find(out, "\"line\":10") >= 0)
+    print("def-module", str_find(out, "\"line\":6") >= 0)
     print("sym-module", str_find(out, "\"name\":\"umod\",\"kind\":2") >= 0)
     print("sym-member", str_find(out, "\"name\":\"seven\",\"kind\":12") >= 0)
     return 0
