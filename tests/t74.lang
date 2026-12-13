@@ -1,0 +1,41 @@
+# Тест keep-alive: один сервер в фоне, один клиент, 100 запросов по одному соединению.
+
+import "std/http.va";
+
+global i32 g_ready = 0;
+
+class H implements IHandler {
+    Response handle(Request req) {
+        return ok("x")
+    }
+}
+
+void worker() {
+    H h = new H()
+    Server s = Server.listen(9099, h)
+    g_ready = 1
+    s.serve()
+}
+
+i32 main() {
+    Thread t = Thread(worker)
+    t.start()
+
+    while (g_ready == 0) { wait(1) }
+
+    i32 fd = tcp_connect("127.0.0.1", 9099)
+    if (fd < 0) { return 1 }
+
+    i32 i = 0
+    while (i < 100) {
+        tcp_send(fd, "GET / HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n\r\n")
+        str raw = tcp_recv_request(fd, 8192)
+        if (str_find(raw, "200") < 0) { return 1 }
+        if (str_find(str_to_lower(raw), "keep-alive") < 0) { return 1 }
+        i++
+    }
+
+    tcp_close(fd)
+    print("keepalive ok")
+    return 0
+}

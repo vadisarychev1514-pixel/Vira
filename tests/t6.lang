@@ -1,0 +1,35 @@
+# Тест try / catch / throw
+
+void risky(i32 x) {
+    if (x < 0) {
+        throw -42
+    }
+    if (x == 0) {
+        throw "zero_error"
+    }
+}
+
+int main() {
+    i32 caught = 0
+    try {
+        risky(-1)
+        print("unreachable")
+    } catch (i32 err) {
+        caught = err
+        print("caught int:", err)
+    }
+
+    try {
+        try {
+            risky(0)
+        } catch (str msg) {
+            print("caught str:", msg)
+            throw 99
+        }
+    } catch (i32 outer) {
+        print("outer caught:", outer)
+    }
+
+    if (caught != -42) { return 1 }
+    return 0
+}

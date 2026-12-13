@@ -1,0 +1,31 @@
+# Тест конструкторов и static полей/методов
+
+class Vec2 {
+    static i32 count = 0;
+    i32 x;
+    i32 y;
+
+    Vec2(i32 ax, i32 ay) {
+        x = ax
+        y = ay
+        count += 1
+    }
+
+    static i32 get_count() {
+        return count
+    }
+
+    i32 dot() {
+        return x * x + y * y
+    }
+}
+
+int main() {
+    Vec2 v1 = Vec2(3, 4)
+    Vec2 v2 = new Vec2(1, 2)
+    print(v1.dot(), v2.dot(), Vec2.count, Vec2.get_count())
+    if (v1.dot() != 25 || v2.dot() != 5 || Vec2.count != 2 || Vec2.get_count() != 2) {
+        return 1
+    }
+    return 0
+}

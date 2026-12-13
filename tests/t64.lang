@@ -1,0 +1,36 @@
+interface IComparable {
+    i32 cmp_val();
+}
+
+T max_of<T>(T a, T b) where T : IComparable {
+    if (a > b) { return a; }
+    return b;
+}
+
+class Holder<T> where T : IComparable {
+    T val;
+    Holder(T v) {
+        this.val = v;
+    }
+    T pick(T other) {
+        if (this.val > other) { return this.val; }
+        return other;
+    }
+}
+
+class Score implements IComparable {
+    i32 pts;
+    Score(i32 p) { this.pts = p; }
+    i32 cmp_val() { return this.pts; }
+}
+
+i32 main() {
+    print(max_of<i32>(10, 25));
+    print(max_of<u64>(u64(100), u64(9999999999)));
+    print(max_of<double>(3.5, 2.5));
+    var h = new Holder<i32>(42);
+    print(h.pick(17), h.pick(100));
+    Score s = new Score(77);
+    print(s.cmp_val());
+    return 0;
+}

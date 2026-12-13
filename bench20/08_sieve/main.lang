@@ -1,0 +1,32 @@
+int main() {
+    i32 n = 50000000
+    i8* a = mall(i8, n)
+    i32 i = 0
+    while (i < n) {
+        a[i] = 1
+        i++
+    }
+    a[0] = 0
+    a[1] = 0
+    i32 p = 2
+    while (p * p < n) {
+        if (a[p] == 1) {
+            i32 j = p * p
+            while (j < n) {
+                a[j] = 0
+                j += p
+            }
+        }
+        p++
+    }
+    i64 cnt = 0
+    i = 2
+    while (i < n) {
+        if (a[i] == 1) {
+            cnt++
+        }
+        i++
+    }
+    print(cnt)
+    return 0
+}

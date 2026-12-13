@@ -1,0 +1,12 @@
+# Тест unsafe-блока
+
+int main() {
+    i32 x = 10
+    unsafe {
+        i32* p = &x;
+        *p = 42
+    }
+    print(x)
+    if (x != 42) { return 1 }
+    return 0
+}

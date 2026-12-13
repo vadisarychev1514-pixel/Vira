@@ -1,0 +1,25 @@
+enum Event {
+    Click(i32, i32),
+    Key(i8),
+    Text(str),
+    Quit
+}
+
+i32 handle(Event ev) {
+    return match ev {
+        Click(x, y) => x + y,
+        Key(k) => i32(k),
+        Text(s) => i32(len(s)),
+        Quit => -1
+    };
+}
+
+i32 main() {
+    Event e1 = Event.Click(10, 25);
+    Event e2 = Key(65);
+    Event e3 = Event.Text("hello");
+    Event e4 = Quit;
+
+    print(handle(e1), handle(e2), handle(e3), handle(e4));
+    return 0;
+}

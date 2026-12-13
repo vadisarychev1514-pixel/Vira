@@ -1,0 +1,572 @@
+# std/date.va — модуль date (import "std/date.va"), сгенерирован из
+# runtime/prelude/date.lang скриптом tools/gen_std_modules.py.
+# Не править вручную: правки вносить в прелюдию и перегенерировать.
+
+import str;
+import scalar;
+
+module date {
+# Библиотека прелюдии Vira: date (67 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+    pub i32 is_leap_year(i64 y) {
+    if (y % 400 == 0) { return 1 }
+    if (y % 100 == 0) { return 0 }
+    if (y % 4 == 0) { return 1 }
+    return 0
+}
+
+    pub i64 days_in_month(i64 y, i64 m) {
+    if (m == 2) {
+        if (is_leap_year(y) == 1) { return 29 }
+        return 28
+    }
+    if (m == 4 || m == 6 || m == 9 || m == 11) { return 30 }
+    return 31
+}
+
+    pub i64 days_from_civil(i64 y, i64 m, i64 d) {
+    i64 yy = y
+    if (m <= 2) { yy-- }
+    i64 era = yy / 400
+    if (yy < 0 && yy % 400 != 0) { era-- }
+    i64 yoe = yy - era * 400
+    i64 mp = m
+    if (mp > 2) { mp -= 3 } else { mp += 9 }
+    i64 doy = (153 * mp + 2) / 5 + d - 1
+    i64 doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+    return era * 146097 + doe - 719468
+}
+
+    pub dyn i64[] civil_from_days(i64 z) {
+    dyn i64[] out
+    i64 zz = z + 719468
+    i64 era = zz / 146097
+    if (zz < 0 && zz % 146097 != 0) { era-- }
+    i64 doe = zz - era * 146097
+    i64 yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    i64 y = yoe + era * 400
+    i64 doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    i64 mp = (5 * doy + 2) / 153
+    i64 d = doy - (153 * mp + 2) / 5 + 1
+    i64 m = mp
+    if (mp < 10) { m = mp + 3 } else { m = mp - 9 }
+    if (m <= 2) { y++ }
+    push(out, y)
+    push(out, m)
+    push(out, d)
+    return out
+}
+
+    pub i64 weekday_from_days(i64 z) {
+    i64 r = z % 7
+    if (r < 0) { r += 7 }
+    return (r + 4) % 7
+}
+
+    pub i64 day_of_year(i64 y, i64 m, i64 d) {
+    i64 s = d
+    i64 mm = 1
+    while (mm < m) { s += days_in_month(y, mm); mm++ }
+    return s
+}
+
+    pub dyn i64[] date_add_days(i64 y, i64 m, i64 d, i64 n) {
+    return civil_from_days(days_from_civil(y, m, d) + n)
+}
+
+    pub str format_iso_date(i64 y, i64 m, i64 d) {
+    return format_int_pad(y, 4) + "-" + format_int_pad(m, 2) + "-" + format_int_pad(d, 2)
+}
+
+    pub dyn i64[] parse_iso_date(str s) {
+    dyn i64[] out
+    dyn str[] parts = str_split(s, "-")
+    i64 i = 0
+    while (i < len(parts)) {
+        str t = str_trim(parts[i])
+        if (len(t) == 0) { return out }
+        i64 j = 0
+        while (j < len(t)) { if (t[j] < 48 || t[j] > 57) { return out } j++ }
+        push(out, str_to_i(t))
+        i++
+    }
+    return out
+}
+
+    pub str weekday_name(i64 z) {
+    i64 w = weekday_from_days(z)
+    if (w == 0) { return "Sunday" }
+    if (w == 1) { return "Monday" }
+    if (w == 2) { return "Tuesday" }
+    if (w == 3) { return "Wednesday" }
+    if (w == 4) { return "Thursday" }
+    if (w == 5) { return "Friday" }
+    return "Saturday"
+}
+
+    pub i32 str_is_valid_time_str(str s) {
+    if (len(s) != 8) { return 0 }
+    if (s[2] != 58 || s[5] != 58) { return 0 }
+    i64 i = 0
+    while (i < 8) {
+        if (i != 2 && i != 5) { if (s[i] < 48 || s[i] > 57) { return 0 } }
+        i++
+    }
+    i64 h = str_to_i(str_slice(s, 0, 2))
+    i64 m = str_to_i(str_slice(s, 3, 5))
+    i64 sec = str_to_i(str_slice(s, 6, 8))
+    if (h > 23 || m > 59 || sec > 59) { return 0 }
+    return 1
+}
+
+    pub dyn i64[] str_parse_time_hms(str s) {
+    dyn i64[] out
+    if (str_is_valid_time_str(s) == 0) { return out }
+    push(out, str_to_i(str_slice(s, 0, 2)))
+    push(out, str_to_i(str_slice(s, 3, 5)))
+    push(out, str_to_i(str_slice(s, 6, 8)))
+    return out
+}
+
+    pub i64 hms_to_seconds_i64(i64 h, i64 m, i64 s) {
+    return h * 3600 + m * 60 + s
+}
+
+    pub dyn i64[] seconds_to_hms_i64(i64 sec) {
+    dyn i64[] out
+    i64 t = sec % 86400
+    if (t < 0) { t += 86400 }
+    push(out, t / 3600)
+    push(out, (t % 3600) / 60)
+    push(out, t % 60)
+    return out
+}
+
+    pub str time_add_seconds_str(str s, i64 delta) {
+    dyn i64[] p = str_parse_time_hms(s)
+    if (len(p) < 3) { return s }
+    dyn i64[] q = seconds_to_hms_i64(hms_to_seconds_i64(p[0], p[1], p[2]) + delta)
+    return format_int_pad(q[0], 2) + ":" + format_int_pad(q[1], 2) + ":" + format_int_pad(q[2], 2)
+}
+
+    pub i64 time_seconds_between_str(str a, str b) {
+    dyn i64[] pa = str_parse_time_hms(a)
+    dyn i64[] pb = str_parse_time_hms(b)
+    if (len(pa) < 3 || len(pb) < 3) { return 0 }
+    return hms_to_seconds_i64(pb[0], pb[1], pb[2]) - hms_to_seconds_i64(pa[0], pa[1], pa[2])
+}
+
+    pub i32 date_is_valid_ymd(i64 y, i64 m, i64 d) {
+    if (m < 1 || m > 12) { return 0 }
+    if (d < 1 || d > days_in_month(y, m)) { return 0 }
+    return 1
+}
+
+    pub i64 date_days_between_iso(str a, str b) {
+    dyn i64[] pa = parse_iso_date(a)
+    dyn i64[] pb = parse_iso_date(b)
+    if (len(pa) < 3 || len(pb) < 3) { return 0 }
+    return days_from_civil(pb[0], pb[1], pb[2]) - days_from_civil(pa[0], pa[1], pa[2])
+}
+
+    pub str date_add_days_iso(str s, i64 n) {
+    dyn i64[] p = parse_iso_date(s)
+    if (len(p) < 3) { return s }
+    dyn i64[] q = date_add_days(p[0], p[1], p[2], n)
+    return format_iso_date(q[0], q[1], q[2])
+}
+
+    pub dyn i64[] date_add_months_ymd(i64 y, i64 m, i64 d, i64 months) {
+    dyn i64[] out
+    i64 yy = y
+    i64 mm = m
+    i64 left = months
+    while (left > 0) {
+        mm++
+        if (mm > 12) { mm = 1; yy++ }
+        left--
+    }
+    while (left < 0) {
+        mm--
+        if (mm < 1) { mm = 12; yy-- }
+        left++
+    }
+    i64 dd = d
+    i64 dim = days_in_month(yy, mm)
+    if (dd > dim) { dd = dim }
+    push(out, yy)
+    push(out, mm)
+    push(out, dd)
+    return out
+}
+
+    pub str date_add_months_iso(str s, i64 months) {
+    dyn i64[] p = parse_iso_date(s)
+    if (len(p) < 3) { return s }
+    dyn i64[] q = date_add_months_ymd(p[0], p[1], p[2], months)
+    return format_iso_date(q[0], q[1], q[2])
+}
+
+    pub dyn i64[] date_add_years_ymd(i64 y, i64 m, i64 d, i64 years) {
+    return date_add_months_ymd(y, m, d, years * 12)
+}
+
+    pub i64 date_quarter_i64(i64 m) {
+    if (m < 1 || m > 12) { return 0 }
+    return (m - 1) / 3 + 1
+}
+
+    pub i32 date_is_month_end_ymd(i64 y, i64 m, i64 d) {
+    if (d == days_in_month(y, m)) { return 1 }
+    return 0
+}
+
+    pub i64 date_days_left_in_month_ymd(i64 y, i64 m, i64 d) {
+    return days_in_month(y, m) - d
+}
+
+    pub i64 date_age_years_iso(str birth, str on) {
+    dyn i64[] pb = parse_iso_date(birth)
+    dyn i64[] po = parse_iso_date(on)
+    if (len(pb) < 3 || len(po) < 3) { return 0 }
+    i64 age = po[0] - pb[0]
+    if (po[1] < pb[1] || (po[1] == pb[1] && po[2] < pb[2])) { age-- }
+    return age
+}
+
+    pub str date_weekday_name_iso(str s) {
+    dyn i64[] p = parse_iso_date(s)
+    if (len(p) < 3) { return "" }
+    return weekday_name(days_from_civil(p[0], p[1], p[2]))
+}
+
+    pub i64 date_day_of_year_iso(str s) {
+    dyn i64[] p = parse_iso_date(s)
+    if (len(p) < 3) { return 0 }
+    return day_of_year(p[0], p[1], p[2])
+}
+
+    pub dyn i64[] date_next_weekday_ymd(i64 y, i64 m, i64 d, i64 target) {
+    dyn i64[] out
+    if (target < 0 || target > 6) { return out }
+    i64 z = days_from_civil(y, m, d)
+    i64 k = 1
+    while (k <= 7) {
+        if (weekday_from_days(z + k) == target) { return civil_from_days(z + k) }
+        k++
+    }
+    return out
+}
+
+    pub str str_format_duration_hms(i64 sec) {
+        if (sec < 0) { sec = 0 }
+        i64 h = sec / 3600
+        i64 m = (sec % 3600) / 60
+        i64 ss = sec % 60
+        return format_int_pad(h, 2) + ":" + format_int_pad(m, 2) + ":" + format_int_pad(ss, 2)
+    
+}
+
+    pub str str_format_duration_days(i64 sec) {
+        if (sec < 0) { sec = 0 }
+        i64 d = sec / 86400
+        return int_to_base_str_i64(d, 10) + "d " + str_format_duration_hms(sec % 86400)
+    
+}
+
+    pub i64 ordinal_from_ymd(i64 y, i64 m, i64 d) {
+        return days_from_civil(y, m, d) + 719163
+    
+}
+
+    pub i64 ordinal_to_yyyymmdd_i64(i64 ord) {
+        dyn i64[] p = ymd_from_ordinal(ord)
+        return p[0] * 10000 + p[1] * 100 + p[2]
+    
+}
+
+    pub i64 weekday_from_ordinal_i64(i64 ord) {
+        return weekday_from_days(ord - 719163)
+    
+}
+
+    pub i64 weekday_ymd(i64 y, i64 m, i64 d) {
+        return weekday_from_days(days_from_civil(y, m, d))
+    
+}
+
+    pub i64 weekday_iso_number_ymd(i64 y, i64 m, i64 d) {
+        i64 w = weekday_ymd(y, m, d)
+        if (w == 0) { return 7 }
+        return w
+    
+}
+
+    pub str weekday_name_ymd(i64 y, i64 m, i64 d) {
+        i64 w = weekday_ymd(y, m, d)
+        if (w == 0) { return "Sunday" }
+        if (w == 1) { return "Monday" }
+        if (w == 2) { return "Tuesday" }
+        if (w == 3) { return "Wednesday" }
+        if (w == 4) { return "Thursday" }
+        if (w == 5) { return "Friday" }
+        return "Saturday"
+    
+}
+
+    pub i64 days_between_ymd(i64 y1, i64 m1, i64 d1, i64 y2, i64 m2, i64 d2) {
+        return days_from_civil(y2, m2, d2) - days_from_civil(y1, m1, d1)
+    
+}
+
+    pub i64 days_left_in_quarter_ymd(i64 y, i64 m, i64 d) {
+        i64 em = quarter_start_month_i64(m) + 2
+        return days_from_civil(y, em, days_in_month(y, em)) - days_from_civil(y, m, d)
+    
+}
+
+    pub i64 days_in_year_i64(i64 y) {
+        if (is_leap_year(y) == 1) { return 366 }
+        return 365
+    
+}
+
+    pub i64 days_left_in_year_ymd(i64 y, i64 m, i64 d) {
+        return days_in_year_i64(y) - day_of_year(y, m, d)
+    
+}
+
+    pub dyn i64[] easter_ymd(i64 y) {
+        dyn i64[] out
+        i64 a = y % 19
+        i64 b = y / 100
+        i64 c = y % 100
+        i64 dd = b / 4
+        i64 e = b % 4
+        i64 f = (b + 8) / 25
+        i64 g = (b - f + 1) / 3
+        i64 h = (19 * a + b - dd - g + 15) % 30
+        i64 ii = c / 4
+        i64 k = c % 4
+        i64 l = (32 + 2 * e + 2 * ii - h - k) % 7
+        i64 mm = (a + 11 * h + 22 * l) / 451
+        i64 mon = (h + l - 7 * mm + 114) / 31
+        i64 day = (h + l - 7 * mm + 114) % 31 + 1
+        push(out, y)
+        push(out, mon)
+        push(out, day)
+        return out
+    
+}
+
+    pub i64 days_until_weekday_ymd(i64 y, i64 m, i64 d, i64 target) {
+        if (target < 0 || target > 6) { return -1 }
+        i64 delta = target - weekday_ymd(y, m, d)
+        while (delta < 0) { delta += 7 }
+        return delta
+    
+}
+
+    pub i64 days_since_weekday_ymd(i64 y, i64 m, i64 d, i64 target) {
+        if (target < 0 || target > 6) { return -1 }
+        i64 delta = weekday_ymd(y, m, d) - target
+        while (delta < 0) { delta += 7 }
+        return delta
+    
+}
+
+    pub str date_add_weeks_iso(str s, i64 weeks) {
+        dyn i64[] p = parse_iso_date(s)
+        if (len(p) < 3) { return s }
+        dyn i64[] q = add_weeks_ymd(p[0], p[1], p[2], weeks)
+        return format_iso_date(q[0], q[1], q[2])
+    
+}
+
+    pub str date_sub_days_iso(str s, i64 n) {
+        dyn i64[] p = parse_iso_date(s)
+        if (len(p) < 3) { return s }
+        dyn i64[] q = sub_days_ymd(p[0], p[1], p[2], n)
+        return format_iso_date(q[0], q[1], q[2])
+    
+}
+
+    pub str date_monday_of_week_iso(str s) {
+        dyn i64[] p = parse_iso_date(s)
+        if (len(p) < 3) { return s }
+        dyn i64[] q = monday_of_week_ymd(p[0], p[1], p[2])
+        return format_iso_date(q[0], q[1], q[2])
+    
+}
+
+    pub str date_sunday_of_week_iso(str s) {
+        dyn i64[] p = parse_iso_date(s)
+        if (len(p) < 3) { return s }
+        dyn i64[] q = sunday_of_week_ymd(p[0], p[1], p[2])
+        return format_iso_date(q[0], q[1], q[2])
+    
+}
+
+    pub i32 date_is_weekend_iso(str s) {
+        dyn i64[] p = parse_iso_date(s)
+        if (len(p) < 3) { return 0 }
+        return is_weekend_ymd(p[0], p[1], p[2])
+    
+}
+
+    pub i64 date_ordinal_from_iso_str(str s) {
+        dyn i64[] p = parse_iso_date(s)
+        if (len(p) < 3) { return 0 }
+        return ordinal_from_ymd(p[0], p[1], p[2])
+    
+}
+
+    pub str date_from_ordinal_iso_str(i64 ord) {
+        dyn i64[] q = ymd_from_ordinal(ord)
+        return format_iso_date(q[0], q[1], q[2])
+    
+}
+
+    pub i32 time_is_valid_hms_i64(i64 h, i64 m, i64 s) {
+        if (h < 0 || h > 23) { return 0 }
+        if (m < 0 || m > 59) { return 0 }
+        if (s < 0 || s > 59) { return 0 }
+        return 1
+    
+}
+
+    pub str time_add_minutes_str(str s, i64 delta) {
+        return time_add_seconds_str(s, delta * 60)
+    
+}
+
+    pub str time_add_hours_str(str s, i64 delta) {
+        return time_add_seconds_str(s, delta * 3600)
+    
+}
+
+    pub str time_sub_seconds_str(str s, i64 delta) {
+        return time_add_seconds_str(s, 0 - delta)
+    
+}
+
+    pub str time_sub_minutes_str(str s, i64 delta) {
+        return time_add_seconds_str(s, 0 - delta * 60)
+    
+}
+
+    pub str time_sub_hours_str(str s, i64 delta) {
+        return time_add_seconds_str(s, 0 - delta * 3600)
+    
+}
+
+    pub i64 time_diff_minutes_str(str a, str b) {
+        dyn i64[] pa = str_parse_time_hms(a)
+        dyn i64[] pb = str_parse_time_hms(b)
+        if (len(pa) < 3 || len(pb) < 3) { return 0 }
+        return (hms_to_seconds_i64(pb[0], pb[1], pb[2]) - hms_to_seconds_i64(pa[0], pa[1], pa[2])) / 60
+    
+}
+
+    pub i64 time_diff_hours_str(str a, str b) {
+        dyn i64[] pa = str_parse_time_hms(a)
+        dyn i64[] pb = str_parse_time_hms(b)
+        if (len(pa) < 3 || len(pb) < 3) { return 0 }
+        return (hms_to_seconds_i64(pb[0], pb[1], pb[2]) - hms_to_seconds_i64(pa[0], pa[1], pa[2])) / 3600
+    
+}
+
+    pub i64 time_of_day_permille_i64(i64 h, i64 m, i64 s) {
+        return (h * 3600 + m * 60 + s) * 1000 / 86400
+    
+}
+
+    pub dyn i64[] time_parse_hm_str(str s) {
+        dyn i64[] out
+        if (str_is_valid_hm_str(s) == 0) { return out }
+        push(out, str_to_i(str_slice(s, 0, 2)))
+        push(out, str_to_i(str_slice(s, 3, 5)))
+        return out
+    
+}
+
+    pub str time_format_hm_str(i64 h, i64 m) {
+        return format_int_pad(h, 2) + ":" + format_int_pad(m, 2)
+    
+}
+
+    pub dyn i64[] time_add_seconds_wrap_days_i64(i64 h, i64 m, i64 s, i64 delta) {
+        dyn i64[] out
+        i64 total = h * 3600 + m * 60 + s + delta
+        i64 days = total / 86400
+        i64 rem = total % 86400
+        if (rem < 0) { days--; rem += 86400 }
+        push(out, days)
+        push(out, rem / 3600)
+        push(out, (rem % 3600) / 60)
+        push(out, rem % 60)
+        return out
+    
+}
+
+    pub str time_to_12h_str(str s) {
+        dyn i64[] p = str_parse_time_hms(s)
+        if (len(p) < 3) { return s }
+        str suf = "AM"
+        if (p[0] >= 12) { suf = "PM" }
+        i64 h12 = p[0] % 12
+        if (h12 == 0) { h12 = 12 }
+        return format_int_pad(h12, 2) + ":" + format_int_pad(p[1], 2) + ":" + format_int_pad(p[2], 2) + " " + suf
+    
+}
+
+    pub dyn i64[] time_parse_12h_str(str s) {
+        dyn i64[] out
+        if (len(s) != 11) { return out }
+        if (s[2] != 58 || s[5] != 58 || s[8] != 32) { return out }
+        i64 i = 0
+        while (i < 11) {
+            if (i != 2 && i != 5 && i != 8 && i != 9 && i != 10) { if (s[i] < 48 || s[i] > 57) { return out } }
+            i++
+        }
+        i64 hh = str_to_i(str_slice(s, 0, 2))
+        i64 mm = str_to_i(str_slice(s, 3, 5))
+        i64 ss = str_to_i(str_slice(s, 6, 8))
+        if (hh < 1 || hh > 12 || mm > 59 || ss > 59) { return out }
+        i64 pm = 0
+        if (s[9] == 80) {
+            if (s[10] != 77) { return out }
+            pm = 1
+        } elif (s[9] == 65) {
+            if (s[10] != 77) { return out }
+        } else { return out }
+        i64 h24 = hh
+        if (pm == 1 && hh != 12) { h24 = hh + 12 }
+        if (pm == 0 && hh == 12) { h24 = 0 }
+        push(out, h24)
+        push(out, mm)
+        push(out, ss)
+        return out
+    
+}
+
+    pub i64 date_is_business_day_iso(str s) {
+        dyn i64[] p = parse_iso_date(s)
+        if (len(p) < 3) { return 0 }
+        i64 r = is_business_day_ymd(p[0], p[1], p[2])
+        return r
+    
+}
+
+    pub str date_add_business_days_iso(str s, i64 n) {
+        str bad = ""
+        dyn i64[] p = parse_iso_date(s)
+        if (len(p) < 3) { return bad }
+        dyn i64[] r = add_business_days_ymd(p[0], p[1], p[2], n)
+        return format_iso_date(r[0], r[1], r[2])
+    
+}
+
+
+}

@@ -1,0 +1,4840 @@
+# Библиотека прелюдии Vira: scalar (378 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+#@@fn num_is_prime
+i32 num_is_prime(i64 n) {
+    if (n < 2) { return 0 }
+    if (n % 2 == 0) {
+        if (n == 2) { return 1 }
+        return 0
+    }
+    i64 i = 3
+    while (i * i <= n) {
+        if (n % i == 0) { return 0 }
+        i += 2
+    }
+    return 1
+}
+
+#@@fn primes_upto
+dyn i64[] primes_upto(i64 n) {
+    dyn i64[] out
+    if (n < 2) { return out }
+    dyn i64[] comp
+    i64 i = 2
+    while (i <= n) { push(comp, 0); i++ }
+    i64 p = 2
+    while (p * p <= n) {
+        if (comp[p - 2] == 0) {
+            i64 j = p * p
+            while (j <= n) { comp[j - 2] = 1; j += p }
+        }
+        p++
+    }
+    i64 k = 2
+    while (k <= n) {
+        if (comp[k - 2] == 0) { push(out, k) }
+        k++
+    }
+    return out
+}
+
+#@@fn prime_pi
+i64 prime_pi(i64 n) {
+    dyn i64[] p = primes_upto(n)
+    return len(p)
+}
+
+#@@fn nth_prime
+i64 nth_prime(i64 k) {
+    if (k < 1) { return 0 }
+    i64 found = 0
+    i64 cand = 2
+    while (1 == 1) {
+        if (num_is_prime(cand) == 1) {
+            found++
+            if (found == k) { return cand }
+        }
+        if (cand == 2) { cand = 3 } else { cand += 2 }
+    }
+    return 0
+}
+
+#@@fn fib_i64
+i64 fib_i64(i64 n) {
+    if (n < 0) { return 0 }
+    i64 a = 0
+    i64 b = 1
+    i64 i = 0
+    while (i < n) {
+        i64 t = a + b
+        a = b
+        b = t
+        i++
+    }
+    return a
+}
+
+#@@fn fib_mod
+i64 fib_mod(i64 n, i64 mod) {
+    if (mod == 1) { return 0 }
+    i64 a = 0
+    i64 b = 1
+    i64 i = 0
+    while (i < n) {
+        i64 t = (a + b) % mod
+        a = b
+        b = t
+        i++
+    }
+    return a
+}
+
+#@@fn binomial_i64
+i64 binomial_i64(i64 n, i64 k) {
+    if (k < 0 || k > n) { return 0 }
+    if (k > n - k) { k = n - k }
+    i64 r = 1
+    i64 i = 1
+    while (i <= k) {
+        i64 num = n - k + i
+        i64 den = i
+        i64 g = gcd(num, den)
+        num /= g
+        den /= g
+        g = gcd(r, den)
+        r /= g
+        den /= g
+        r = r * num / den
+        i++
+    }
+    return r
+}
+
+#@@fn catalan_i64
+i64 catalan_i64(i64 n) {
+    if (n < 0) { return 0 }
+    return binomial_i64(2 * n, n) - binomial_i64(2 * n, n + 1)
+}
+
+#@@fn modpow_i64
+i64 modpow_i64(i64 base, i64 exp, i64 mod) {
+    if (mod == 0) { return 0 }
+    if (mod == 1) { return 0 }
+    if (mod < 0) { mod = -mod }
+    i64 r = 1
+    i64 b = ((base % mod) + mod) % mod
+    i64 e = exp
+    while (e > 0) {
+        if (e % 2 == 1) { r = (r * b) % mod }
+        b = (b * b) % mod
+        e /= 2
+    }
+    return r
+}
+
+#@@fn bezout_i64
+dyn i64[] bezout_i64(i64 a, i64 b) {
+    dyn i64[] out
+    i64 old_r = a
+    i64 r = b
+    i64 old_s = 1
+    i64 s = 0
+    i64 old_t = 0
+    i64 t = 1
+    while (r != 0) {
+        i64 q = old_r / r
+        i64 tmp = r
+        r = old_r - q * r
+        old_r = tmp
+        tmp = s
+        s = old_s - q * s
+        old_s = tmp
+        tmp = t
+        t = old_t - q * t
+        old_t = tmp
+    }
+    push(out, old_r)
+    push(out, old_s)
+    push(out, old_t)
+    return out
+}
+
+#@@fn modinv_i64
+i64 modinv_i64(i64 a, i64 mod) {
+    if (mod == 0) { return -1 }
+    if (mod < 0) { mod = -mod }
+    dyn i64[] bez = bezout_i64(((a % mod) + mod) % mod, mod)
+    if (bez[0] != 1) { return -1 }
+    return ((bez[1] % mod) + mod) % mod
+}
+
+#@@fn gcd_arr_i64
+i64 gcd_arr_i64(dyn i64[] a) {
+    i64 g = 0
+    i64 i = 0
+    while (i < len(a)) { g = gcd(g, a[i]); i++ }
+    return g
+}
+
+#@@fn lcm_arr_i64
+i64 lcm_arr_i64(dyn i64[] a) {
+    i64 l = 1
+    i64 i = 0
+    while (i < len(a)) {
+        i64 v = a[i]
+        if (v == 0) { return 0 }
+        i64 g = gcd(l, v)
+        l = l / g * v
+        i++
+    }
+    return l
+}
+
+#@@fn icbrt_i64
+i64 icbrt_i64(i64 n) {
+    if (n < 0) { return -icbrt_i64(-n) }
+    i64 lo = 0
+    i64 hi = n
+    if (hi > 3000000) { hi = 3000000 }
+    while (lo < hi) {
+        i64 mid = (lo + hi + 1) / 2
+        if (mid * mid * mid <= n) { lo = mid } else { hi = mid - 1 }
+    }
+    return lo
+}
+
+#@@fn digit_count_i64
+i64 digit_count_i64(i64 n) {
+    if (n == 0) { return 1 }
+    if (n < 0) { n = -n }
+    i64 c = 0
+    while (n > 0) { n /= 10; c++ }
+    return c
+}
+
+#@@fn digit_sum_i64
+i64 digit_sum_i64(i64 n) {
+    if (n < 0) { n = -n }
+    i64 s = 0
+    while (n > 0) { s += n % 10; n /= 10 }
+    return s
+}
+
+#@@fn digit_reverse_i64
+i64 digit_reverse_i64(i64 n) {
+    i64 neg = 0
+    if (n < 0) { neg = 1; n = -n }
+    i64 r = 0
+    while (n > 0) { r = r * 10 + n % 10; n /= 10 }
+    if (neg == 1) { return -r }
+    return r
+}
+
+#@@fn num_is_palindrome
+i32 num_is_palindrome(i64 n) {
+    if (n < 0) { return 0 }
+    if (n == digit_reverse_i64(n)) { return 1 }
+    return 0
+}
+
+#@@fn sum_1_to_n
+i64 sum_1_to_n(i64 n) {
+    if (n <= 0) { return 0 }
+    return n * (n + 1) / 2
+}
+
+#@@fn is_square_i64
+i32 is_square_i64(i64 n) {
+    if (n < 0) { return 0 }
+    i64 r = isqrt(n)
+    if (r * r == n) { return 1 }
+    return 0
+}
+
+#@@fn is_cube_i64
+i32 is_cube_i64(i64 n) {
+    i64 r = icbrt_i64(n)
+    if (r * r * r == n) { return 1 }
+    return 0
+}
+
+#@@fn is_triangular_i64
+i32 is_triangular_i64(i64 n) {
+    if (n < 0) { return 0 }
+    return is_square_i64(8 * n + 1)
+}
+
+#@@fn divisors_i64
+dyn i64[] divisors_i64(i64 n) {
+    dyn i64[] sm
+    dyn i64[] big
+    if (n <= 0) { return sm }
+    i64 i = 1
+    while (i * i <= n) {
+        if (n % i == 0) {
+            push(sm, i)
+            if (i * i != n) { push(big, n / i) }
+        }
+        i++
+    }
+    i64 j = len(big) - 1
+    while (j >= 0) { push(sm, big[j]); j-- }
+    return sm
+}
+
+#@@fn divisor_count_i64
+i64 divisor_count_i64(i64 n) {
+    dyn i64[] d = divisors_i64(n)
+    return len(d)
+}
+
+#@@fn divisor_sum_i64
+i64 divisor_sum_i64(i64 n) {
+    dyn i64[] d = divisors_i64(n)
+    i64 s = 0
+    i64 i = 0
+    while (i < len(d)) { s += d[i]; i++ }
+    return s
+}
+
+#@@fn aliquot_sum_i64
+i64 aliquot_sum_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    return divisor_sum_i64(n) - n
+}
+
+#@@fn num_is_perfect
+i32 num_is_perfect(i64 n) {
+    if (n <= 0) { return 0 }
+    if (aliquot_sum_i64(n) == n) { return 1 }
+    return 0
+}
+
+#@@fn perfects_upto_i64
+dyn i64[] perfects_upto_i64(i64 n) {
+    dyn i64[] out
+    i64 i = 1
+    while (i <= n) {
+        if (num_is_perfect(i) == 1) { push(out, i) }
+        i++
+    }
+    return out
+}
+
+#@@fn collatz_steps_i64
+i64 collatz_steps_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    i64 steps = 0
+    while (n != 1) {
+        if (n % 2 == 0) { n /= 2 } else { n = 3 * n + 1 }
+        steps++
+    }
+    return steps
+}
+
+#@@fn collatz_peak_i64
+i64 collatz_peak_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    i64 peak = n
+    while (n != 1) {
+        if (n % 2 == 0) { n /= 2 } else { n = 3 * n + 1 }
+        if (n > peak) { peak = n }
+    }
+    return peak
+}
+
+#@@fn num_is_armstrong
+i32 num_is_armstrong(i64 n) {
+    if (n < 0) { return 0 }
+    i64 d = digit_count_i64(n)
+    i64 t = n
+    i64 s = 0
+    while (t > 0) {
+        s += ipow(t % 10, d)
+        t /= 10
+    }
+    if (n == 0 && s == 0) { return 1 }
+    if (s == n) { return 1 }
+    return 0
+}
+
+#@@fn factorial_zeros
+i64 factorial_zeros(i64 n) {
+    i64 z = 0
+    while (n > 0) {
+        n /= 5
+        z += n
+    }
+    return z
+}
+
+#@@fn trailing_zeros_num
+i64 trailing_zeros_num(i64 n) {
+    if (n == 0) { return 1 }
+    if (n < 0) { n = -n }
+    i64 z = 0
+    while (n % 10 == 0) { n /= 10; z++ }
+    return z
+}
+
+#@@fn log2_floor_i64
+i64 log2_floor_i64(i64 n) {
+    if (n <= 0) { return -1 }
+    i64 r = 0
+    while (n > 1) { n /= 2; r++ }
+    return r
+}
+
+#@@fn log10_floor_i64
+i64 log10_floor_i64(i64 n) {
+    if (n <= 0) { return -1 }
+    i64 r = 0
+    while (n >= 10) { n /= 10; r++ }
+    return r
+}
+
+#@@fn highest_set_bit
+i64 highest_set_bit(i64 n) {
+    return log2_floor_i64(n)
+}
+
+#@@fn lowest_set_bit
+i64 lowest_set_bit(i64 n) {
+    if (n == 0) { return -1 }
+    i64 i = 0
+    while ((n & 1) == 0) { n >>= 1; i++ }
+    return i
+}
+
+#@@fn is_pow2_i64
+i32 is_pow2_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    if ((n & (n - 1)) == 0) { return 1 }
+    return 0
+}
+
+#@@fn next_pow2_i64
+i64 next_pow2_i64(i64 n) {
+    i64 p = 1
+    while (p < n) { p *= 2 }
+    return p
+}
+
+#@@fn prev_pow2_i64
+i64 prev_pow2_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    i64 p = 1
+    while (p * 2 <= n) { p *= 2 }
+    return p
+}
+
+#@@fn reverse_bits_i64
+i64 reverse_bits_i64(i64 x, i64 width) {
+    i64 r = 0
+    i64 i = 0
+    while (i < width) {
+        r = (r << 1) | (x & 1)
+        x >>= 1
+        i++
+    }
+    return r
+}
+
+#@@fn gray_encode_i64
+i64 gray_encode_i64(i64 x) {
+    return x ^ (x >> 1)
+}
+
+#@@fn gray_decode_i64
+i64 gray_decode_i64(i64 g) {
+    i64 x = g
+    i64 s = g >>> 1
+    while (s != 0) {
+        x ^= s
+        s = s >>> 1
+    }
+    return x
+}
+
+#@@fn bit_parity_i64
+i32 bit_parity_i64(i64 x) {
+    return popcount(x) % 2
+}
+
+#@@fn clear_bit_i64
+i64 clear_bit_i64(i64 x, i64 b) {
+    i64 k = b % 64
+    if (k < 0) { k += 64 }
+    return x & (0 - (1 << k) - 1)
+}
+
+#@@fn toggle_bit_i64
+i64 toggle_bit_i64(i64 x, i64 b) {
+    i64 k = b % 64
+    if (k < 0) { k += 64 }
+    return x ^ (1 << k)
+}
+
+#@@fn test_bit_i64
+i32 test_bit_i64(i64 x, i64 b) {
+    i64 k = b % 64
+    if (k < 0) { k += 64 }
+    if ((x >>> k) & 1) { return 1 }
+    return 0
+}
+
+#@@fn morton_encode
+i64 morton_encode(i64 x, i64 y) {
+    i64 r = 0
+    i64 i = 0
+    while (i < 16) {
+        r |= ((x >> i) & 1) << (2 * i)
+        r |= ((y >> i) & 1) << (2 * i + 1)
+        i++
+    }
+    return r
+}
+
+#@@fn morton_decode_x
+i64 morton_decode_x(i64 m) {
+    i64 r = 0
+    i64 i = 0
+    while (i < 16) {
+        r |= ((m >> (2 * i)) & 1) << i
+        i++
+    }
+    return r
+}
+
+#@@fn morton_decode_y
+i64 morton_decode_y(i64 m) {
+    i64 r = 0
+    i64 i = 0
+    while (i < 16) {
+        r |= ((m >> (2 * i + 1)) & 1) << i
+        i++
+    }
+    return r
+}
+
+#@@fn math_pi
+double math_pi() {
+    return 3.141592653589793
+}
+
+#@@fn math_e
+double math_e() {
+    return 2.718281828459045
+}
+
+#@@fn box_surface_area_i64
+i64 box_surface_area_i64(i64 w, i64 h, i64 d) {
+    return 2 * (w * h + h * d + w * d)
+}
+
+#@@fn dist_sq_i64
+i64 dist_sq_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+    i64 dx = x2 - x1
+    i64 dy = y2 - y1
+    return dx * dx + dy * dy
+}
+
+#@@fn manhattan_i64
+i64 manhattan_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+    return abs(x2 - x1) + abs(y2 - y1)
+}
+
+#@@fn chebyshev_i64
+i64 chebyshev_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+    i64 dx = abs(x2 - x1)
+    i64 dy = abs(y2 - y1)
+    if (dx > dy) { return dx }
+    return dy
+}
+
+#@@fn is_right_triangle_i64
+i32 is_right_triangle_i64(i64 a, i64 b, i64 c) {
+    i64 x = a
+    i64 y = b
+    i64 z = c
+    if (x > y) { i64 t = x; x = y; y = t }
+    if (y > z) { i64 t = y; y = z; z = t }
+    if (x > y) { i64 t = x; x = y; y = t }
+    if (x * x + y * y == z * z) { return 1 }
+    return 0
+}
+
+#@@fn rng_lcg_next
+i64 rng_lcg_next(i64 x) {
+    return x * 6364136223846793005 + 1442695040888963407
+}
+
+#@@fn rng_create
+dyn i64[] rng_create(i64 seed) {
+    dyn i64[] box
+    push(box, seed)
+    return box
+}
+
+#@@fn rng_int
+i64 rng_int(dyn i64[] box, i64 lo, i64 hi) {
+    i64 v = rng_lcg_next(box[0])
+    box[0] = v
+    if (hi <= lo) { return lo }
+    i64 span = hi - lo + 1
+    i64 r = v % span
+    if (r < 0) { r += span }
+    return lo + r
+}
+
+#@@fn rng_float
+double rng_float(dyn i64[] box) {
+    i64 v = rng_lcg_next(box[0])
+    box[0] = v
+    i64 r = v % 1000000000
+    if (r < 0) { r += 1000000000 }
+    return r / 1000000000.0
+}
+
+#@@fn splitmix64_next
+i64 splitmix64_next(i64 x) {
+    i64 z = x + -7046029254386353131
+    z = (z ^ (z >> 30)) * -4658895280553007687
+    z = (z ^ (z >> 27)) * -7723592293110705685
+    return z ^ (z >> 31)
+}
+
+#@@fn i64_mix64
+i64 i64_mix64(i64 x) {
+    i64 z = x
+    z = (z ^ (z >> 30)) * -4658895280553007687
+    z = (z ^ (z >> 27)) * -7723592293110705685
+    return z ^ (z >> 31)
+}
+
+#@@fn format_int_pad
+str format_int_pad(i64 v, i64 width) {
+    str s = str_from_i64(v)
+    while (len(s) < width) { s = "0" + s }
+    return s
+}
+
+#@@fn format_int_commas
+str format_int_commas(i64 v) {
+    i64 neg = 0
+    if (v < 0) { neg = 1; v = -v }
+    str s = str_from_i64(v)
+    str r = ""
+    i64 n = len(s)
+    i64 i = 0
+    while (i < n) {
+        if (i > 0 && (n - i) % 3 == 0) { r = r + "," }
+        r = r + chr(s[i])
+        i++
+    }
+    if (neg == 1) { return "-" + r }
+    return r
+}
+
+#@@fn pad_int_left
+str pad_int_left(i64 v, i64 width, i32 c) {
+    str s = str_from_i64(v)
+    return str_rjust_c(s, width, c)
+}
+
+#@@fn int_to_hex_str
+str int_to_hex_str(i64 v) {
+    str hexd = "0123456789ABCDEF"
+    if (v == 0) { return "0" }
+    str r = ""
+    i64 x = v
+    if (x < 0) { x = -x }
+    while (x > 0) {
+        r = chr(hexd[x % 16]) + r
+        x /= 16
+    }
+    if (v < 0) { return "-" + r }
+    return r
+}
+
+#@@fn hex_str_to_int
+i64 hex_str_to_int(str s) {
+    i64 r = 0
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        i32 d = 0
+        if (c >= 97) { d = c - 87 } elif (c >= 65) { d = c - 55 } else { d = c - 48 }
+        r = r * 16 + d
+        i++
+    }
+    return r
+}
+
+#@@fn int_to_bin_str
+str int_to_bin_str(i64 v) {
+    if (v == 0) { return "0" }
+    str r = ""
+    i64 x = v
+    if (x < 0) { x = -x }
+    while (x > 0) {
+        r = chr(48 + x % 2) + r
+        x /= 2
+    }
+    if (v < 0) { return "-" + r }
+    return r
+}
+
+#@@fn bin_str_to_int
+i64 bin_str_to_int(str s) {
+    i64 r = 0
+    i64 i = 0
+    while (i < len(s)) {
+        if (s[i] == 49) { r = r * 2 + 1 } else { r = r * 2 }
+        i++
+    }
+    return r
+}
+
+#@@fn int_to_oct_str
+str int_to_oct_str(i64 v) {
+    if (v == 0) { return "0" }
+    str r = ""
+    i64 x = v
+    if (x < 0) { x = -x }
+    while (x > 0) {
+        r = chr(48 + x % 8) + r
+        x /= 8
+    }
+    if (v < 0) { return "-" + r }
+    return r
+}
+
+#@@fn oct_str_to_int
+i64 oct_str_to_int(str s) {
+    i64 r = 0
+    i64 i = 0
+    while (i < len(s)) { r = r * 8 + (s[i] - 48); i++ }
+    return r
+}
+
+#@@fn parse_i64_list
+dyn i64[] parse_i64_list(str s) {
+    dyn i64[] out
+    if (len(str_trim(s)) == 0) { return out }
+    dyn str[] parts = str_split(s, ",")
+    i64 i = 0
+    while (i < len(parts)) {
+        str t = str_trim(parts[i])
+        if (len(t) > 0) {
+            i64 j = 0
+            i32 ok = 1
+            if (t[0] == 45 || t[0] == 43) { j = 1 }
+            if (j >= len(t)) { ok = 0 }
+            while (j < len(t)) { if (t[j] < 48 || t[j] > 57) { ok = 0 } j++ }
+            if (ok == 1) { push(out, str_to_i(t)) }
+        }
+        i++
+    }
+    return out
+}
+
+#@@fn join_i64_list
+str join_i64_list(dyn i64[] a, str sep) {
+    str r = ""
+    i64 i = 0
+    while (i < len(a)) {
+        if (i > 0) { r = r + sep }
+        r = r + str_from_i64(a[i])
+        i++
+    }
+    return r
+}
+
+#@@fn join_i32_list
+str join_i32_list(dyn i32[] a, str sep) {
+    str r = ""
+    i64 i = 0
+    while (i < len(a)) {
+        if (i > 0) { r = r + sep }
+        r = r + str_from_i64(a[i])
+        i++
+    }
+    return r
+}
+
+#@@fn int_to_base_str_i64
+str int_to_base_str_i64(i64 x, i64 base) {
+    if (base < 2 || base > 36) { return "" }
+    str alpha = "0123456789abcdefghijklmnopqrstuvwxyz"
+    i32 neg = 0
+    if (x < 0) { neg = 1; x = -x }
+    dyn i32[] codes
+    if (x == 0) { push(codes, alpha[0]) }
+    while (x > 0) { push(codes, alpha[x % base]); x /= base }
+    dyn i32[] rcodes
+    i64 i = len(codes) - 1
+    while (i >= 0) { push(rcodes, codes[i]); i-- }
+    str r = str_from_codes(rcodes)
+    if (neg == 1) { r = "-" + r }
+    return r
+}
+
+#@@fn hex_digit_val_i64
+i64 hex_digit_val_i64(i32 c) {
+    if (c >= 48 && c <= 57) { return c - 48 }
+    if (c >= 65 && c <= 70) { return c - 55 }
+    if (c >= 97 && c <= 102) { return c - 87 }
+    return -1
+}
+
+#@@fn euler_phi_i64
+i64 euler_phi_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    i64 cnt = 0
+    i64 k = 1
+    while (k <= n) { if (gcd(k, n) == 1) { cnt++ } k++ }
+    return cnt
+}
+
+#@@fn mobius_i64
+i64 mobius_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    if (n == 1) { return 1 }
+    i64 x = n
+    i64 cnt = 0
+    i64 p = 2
+    while (p * p <= x) {
+        if (x % p == 0) {
+            cnt++
+            x /= p
+            if (x % p == 0) { return 0 }
+        }
+        p++
+    }
+    if (x > 1) { cnt++ }
+    if (cnt % 2 == 1) { return -1 }
+    return 1
+}
+
+#@@fn rad_i64
+i64 rad_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    i64 x = n
+    i64 r = 1
+    i64 p = 2
+    while (p * p <= x) {
+        if (x % p == 0) { r *= p; while (x % p == 0) { x /= p } }
+        p++
+    }
+    if (x > 1) { r *= x }
+    return r
+}
+
+#@@fn is_squarefree_i64
+i32 is_squarefree_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    if (mobius_i64(n) == 0) { return 0 }
+    return 1
+}
+
+#@@fn prime_factorization_flat_i64
+dyn i64[] prime_factorization_flat_i64(i64 n) {
+    dyn i64[] out
+    if (n < 2) { return out }
+    i64 x = n
+    i64 p = 2
+    while (p * p <= x) {
+        if (x % p == 0) {
+            i64 e = 0
+            while (x % p == 0) { x /= p; e++ }
+            push(out, p); push(out, e)
+        }
+        p++
+    }
+    if (x > 1) { push(out, x); push(out, 1) }
+    return out
+}
+
+#@@fn smallest_prime_factor_i64
+i64 smallest_prime_factor_i64(i64 n) {
+    if (n < 2) { return 0 }
+    i64 p = 2
+    while (p * p <= n) { if (n % p == 0) { return p } p++ }
+    return n
+}
+
+#@@fn largest_prime_factor_i64
+i64 largest_prime_factor_i64(i64 n) {
+    if (n < 2) { return 0 }
+    i64 x = n
+    i64 last = 1
+    i64 p = 2
+    while (p * p <= x) {
+        if (x % p == 0) { last = p; while (x % p == 0) { x /= p } }
+        p++
+    }
+    if (x > 1) { last = x }
+    return last
+}
+
+#@@fn big_omega_i64
+i64 big_omega_i64(i64 n) {
+    if (n < 2) { return 0 }
+    i64 x = n
+    i64 cnt = 0
+    i64 p = 2
+    while (p * p <= x) {
+        while (x % p == 0) { x /= p; cnt++ }
+        p++
+    }
+    if (x > 1) { cnt++ }
+    return cnt
+}
+
+#@@fn little_omega_i64
+i64 little_omega_i64(i64 n) {
+    if (n < 2) { return 0 }
+    i64 x = n
+    i64 cnt = 0
+    i64 p = 2
+    while (p * p <= x) {
+        if (x % p == 0) { cnt++; while (x % p == 0) { x /= p } }
+        p++
+    }
+    if (x > 1) { cnt++ }
+    return cnt
+}
+
+#@@fn is_semiprime_i64
+i32 is_semiprime_i64(i64 n) {
+    if (big_omega_i64(n) == 2) { return 1 }
+    return 0
+}
+
+#@@fn sopfr_i64
+i64 sopfr_i64(i64 n) {
+    if (n < 2) { return 0 }
+    i64 x = n
+    i64 s = 0
+    i64 p = 2
+    while (p * p <= x) {
+        while (x % p == 0) { x /= p; s += p }
+        p++
+    }
+    if (x > 1) { s += x }
+    return s
+}
+
+#@@fn next_prime_i64
+i64 next_prime_i64(i64 n) {
+    i64 c = n + 1
+    if (c < 2) { c = 2 }
+    while (num_is_prime(c) == 0) { c++ }
+    return c
+}
+
+#@@fn prev_prime_i64
+i64 prev_prime_i64(i64 n) {
+    i64 c = n - 1
+    while (c >= 2) { if (num_is_prime(c) == 1) { return c } c-- }
+    return 0
+}
+
+#@@fn nth_composite_i64
+i64 nth_composite_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    i64 cnt = 0
+    i64 c = 4
+    while (cnt < n) {
+        if (c > 1 && num_is_prime(c) == 0) { cnt++ }
+        if (cnt == n) { return c }
+        c++
+    }
+    return c
+}
+
+#@@fn is_emirp_i64
+i32 is_emirp_i64(i64 n) {
+    if (num_is_prime(n) == 0) { return 0 }
+    i64 r = digit_reverse_i64(n)
+    if (r == n) { return 0 }
+    if (num_is_prime(r) == 1) { return 1 }
+    return 0
+}
+
+#@@fn digit_factorial_sum_i64
+i64 digit_factorial_sum_i64(i64 n) {
+    if (n < 0) { n = -n }
+    i64 s = 0
+    if (n == 0) { return 1 }
+    while (n > 0) {
+        i64 d = n % 10
+        i64 f = 1
+        i64 k = 2
+        while (k <= d) { f *= k; k++ }
+        s += f
+        n /= 10
+    }
+    return s
+}
+
+#@@fn is_harshad_i64
+i32 is_harshad_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    i64 ds = digit_sum_i64(n)
+    if (ds == 0) { return 0 }
+    if (n % ds == 0) { return 1 }
+    return 0
+}
+
+#@@fn is_kaprekar_i64
+i32 is_kaprekar_i64(i64 n) {
+    if (n <= 1) { return 0 }
+    i64 sq = n * n
+    i64 pw = 1
+    i64 k = 1
+    while (k < 19) {
+        pw *= 10
+        i64 right = sq % pw
+        i64 left = sq / pw
+        if (right > 0 && left + right == n) { return 1 }
+        k++
+        if (pw > sq) { k = 19 }
+    }
+    return 0
+}
+
+#@@fn is_abundant_i64
+i32 is_abundant_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    if (divisor_sum_i64(n) > 2 * n) { return 1 }
+    return 0
+}
+
+#@@fn is_deficient_i64
+i32 is_deficient_i64(i64 n) {
+    if (n <= 0) { return 0 }
+    if (divisor_sum_i64(n) < 2 * n) { return 1 }
+    return 0
+}
+
+#@@fn jacobi_symbol_i64
+i64 jacobi_symbol_i64(i64 a, i64 n) {
+    if (n <= 0 || n % 2 == 0) { return 0 }
+    a %= n
+    if (a < 0) { a += n }
+    i64 r = 1
+    while (a != 0) {
+        while (a % 2 == 0) {
+            a /= 2
+            i64 mod8 = n % 8
+            if (mod8 == 3 || mod8 == 5) { r = -r }
+        }
+        i64 t = a; a = n; n = t
+        if (a % 4 == 3 && n % 4 == 3) { r = -r }
+        a %= n
+    }
+    if (n == 1) { return r }
+    return 0
+}
+
+#@@fn legendre_symbol_i64
+i64 legendre_symbol_i64(i64 a, i64 p) {
+    if (p <= 1) { return 0 }
+    i64 am = a % p
+    if (am < 0) { am += p }
+    if (am == 0) { return 0 }
+    i64 v = modpow_i64(am, (p - 1) / 2, p)
+    if (v == p - 1) { return -1 }
+    return v
+}
+
+#@@fn is_quadratic_residue_i64
+i32 is_quadratic_residue_i64(i64 a, i64 p) {
+    if (legendre_symbol_i64(a, p) == 1) { return 1 }
+    return 0
+}
+
+#@@fn smallest_primitive_root_i64
+i64 smallest_primitive_root_i64(i64 p) {
+    if (p == 2) { return 1 }
+    if (num_is_prime(p) == 0) { return 0 }
+    dyn i64[] facs
+    i64 x = p - 1
+    i64 q = 2
+    while (q * q <= x) {
+        if (x % q == 0) { push(facs, q); while (x % q == 0) { x /= q } }
+        q++
+    }
+    if (x > 1) { push(facs, x) }
+    i64 g = 2
+    while (g < p) {
+        i32 ok = 1
+        i64 i = 0
+        while (i < len(facs)) {
+            if (modpow_i64(g, (p - 1) / facs[i], p) == 1) { ok = 0 }
+            i++
+        }
+        if (ok == 1) { return g }
+        g++
+    }
+    return 0
+}
+
+#@@fn multiplicative_order_i64
+i64 multiplicative_order_i64(i64 a, i64 m) {
+    if (m <= 1) { return 0 }
+    if (gcd(a, m) != 1) { return 0 }
+    i64 cur = a % m
+    if (cur < 0) { cur += m }
+    i64 k = 1
+    while (k <= m) {
+        if (cur == 1) { return k }
+        cur = (cur * (a % m)) % m
+        k++
+    }
+    return 0
+}
+
+#@@fn is_prime_power_i64
+i32 is_prime_power_i64(i64 n) {
+    if (n < 2) { return 0 }
+    i64 p = smallest_prime_factor_i64(n)
+    i64 x = n
+    while (x % p == 0) { x /= p }
+    if (x == 1) { return 1 }
+    return 0
+}
+
+#@@fn is_mersenne_prime_i64
+i32 is_mersenne_prime_i64(i64 n) {
+    if (n < 3) { return 0 }
+    if (is_pow2_i64(n + 1) == 0) { return 0 }
+    if (num_is_prime(n) == 1) { return 1 }
+    return 0
+}
+
+#@@fn multinomial_i64
+i64 multinomial_i64(dyn i64[] counts) {
+    i64 total = 0
+    i64 i = 0
+    while (i < len(counts)) { if (counts[i] < 0) { return 0 } total += counts[i]; i++ }
+    i64 r = 1
+    i64 rem = total
+    i = 0
+    while (i < len(counts)) { r *= binomial_i64(rem, counts[i]); rem -= counts[i]; i++ }
+    return r
+}
+
+#@@fn stirling2_i64
+i64 stirling2_i64(i64 n, i64 k) {
+    if (k < 0 || k > n || n < 0) { return 0 }
+    dyn i64[] dp
+    i64 w = k + 1
+    i64 i = 0
+    while (i < (n + 1) * (k + 1)) { push(dp, 0); i++ }
+    dp[0] = 1
+    i = 1
+    while (i <= n) {
+        i64 j = 1
+        while (j <= k && j <= i) {
+            dp[i * w + j] = j * dp[(i - 1) * w + j] + dp[(i - 1) * w + j - 1]
+            j++
+        }
+        i++
+    }
+    return dp[n * w + k]
+}
+
+#@@fn bell_number_i64
+i64 bell_number_i64(i64 n) {
+    if (n < 0) { return 0 }
+    i64 s = 0
+    i64 k = 0
+    while (k <= n) { s += stirling2_i64(n, k); k++ }
+    return s
+}
+
+#@@fn derangements_i64
+i64 derangements_i64(i64 n) {
+    if (n < 0) { return 0 }
+    if (n == 0) { return 1 }
+    i64 d_prev2 = 1
+    i64 d_prev1 = 0
+    i64 i = 2
+    while (i <= n) {
+        i64 d = (i - 1) * (d_prev1 + d_prev2)
+        d_prev2 = d_prev1
+        d_prev1 = d
+        i++
+    }
+    if (n == 1) { return 0 }
+    return d_prev1
+}
+
+#@@fn partitions_i64
+i64 partitions_i64(i64 n) {
+    if (n < 0) { return 0 }
+    dyn i64[] dp
+    i64 i = 0
+    while (i <= n) { push(dp, 0); i++ }
+    dp[0] = 1
+    i64 c = 1
+    while (c <= n) {
+        i64 j = c
+        while (j <= n) { dp[j] += dp[j - c]; j++ }
+        c++
+    }
+    return dp[n]
+}
+
+#@@fn partitions_distinct_i64
+i64 partitions_distinct_i64(i64 n) {
+    if (n < 0) { return 0 }
+    dyn i64[] dp
+    i64 i = 0
+    while (i <= n) { push(dp, 0); i++ }
+    dp[0] = 1
+    i64 c = 1
+    while (c <= n) {
+        i64 j = n
+        while (j >= c) { dp[j] += dp[j - c]; j-- }
+        c++
+    }
+    return dp[n]
+}
+
+#@@fn fib_array_i64
+dyn i64[] fib_array_i64(i64 n) {
+    dyn i64[] out
+    i64 a = 0
+    i64 b = 1
+    i64 i = 0
+    while (i < n) { push(out, a); i64 t = a + b; a = b; b = t; i++ }
+    return out
+}
+
+#@@fn tribonacci_i64
+i64 tribonacci_i64(i64 n) {
+    if (n < 0) { return 0 }
+    i64 a = 0
+    i64 b = 0
+    i64 c = 1
+    if (n == 0) { return a }
+    if (n == 1) { return b }
+    if (n == 2) { return c }
+    i64 i = 3
+    while (i <= n) { i64 t = a + b + c; a = b; b = c; c = t; i++ }
+    return c
+}
+
+#@@fn lucas_i64
+i64 lucas_i64(i64 n) {
+    if (n < 0) { return 0 }
+    i64 a = 2
+    i64 b = 1
+    if (n == 0) { return a }
+    i64 i = 1
+    while (i < n) { i64 t = a + b; a = b; b = t; i++ }
+    return b
+}
+
+#@@fn pell_i64
+i64 pell_i64(i64 n) {
+    if (n < 0) { return 0 }
+    i64 a = 0
+    i64 b = 1
+    if (n == 0) { return a }
+    i64 i = 1
+    while (i < n) { i64 t = 2 * b + a; a = b; b = t; i++ }
+    return b
+}
+
+#@@fn jacobsthal_i64
+i64 jacobsthal_i64(i64 n) {
+    if (n < 0) { return 0 }
+    i64 a = 0
+    i64 b = 1
+    if (n == 0) { return a }
+    i64 i = 1
+    while (i < n) { i64 t = b + 2 * a; a = b; b = t; i++ }
+    return b
+}
+
+#@@fn pentagonal_i64
+i64 pentagonal_i64(i64 k) {
+    return k * (3 * k - 1) / 2
+}
+
+#@@fn tri_number_i64
+i64 tri_number_i64(i64 k) {
+    return k * (k + 1) / 2
+}
+
+#@@fn tetrahedral_i64
+i64 tetrahedral_i64(i64 k) {
+    return k * (k + 1) * (k + 2) / 6
+}
+
+#@@fn pascal_row_i64
+dyn i64[] pascal_row_i64(i64 n) {
+    dyn i64[] out
+    i64 j = 0
+    while (j <= n) { push(out, binomial_i64(n, j)); j++ }
+    return out
+}
+
+#@@fn central_binomial_i64
+i64 central_binomial_i64(i64 n) {
+    if (n < 0) { return 0 }
+    return binomial_i64(2 * n, n)
+}
+
+#@@fn falling_factorial_i64
+i64 falling_factorial_i64(i64 n, i64 k) {
+    if (k < 0) { return 0 }
+    i64 r = 1
+    i64 i = 0
+    while (i < k) { r *= (n - i); i++ }
+    return r
+}
+
+#@@fn rising_factorial_i64
+i64 rising_factorial_i64(i64 n, i64 k) {
+    if (k < 0) { return 0 }
+    i64 r = 1
+    i64 i = 0
+    while (i < k) { r *= (n + i); i++ }
+    return r
+}
+
+#@@fn double_factorial_i64
+i64 double_factorial_i64(i64 n) {
+    if (n <= 0) { return 1 }
+    i64 r = 1
+    i64 k = n
+    while (k > 1) { r *= k; k -= 2 }
+    return r
+}
+
+#@@fn popcount_i64
+i64 popcount_i64(i64 x) {
+    i64 n = 0
+    while (x != 0) {
+        if ((x & 1) != 0) { n++ }
+        x = x >>> 1
+    }
+    return n
+}
+
+#@@fn leading_zero_bits_i64
+i64 leading_zero_bits_i64(i64 x) {
+    if (x == 0) { return 64 }
+    i64 n = 0
+    i64 i = 63
+    while (i >= 0) {
+        if (((x >>> i) & 1) != 0) { return n }
+        n++
+        i--
+    }
+    return n
+}
+
+#@@fn trailing_one_bits_i64
+i64 trailing_one_bits_i64(i64 x) {
+    i64 n = 0
+    while ((x & 1) != 0) { n++; x = x >>> 1 }
+    return n
+}
+
+#@@fn bit_length_i64
+i64 bit_length_i64(i64 x) {
+    if (x == 0) { return 0 }
+    i64 n = 0
+    while (x != 0) { n++; x = x >>> 1 }
+    return n
+}
+
+#@@fn byteswap_i64
+i64 byteswap_i64(i64 x) {
+    i64 r = 0
+    i64 i = 0
+    while (i < 8) {
+        r = (r << 8) | (x & 255)
+        x = x >>> 8
+        i++
+    }
+    return r
+}
+
+#@@fn rotate_left_bits_i64
+i64 rotate_left_bits_i64(i64 x, i64 n) {
+    n %= 64
+    if (n < 0) { n += 64 }
+    if (n == 0) { return x }
+    return (x << n) | (x >>> (64 - n))
+}
+
+#@@fn rotate_right_bits_i64
+i64 rotate_right_bits_i64(i64 x, i64 n) {
+    n %= 64
+    if (n < 0) { n += 64 }
+    if (n == 0) { return x }
+    return (x >>> n) | (x << (64 - n))
+}
+
+#@@fn isolate_lowest_bit_i64
+i64 isolate_lowest_bit_i64(i64 x) {
+    return x & (-x)
+}
+
+#@@fn clear_lowest_bit_i64
+i64 clear_lowest_bit_i64(i64 x) {
+    return x & (x - 1)
+}
+
+#@@fn bit_smear_i64
+i64 bit_smear_i64(i64 x) {
+    x |= x >>> 1
+    x |= x >>> 2
+    x |= x >>> 4
+    x |= x >>> 8
+    x |= x >>> 16
+    x |= x >>> 32
+    return x
+}
+
+#@@fn next_combination_bits_i64
+i64 next_combination_bits_i64(i64 x) {
+    if (x <= 0) { return 0 }
+    i64 c = x & (-x)
+    i64 r = x + c
+    if (r == 0) { return 0 }
+    return (((r ^ x) >>> 2) / c) | r
+}
+
+#@@fn reverse_nibbles_i64
+i64 reverse_nibbles_i64(i64 x) {
+    i64 r = 0
+    i64 i = 0
+    while (i < 16) {
+        r = (r << 4) | (x & 15)
+        x = x >>> 4
+        i++
+    }
+    return r
+}
+
+#@@fn swap_halves_i64
+i64 swap_halves_i64(i64 x) {
+    return (x << 32) | (x >>> 32)
+}
+
+#@@fn highest_bit_mask_i64
+i64 highest_bit_mask_i64(i64 x) {
+    if (x == 0) { return 0 }
+    i64 n = 63
+    while (n > 0 && (((x >>> n) & 1) == 0)) { n-- }
+    return 1 << n
+}
+
+#@@fn bit_is_sparse_i64
+i32 bit_is_sparse_i64(i64 x) {
+    if ((x & (x >>> 1)) == 0) { return 1 }
+    return 0
+}
+
+#@@fn coin_change_min_coins_i64
+i64 coin_change_min_coins_i64(dyn i64[] coins, i64 amount) {
+    if (amount < 0) { return -1 }
+    dyn i64[] dp
+    i64 i = 0
+    while (i <= amount) { push(dp, -1); i++ }
+    dp[0] = 0
+    i64 a = 1
+    while (a <= amount) {
+        i64 c = 0
+        while (c < len(coins)) {
+            if (coins[c] > 0 && coins[c] <= a && dp[a - coins[c]] >= 0) {
+                i64 cand = dp[a - coins[c]] + 1
+                if (dp[a] < 0 || cand < dp[a]) { dp[a] = cand }
+            }
+            c++
+        }
+        a++
+    }
+    return dp[amount]
+}
+
+#@@fn coin_change_ways_i64
+i64 coin_change_ways_i64(dyn i64[] coins, i64 amount) {
+    if (amount < 0) { return 0 }
+    dyn i64[] dp
+    i64 i = 0
+    while (i <= amount) { push(dp, 0); i++ }
+    dp[0] = 1
+    i64 c = 0
+    while (c < len(coins)) {
+        if (coins[c] > 0) {
+            i64 a = coins[c]
+            while (a <= amount) { dp[a] += dp[a - coins[c]]; a++ }
+        }
+        c++
+    }
+    return dp[amount]
+}
+
+#@@fn knapsack_01_value_i64
+i64 knapsack_01_value_i64(dyn i64[] weights, dyn i64[] values, i64 cap) {
+    if (cap < 0) { return 0 }
+    dyn i64[] dp
+    i64 i = 0
+    while (i <= cap) { push(dp, 0); i++ }
+    i = 0
+    while (i < len(weights) && i < len(values)) {
+        i64 w = cap
+        while (w >= weights[i]) {
+            i64 cand = dp[w - weights[i]] + values[i]
+            if (cand > dp[w]) { dp[w] = cand }
+            w--
+        }
+        i++
+    }
+    return dp[cap]
+}
+
+#@@fn knapsack_01_items_i64
+dyn i64[] knapsack_01_items_i64(dyn i64[] weights, dyn i64[] values, i64 cap) {
+    dyn i64[] out
+    dyn i64[] rev
+    if (cap < 0) { return out }
+    i64 n = len(weights)
+    if (len(values) < n) { n = len(values) }
+    i64 cols = cap + 1
+    dyn i64[] dp
+    i64 i = 0
+    while (i < (n + 1) * cols) { push(dp, 0); i++ }
+    i = 1
+    while (i <= n) {
+        i64 w = 0
+        while (w <= cap) {
+            i64 best = dp[(i - 1) * cols + w]
+            if (weights[i - 1] <= w) {
+                i64 cand = dp[(i - 1) * cols + (w - weights[i - 1])] + values[i - 1]
+                if (cand > best) { best = cand }
+            }
+            dp[i * cols + w] = best
+            w++
+        }
+        i++
+    }
+    i64 w = cap
+    i = n
+    while (i > 0) {
+        if (dp[i * cols + w] != dp[(i - 1) * cols + w]) { push(rev, i - 1); w -= weights[i - 1] }
+        i--
+    }
+    i64 j = len(rev) - 1
+    while (j >= 0) { push(out, rev[j]); j-- }
+    return out
+}
+
+#@@fn stock_best_profit_1_i64
+i64 stock_best_profit_1_i64(dyn i64[] prices) {
+    if (len(prices) == 0) { return 0 }
+    i64 mn = prices[0]
+    i64 best = 0
+    i64 i = 0
+    while (i < len(prices)) {
+        if (prices[i] < mn) { mn = prices[i] }
+        if (prices[i] - mn > best) { best = prices[i] - mn }
+        i++
+    }
+    return best
+}
+
+#@@fn stock_best_profit_2_i64
+i64 stock_best_profit_2_i64(dyn i64[] prices) {
+    if (len(prices) == 0) { return 0 }
+    i64 buy1 = -prices[0]
+    i64 sell1 = 0
+    i64 buy2 = -prices[0]
+    i64 sell2 = 0
+    i64 i = 0
+    while (i < len(prices)) {
+        i64 p = prices[i]
+        if (-p > buy1) { buy1 = -p }
+        if (buy1 + p > sell1) { sell1 = buy1 + p }
+        if (sell1 - p > buy2) { buy2 = sell1 - p }
+        if (buy2 + p > sell2) { sell2 = buy2 + p }
+        i++
+    }
+    return sell2
+}
+
+#@@fn stock_best_profit_unlimited_i64
+i64 stock_best_profit_unlimited_i64(dyn i64[] prices) {
+    i64 total = 0
+    i64 i = 1
+    while (i < len(prices)) {
+        if (prices[i] > prices[i - 1]) { total += prices[i] - prices[i - 1] }
+        i++
+    }
+    return total
+}
+
+#@@fn house_robber_i64
+i64 house_robber_i64(dyn i64[] a) {
+    i64 prev2 = 0
+    i64 prev1 = 0
+    i64 i = 0
+    while (i < len(a)) {
+        i64 cur = prev1
+        if (prev2 + a[i] > cur) { cur = prev2 + a[i] }
+        prev2 = prev1
+        prev1 = cur
+        i++
+    }
+    return prev1
+}
+
+#@@fn house_robber_circular_i64
+i64 house_robber_circular_i64(dyn i64[] a) {
+    i64 n = len(a)
+    if (n == 0) { return 0 }
+    if (n == 1) { return a[0] }
+    i64 prev2 = 0
+    i64 prev1 = 0
+    i64 i = 0
+    while (i < n - 1) {
+        i64 cur = prev1
+        if (prev2 + a[i] > cur) { cur = prev2 + a[i] }
+        prev2 = prev1
+        prev1 = cur
+        i++
+    }
+    i64 best = prev1
+    prev2 = 0
+    prev1 = 0
+    i = 1
+    while (i < n) {
+        i64 cur = prev1
+        if (prev2 + a[i] > cur) { cur = prev2 + a[i] }
+        prev2 = prev1
+        prev1 = cur
+        i++
+    }
+    if (prev1 > best) { best = prev1 }
+    return best
+}
+
+#@@fn rod_cutting_max_value_i64
+i64 rod_cutting_max_value_i64(dyn i64[] prices) {
+    i64 n = len(prices)
+    dyn i64[] dp
+    i64 i = 0
+    while (i <= n) { push(dp, 0); i++ }
+    i64 len = 1
+    while (len <= n) {
+        i64 best = prices[len - 1]
+        i64 cut = 1
+        while (cut < len) {
+            i64 cand = dp[cut] + dp[len - cut]
+            if (cand > best) { best = cand }
+            cut++
+        }
+        dp[len] = best
+        len++
+    }
+    return dp[n]
+}
+
+#@@fn min_path_sum_grid_i64
+i64 min_path_sum_grid_i64(dyn i64[] grid, i64 r, i64 c) {
+    if (r <= 0 || c <= 0) { return 0 }
+    dyn i64[] dp
+    i64 i = 0
+    while (i < r * c) { push(dp, 0); i++ }
+    i = 0
+    while (i < r) {
+        i64 j = 0
+        while (j < c) {
+            if (i == 0 && j == 0) { dp[0] = grid[0] }
+            elif (i == 0) { dp[j] = dp[j - 1] + grid[j] }
+            elif (j == 0) { dp[i * c] = dp[(i - 1) * c] + grid[i * c] }
+            else {
+                i64 m = dp[(i - 1) * c + j]
+                if (dp[i * c + j - 1] < m) { m = dp[i * c + j - 1] }
+                dp[i * c + j] = m + grid[i * c + j]
+            }
+            j++
+        }
+        i++
+    }
+    return dp[r * c - 1]
+}
+
+#@@fn max_path_sum_grid_i64
+i64 max_path_sum_grid_i64(dyn i64[] grid, i64 r, i64 c) {
+    if (r <= 0 || c <= 0) { return 0 }
+    dyn i64[] dp
+    i64 i = 0
+    while (i < r * c) { push(dp, 0); i++ }
+    i = 0
+    while (i < r) {
+        i64 j = 0
+        while (j < c) {
+            if (i == 0 && j == 0) { dp[0] = grid[0] }
+            elif (i == 0) { dp[j] = dp[j - 1] + grid[j] }
+            elif (j == 0) { dp[i * c] = dp[(i - 1) * c] + grid[i * c] }
+            else {
+                i64 m = dp[(i - 1) * c + j]
+                if (dp[i * c + j - 1] > m) { m = dp[i * c + j - 1] }
+                dp[i * c + j] = m + grid[i * c + j]
+            }
+            j++
+        }
+        i++
+    }
+    return dp[r * c - 1]
+}
+
+#@@fn min_meeting_rooms_i64
+i64 min_meeting_rooms_i64(dyn i64[] starts, dyn i64[] ends) {
+    i64 n = len(starts)
+    if (len(ends) < n) { n = len(ends) }
+    i64 best = 0
+    i64 i = 0
+    while (i < n) {
+        i64 t = starts[i]
+        i64 cnt = 0
+        i64 j = 0
+        while (j < n) {
+            if (starts[j] <= t && t < ends[j]) { cnt++ }
+            j++
+        }
+        if (cnt > best) { best = cnt }
+        i++
+    }
+    return best
+}
+
+#@@fn max_nonoverlap_intervals_i64
+i64 max_nonoverlap_intervals_i64(dyn i64[] starts, dyn i64[] ends) {
+    i64 n = len(starts)
+    if (len(ends) < n) { n = len(ends) }
+    dyn i64[] ss
+    dyn i64[] ee
+    i64 i = 0
+    while (i < n) { push(ss, starts[i]); push(ee, ends[i]); i++ }
+    i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            if (ee[j] < ee[i]) {
+                i64 te = ee[i]; ee[i] = ee[j]; ee[j] = te
+                i64 ts = ss[i]; ss[i] = ss[j]; ss[j] = ts
+            }
+            j++
+        }
+        i++
+    }
+    i64 cnt = 0
+    i64 last_end = -9223372036854775807 - 1
+    i = 0
+    while (i < n) {
+        if (ss[i] >= last_end) { cnt++; last_end = ee[i] }
+        i++
+    }
+    return cnt
+}
+
+#@@fn interval_union_length_i64
+i64 interval_union_length_i64(dyn i64[] starts, dyn i64[] ends) {
+    i64 n = len(starts)
+    if (len(ends) < n) { n = len(ends) }
+    if (n == 0) { return 0 }
+    dyn i64[] ss
+    dyn i64[] ee
+    i64 i = 0
+    while (i < n) { push(ss, starts[i]); push(ee, ends[i]); i++ }
+    i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            if (ss[j] < ss[i] || (ss[j] == ss[i] && ee[j] < ee[i])) {
+                i64 ts = ss[i]; ss[i] = ss[j]; ss[j] = ts
+                i64 te = ee[i]; ee[i] = ee[j]; ee[j] = te
+            }
+            j++
+        }
+        i++
+    }
+    i64 total = 0
+    i64 cur_s = ss[0]
+    i64 cur_e = ee[0]
+    i = 1
+    while (i < n) {
+        if (ss[i] > cur_e) {
+            if (cur_e > cur_s) { total += cur_e - cur_s }
+            cur_s = ss[i]
+            cur_e = ee[i]
+        } elif (ee[i] > cur_e) { cur_e = ee[i] }
+        i++
+    }
+    if (cur_e > cur_s) { total += cur_e - cur_s }
+    return total
+}
+
+#@@fn job_sequencing_max_profit_i64
+i64 job_sequencing_max_profit_i64(dyn i64[] deadlines, dyn i64[] profits) {
+    i64 n = len(deadlines)
+    if (len(profits) < n) { n = len(profits) }
+    i64 slots = 0
+    i64 i = 0
+    while (i < n) { if (deadlines[i] > slots) { slots = deadlines[i] } i++ }
+    dyn i64[] dl
+    dyn i64[] pf
+    i = 0
+    while (i < n) { push(dl, deadlines[i]); push(pf, profits[i]); i++ }
+    i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            if (pf[j] > pf[i]) {
+                i64 tp = pf[i]; pf[i] = pf[j]; pf[j] = tp
+                i64 td = dl[i]; dl[i] = dl[j]; dl[j] = td
+            }
+            j++
+        }
+        i++
+    }
+    dyn i64[] assigned
+    i = 0
+    while (i <= slots) { push(assigned, 0); i++ }
+    i64 total = 0
+    i = 0
+    while (i < n) {
+        i64 slot = dl[i]
+        if (slot > slots) { slot = slots }
+        while (slot > 0 && assigned[slot] == 1) { slot-- }
+        if (slot > 0) { assigned[slot] = 1; total += pf[i] }
+        i++
+    }
+    return total
+}
+
+#@@fn lis_length_i64
+i64 lis_length_i64(dyn i64[] a) {
+    dyn i64[] dp
+    i64 i = 0
+    while (i < len(a)) { push(dp, 1); i++ }
+    i64 best = 0
+    i = 0
+    while (i < len(a)) {
+        i64 j = 0
+        while (j < i) {
+            if (a[j] < a[i] && dp[j] + 1 > dp[i]) { dp[i] = dp[j] + 1 }
+            j++
+        }
+        if (dp[i] > best) { best = dp[i] }
+        i++
+    }
+    return best
+}
+
+#@@fn lds_length_i64
+i64 lds_length_i64(dyn i64[] a) {
+    dyn i64[] dp
+    i64 i = 0
+    while (i < len(a)) { push(dp, 1); i++ }
+    i64 best = 0
+    i = 0
+    while (i < len(a)) {
+        i64 j = 0
+        while (j < i) {
+            if (a[j] > a[i] && dp[j] + 1 > dp[i]) { dp[i] = dp[j] + 1 }
+            j++
+        }
+        if (dp[i] > best) { best = dp[i] }
+        i++
+    }
+    return best
+}
+
+#@@fn lcs_length_str
+i64 lcs_length_str(str a, str b) {
+    i64 na = len(a)
+    i64 nb = len(b)
+    dyn i64[] dp
+    i64 i = 0
+    while (i < (na + 1) * (nb + 1)) { push(dp, 0); i++ }
+    i = 1
+    while (i <= na) {
+        i64 j = 1
+        while (j <= nb) {
+            if (a[i - 1] == b[j - 1]) { dp[i * (nb + 1) + j] = dp[(i - 1) * (nb + 1) + j - 1] + 1 }
+            else {
+                i64 m = dp[(i - 1) * (nb + 1) + j]
+                if (dp[i * (nb + 1) + j - 1] > m) { m = dp[i * (nb + 1) + j - 1] }
+                dp[i * (nb + 1) + j] = m
+            }
+            j++
+        }
+        i++
+    }
+    return dp[na * (nb + 1) + nb]
+}
+
+#@@fn lcs_str
+str lcs_str(str a, str b) {
+    i64 na = len(a)
+    i64 nb = len(b)
+    dyn i64[] dp
+    i64 i = 0
+    while (i < (na + 1) * (nb + 1)) { push(dp, 0); i++ }
+    i = 1
+    while (i <= na) {
+        i64 j = 1
+        while (j <= nb) {
+            if (a[i - 1] == b[j - 1]) { dp[i * (nb + 1) + j] = dp[(i - 1) * (nb + 1) + j - 1] + 1 }
+            else {
+                i64 m = dp[(i - 1) * (nb + 1) + j]
+                if (dp[i * (nb + 1) + j - 1] > m) { m = dp[i * (nb + 1) + j - 1] }
+                dp[i * (nb + 1) + j] = m
+            }
+            j++
+        }
+        i++
+    }
+    dyn i32[] codes
+    i = na
+    i64 j = nb
+    while (i > 0 && j > 0) {
+        if (a[i - 1] == b[j - 1]) { push(codes, a[i - 1]); i--; j-- }
+        elif (dp[(i - 1) * (nb + 1) + j] >= dp[i * (nb + 1) + j - 1]) { i-- }
+        else { j-- }
+    }
+    str r = ""
+    i64 k = len(codes) - 1
+    while (k >= 0) { r = r + chr(codes[k]); k-- }
+    return r
+}
+
+#@@fn edit_distance_str
+i64 edit_distance_str(str a, str b) {
+    i64 na = len(a)
+    i64 nb = len(b)
+    dyn i64[] dp
+    i64 i = 0
+    while (i < (na + 1) * (nb + 1)) { push(dp, 0); i++ }
+    i = 0
+    while (i <= na) { dp[i * (nb + 1)] = i; i++ }
+    i64 j = 0
+    while (j <= nb) { dp[j] = j; j++ }
+    i = 1
+    while (i <= na) {
+        j = 1
+        while (j <= nb) {
+            if (a[i - 1] == b[j - 1]) { dp[i * (nb + 1) + j] = dp[(i - 1) * (nb + 1) + j - 1] }
+            else {
+                i64 m = dp[(i - 1) * (nb + 1) + j]
+                if (dp[i * (nb + 1) + j - 1] < m) { m = dp[i * (nb + 1) + j - 1] }
+                if (dp[(i - 1) * (nb + 1) + j - 1] < m) { m = dp[(i - 1) * (nb + 1) + j - 1] }
+                dp[i * (nb + 1) + j] = m + 1
+            }
+            j++
+        }
+        i++
+    }
+    return dp[na * (nb + 1) + nb]
+}
+
+#@@fn longest_common_substring_len_str
+i64 longest_common_substring_len_str(str a, str b) {
+    i64 na = len(a)
+    i64 nb = len(b)
+    dyn i64[] dp
+    i64 i = 0
+    while (i < (na + 1) * (nb + 1)) { push(dp, 0); i++ }
+    i64 best = 0
+    i = 1
+    while (i <= na) {
+        i64 j = 1
+        while (j <= nb) {
+            if (a[i - 1] == b[j - 1]) {
+                dp[i * (nb + 1) + j] = dp[(i - 1) * (nb + 1) + j - 1] + 1
+                if (dp[i * (nb + 1) + j] > best) { best = dp[i * (nb + 1) + j] }
+            }
+            j++
+        }
+        i++
+    }
+    return best
+}
+
+#@@fn longest_common_substring_str
+str longest_common_substring_str(str a, str b) {
+    i64 na = len(a)
+    i64 nb = len(b)
+    dyn i64[] dp
+    i64 i = 0
+    while (i < (na + 1) * (nb + 1)) { push(dp, 0); i++ }
+    i64 best = 0
+    i64 bei = 0
+    i64 bej = 0
+    i = 1
+    while (i <= na) {
+        i64 j = 1
+        while (j <= nb) {
+            if (a[i - 1] == b[j - 1]) {
+                dp[i * (nb + 1) + j] = dp[(i - 1) * (nb + 1) + j - 1] + 1
+                if (dp[i * (nb + 1) + j] > best) { best = dp[i * (nb + 1) + j]; bei = i; bej = j }
+            }
+            j++
+        }
+        i++
+    }
+    if (best == 0) { return "" }
+    return str_slice(a, bei - best, bei)
+}
+
+#@@fn fmix64_i64
+i64 fmix64_i64(i64 x) {
+    i64 h = x
+    h ^= h >>> 33
+    h = h * -49064778989728563
+    h ^= h >>> 33
+    h = h * -4265267296055464877
+    h ^= h >>> 33
+    return h
+}
+
+#@@fn wang_hash_i64
+i64 wang_hash_i64(i64 x) {
+    i64 h = x
+    h = (h ^ 61) ^ (h >>> 16)
+    h = h + (h << 3)
+    h = h ^ (h >>> 4)
+    h = h * 668265261
+    h = h ^ (h >>> 15)
+    return h
+}
+
+#@@fn knuth_hash_32_i64
+i64 knuth_hash_32_i64(i64 x) {
+    return (x * 2654435761) & 4294967295
+}
+
+#@@fn hash_combine_i64
+i64 hash_combine_i64(i64 a, i64 b) {
+    i64 h = a ^ (b + -7046029254386353131 + (a << 6) + (a >>> 2))
+    return h
+}
+
+#@@fn rng_float_range
+double rng_float_range(dyn i64[] box, double lo, double hi) {
+    return lo + (hi - lo) * rng_float(box)
+}
+
+#@@fn rng_bool_percent
+i32 rng_bool_percent(dyn i64[] box, i64 pct) {
+    if (pct <= 0) { return 0 }
+    if (pct >= 100) { return 1 }
+    if (rng_int(box, 0, 99) < pct) { return 1 }
+    return 0
+}
+
+#@@fn rng_choice_i64
+i64 rng_choice_i64(dyn i64[] box, dyn i64[] a) {
+    if (len(a) == 0) { return 0 }
+    return a[rng_int(box, 0, len(a) - 1)]
+}
+
+#@@fn rng_choice_str
+str rng_choice_str(dyn i64[] box, dyn str[] a) {
+    if (len(a) == 0) { return "" }
+    return a[rng_int(box, 0, len(a) - 1)]
+}
+
+#@@fn rng_shuffle_i64
+dyn i64[] rng_shuffle_i64(dyn i64[] box, dyn i64[] a) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, a[i]); i++ }
+    i = len(out) - 1
+    while (i > 0) {
+        i64 j = rng_int(box, 0, i)
+        i64 t = out[i]
+        out[i] = out[j]
+        out[j] = t
+        i--
+    }
+    return out
+}
+
+#@@fn rng_sample_i64
+dyn i64[] rng_sample_i64(dyn i64[] box, dyn i64[] a, i64 k) {
+    dyn i64[] out
+    if (k <= 0 || len(a) == 0) { return out }
+    dyn i64[] pool = rng_shuffle_i64(box, a)
+    i64 take = k
+    if (take > len(pool)) { take = len(pool) }
+    i64 i = 0
+    while (i < take) { push(out, pool[i]); i++ }
+    return out
+}
+
+#@@fn rng_bytes_i64
+dyn i64[] rng_bytes_i64(dyn i64[] box, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) { push(out, rng_int(box, 0, 255)); i++ }
+    return out
+}
+
+#@@fn rng_advance_i64
+i64 rng_advance_i64(dyn i64[] box, i64 steps) {
+    i64 i = 0
+    while (i < steps && len(box) > 0) { box[0] = rng_lcg_next(box[0]); i++ }
+    if (len(box) == 0) { return 0 }
+    return box[0]
+}
+
+#@@fn roman_char_value_i32
+i64 roman_char_value_i32(i32 c) {
+        if (c == 73) { return 1 }
+        if (c == 86) { return 5 }
+        if (c == 88) { return 10 }
+        if (c == 76) { return 50 }
+        if (c == 67) { return 100 }
+        if (c == 68) { return 500 }
+        if (c == 77) { return 1000 }
+        return 0
+    
+}
+
+#@@fn int_to_roman_str
+str int_to_roman_str(i64 n) {
+        if (n <= 0 || n > 3999) { return "" }
+        dyn i64[] vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+        dyn str[] syms = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+        str r = ""
+        i64 i = 0
+        while (i < len(vals)) {
+            while (n >= vals[i]) { r = r + syms[i]; n -= vals[i] }
+            i++
+        }
+        return r
+    
+}
+
+#@@fn roman_str_to_int
+i64 roman_str_to_int(str s) {
+        if (len(s) == 0) { return -1 }
+        i64 total = 0
+        i64 i = 0
+        while (i < len(s)) {
+            i64 v = roman_char_value_i32(s[i])
+            if (v == 0) { return -1 }
+            if (i + 1 < len(s)) {
+                i64 nx = roman_char_value_i32(s[i + 1])
+                if (nx == 0) { return -1 }
+                if (v < nx) { total -= v } else { total += v }
+            } else {
+                total += v
+            }
+            i++
+        }
+        return total
+    
+}
+
+#@@fn gcd2_i64
+i64 gcd2_i64(i64 a, i64 b) {
+        if (a < 0) { a = -a }
+        if (b < 0) { b = -b }
+        while (b != 0) { i64 t = a % b; a = b; b = t }
+        return a
+    
+}
+
+#@@fn lcm2_i64
+i64 lcm2_i64(i64 a, i64 b) {
+        if (a == 0 || b == 0) { return 0 }
+        i64 g = gcd2_i64(a, b)
+        i64 r = (a / g) * b
+        if (r < 0) { r = -r }
+        return r
+    
+}
+
+#@@fn factorial_i64
+i64 factorial_i64(i64 n) {
+        if (n < 0) { return 0 }
+        i64 r = 1
+        i64 i = 2
+        while (i <= n) { r *= i; i++ }
+        return r
+    
+}
+
+#@@fn multifactorial_i64
+i64 multifactorial_i64(i64 n, i64 k) {
+        if (k <= 0) { return 0 }
+        if (n < 0) { return 0 }
+        i64 r = 1
+        i64 m = n
+        while (m > 0) { r *= m; m -= k }
+        return r
+    
+}
+
+#@@fn primorial_i64
+i64 primorial_i64(i64 n) {
+        i64 r = 1
+        i64 i = 2
+        while (i <= n) { if (num_is_prime(i) == 1) { r *= i } i++ }
+        return r
+    
+}
+
+#@@fn pow_limit_i64
+i64 pow_limit_i64(i64 base, i64 exp, i64 limit) {
+        if (exp < 0) { return 0 }
+        if (base == 1) { return 1 }
+        if (base == 0) { if (exp == 0) { return 1 } return 0 }
+        i64 r = 1
+        i64 i = 0
+        i64 b = base
+        if (b < 0) { b = -b }
+        while (i < exp) {
+            if (r > limit / b) { return limit + 1 }
+            r *= b
+            i++
+        }
+        if (base < 0 && exp % 2 != 0) { r = -r }
+        return r
+    
+}
+
+#@@fn isqrt_i64
+i64 isqrt_i64(i64 n) {
+        if (n < 0) { return -1 }
+        if (n < 2) { return n }
+        i64 lo = 1
+        i64 hi = n
+        if (hi > 3037000500) { hi = 3037000500 }
+        while (lo < hi) {
+            i64 mid = lo + (hi - lo + 1) / 2
+            if (mid <= n / mid) { lo = mid } else { hi = mid - 1 }
+        }
+        return lo
+    
+}
+
+#@@fn int_nth_root_i64
+i64 int_nth_root_i64(i64 n, i64 k) {
+        if (k <= 0) { return -1 }
+        if (n < 0) { return -1 }
+        if (k == 1) { return n }
+        if (n < 2) { return n }
+        i64 lo = 1
+        i64 hi = n
+        if (hi > 1000000000) { hi = 1000000000 }
+        while (lo < hi) {
+            i64 mid = lo + (hi - lo + 1) / 2
+            i64 p = pow_limit_i64(mid, k, n)
+            if (p <= n) { lo = mid } else { hi = mid - 1 }
+        }
+        return lo
+    
+}
+
+#@@fn is_perfect_power_i64
+i32 is_perfect_power_i64(i64 n) {
+        if (n < 4) { return 0 }
+        i64 e = 2
+        while (e <= 60) {
+            i64 r = int_nth_root_i64(n, e)
+            if (r >= 2 && pow_limit_i64(r, e, n) == n) { return 1 }
+            if (e > 60) { break }
+            if (pow_limit_i64(2, e, n) > n) { break }
+            e++
+        }
+        return 0
+    
+}
+
+#@@fn perfect_power_parts_i64
+dyn i64[] perfect_power_parts_i64(i64 n) {
+        dyn i64[] out
+        if (n < 4) { return out }
+        i64 e = 60
+        while (e >= 2) {
+            i64 r = int_nth_root_i64(n, e)
+            if (r >= 2 && pow_limit_i64(r, e, n) == n) { push(out, r); push(out, e); return out }
+            e--
+        }
+        return out
+    
+}
+
+#@@fn int_log_base_floor_i64
+i64 int_log_base_floor_i64(i64 n, i64 base) {
+        if (base <= 1 || n <= 0) { return -1 }
+        i64 c = 0
+        i64 m = n
+        while (m >= base) { m /= base; c++ }
+        return c
+    
+}
+
+#@@fn log2_ceil_i64
+i64 log2_ceil_i64(i64 n) {
+        if (n <= 1) { return 0 }
+        i64 c = 0
+        i64 p = 1
+        while (p < n) { p *= 2; c++ }
+        return c
+    
+}
+
+#@@fn fermat_number_i64
+i64 fermat_number_i64(i64 k) {
+        if (k < 0 || k > 5) { return -1 }
+        i64 e = 1
+        i64 i = 0
+        while (i < k) { e *= 2; i++ }
+        i64 p = 1
+        i = 0
+        while (i < e) { p *= 2; i++ }
+        return p + 1
+    
+}
+
+#@@fn is_fermat_prime_i64
+i32 is_fermat_prime_i64(i64 n) {
+        if (num_is_prime(n) == 0) { return 0 }
+        i64 m = n - 1
+        if (m <= 0) { return 0 }
+        i64 e = 0
+        i64 t = m
+        while (t > 1) { if (t % 2 != 0) { return 0 } t /= 2; e++ }
+        if (e == 0) { return 1 }
+        if ((e & (e - 1)) == 0) { return 1 }
+        return 0
+    
+}
+
+#@@fn addmod_i64
+i64 addmod_i64(i64 a, i64 b, i64 mod) {
+        if (mod <= 0) { return 0 }
+        i64 x = pmod(a, mod)
+        i64 y = pmod(b, mod)
+        i64 s = x + y
+        if (s >= mod) { s -= mod }
+        return s
+    
+}
+
+#@@fn mulmod_i64
+i64 mulmod_i64(i64 a, i64 b, i64 mod) {
+        if (mod <= 0) { return 0 }
+        i64 x = pmod(a, mod)
+        i64 y = pmod(b, mod)
+        i64 r = 0
+        while (y > 0) {
+            if (y % 2 == 1) { r = addmod_i64(r, x, mod) }
+            y /= 2
+            if (y > 0 || x != 0) { x = addmod_i64(x, x, mod) }
+        }
+        return r
+    
+}
+
+#@@fn powmod_i64
+i64 powmod_i64(i64 base, i64 exp, i64 mod) {
+        if (mod <= 0) { return 0 }
+        if (exp < 0) { return 0 }
+        i64 r = pmod(1, mod)
+        i64 b = pmod(base, mod)
+        i64 e = exp
+        while (e > 0) {
+            if (e % 2 == 1) { r = mulmod_i64(r, b, mod) }
+            e /= 2
+            if (e > 0) { b = mulmod_i64(b, b, mod) }
+        }
+        return r
+    
+}
+
+#@@fn egcd_coeffs_i64
+dyn i64[] egcd_coeffs_i64(i64 a, i64 b) {
+        dyn i64[] out
+        i64 old_r = a
+        i64 r = b
+        i64 old_s = 1
+        i64 s = 0
+        i64 old_t = 0
+        i64 t = 1
+        while (r != 0) {
+            i64 q = old_r / r
+            i64 tmp = r
+            r = old_r - q * r
+            old_r = tmp
+            tmp = s
+            s = old_s - q * s
+            old_s = tmp
+            tmp = t
+            t = old_t - q * t
+            old_t = tmp
+        }
+        push(out, old_r)
+        push(out, old_s)
+        push(out, old_t)
+        return out
+    
+}
+
+#@@fn crt_i64
+i64 crt_i64(i64 r1, i64 m1, i64 r2, i64 m2) {
+        if (m1 <= 0 || m2 <= 0) { return -1 }
+        i64 a1 = pmod(r1, m1)
+        i64 a2 = pmod(r2, m2)
+        dyn i64[] eg = egcd_coeffs_i64(m1, m2)
+        i64 g = eg[0]
+        if (g < 0) { g = -g }
+        if (g == 0) { return -1 }
+        i64 diff = a2 - a1
+        if (pmod(diff, g) != 0) { return -1 }
+        i64 lcm = m1 / g * m2
+        i64 inv = eg[1]
+        i64 m2g = m2 / g
+        i64 k = mulmod_i64(pmod(diff / g, m2g), pmod(inv, m2g), m2g)
+        i64 x = a1 + m1 * k
+        return pmod(x, lcm)
+    
+}
+
+#@@fn solve_congruence_i64
+dyn i64[] solve_congruence_i64(i64 a, i64 b, i64 mod) {
+        dyn i64[] out
+        if (mod <= 0) { return out }
+        i64 aa = pmod(a, mod)
+        i64 bb = pmod(b, mod)
+        dyn i64[] eg = egcd_coeffs_i64(aa, mod)
+        i64 g = eg[0]
+        if (g <= 0) { return out }
+        if (bb % g != 0) { return out }
+        i64 step = mod / g
+        i64 x0 = mulmod_i64(eg[1], bb / g, step)
+        push(out, x0)
+        push(out, step)
+        return out
+    
+}
+
+#@@fn inv_mod_prime_i64
+i64 inv_mod_prime_i64(i64 a, i64 p) {
+        if (p <= 1) { return -1 }
+        if (num_is_prime(p) == 0) { return -1 }
+        i64 aa = pmod(a, p)
+        if (aa == 0) { return -1 }
+        return powmod_i64(aa, p - 2, p)
+    
+}
+
+#@@fn factorial_mod_prime_i64
+i64 factorial_mod_prime_i64(i64 n, i64 p) {
+        if (p <= 1 || n < 0) { return 0 }
+        if (n >= p) { return 0 }
+        i64 r = 1
+        i64 i = 2
+        while (i <= n) { r = mulmod_i64(r, i, p); i++ }
+        return r
+    
+}
+
+#@@fn wilson_prime_i64
+i32 wilson_prime_i64(i64 p) {
+        if (num_is_prime(p) == 0) { return 0 }
+        i64 mod = p * p
+        i64 r = 1
+        i64 i = 2
+        while (i < p) { r = mulmod_i64(r, i, mod); i++ }
+        if (r == mod - 1) { return 1 }
+        return 0
+    
+}
+
+#@@fn binomial_mod_prime_i64
+i64 binomial_mod_prime_i64(i64 n, i64 k, i64 p) {
+        if (p <= 1 || k < 0 || n < 0) { return 0 }
+        if (k > n) { return 0 }
+        dyn i64[] fact
+        dyn i64[] invfact
+        i64 i = 0
+        while (i < p) { push(fact, 1); push(invfact, 1); i++ }
+        fact[0] = 1
+        i = 1
+        while (i < p) { fact[i] = mulmod_i64(fact[i - 1], i, p); i++ }
+        invfact[p - 1] = inv_mod_prime_i64(fact[p - 1], p)
+        i = p - 2
+        while (i >= 0) { invfact[i] = mulmod_i64(invfact[i + 1], i + 1, p); i-- }
+        i64 res = 1
+        i64 nn = n
+        i64 kk = k
+        while (nn > 0 || kk > 0) {
+            i64 ni = nn % p
+            i64 ki = kk % p
+            if (ki > ni) { return 0 }
+            i64 c = fact[ni]
+            c = mulmod_i64(c, invfact[ki], p)
+            c = mulmod_i64(c, invfact[ni - ki], p)
+            res = mulmod_i64(res, c, p)
+            nn /= p
+            kk /= p
+        }
+        return res
+    
+}
+
+#@@fn sqrt_mod_prime_i64p3
+i64 sqrt_mod_prime_i64p3(i64 a, i64 p) {
+        if (p <= 2) { return -1 }
+        if (p % 4 != 3) { return -1 }
+        i64 aa = pmod(a, p)
+        if (aa == 0) { return 0 }
+        if (legendre_symbol_i64(aa, p) != 1) { return -1 }
+        i64 r = powmod_i64(aa, (p + 1) / 4, p)
+        return r
+    
+}
+
+#@@fn tonelli_shanks_i64
+i64 tonelli_shanks_i64(i64 a, i64 p) {
+        if (p == 2) { return pmod(a, 2) }
+        if (p <= 1) { return -1 }
+        i64 aa = pmod(a, p)
+        if (aa == 0) { return 0 }
+        if (legendre_symbol_i64(aa, p) != 1) { return -1 }
+        i64 q = p - 1
+        i64 s = 0
+        while (q % 2 == 0) { q /= 2; s++ }
+        if (s == 1) { return powmod_i64(aa, (p + 1) / 4, p) }
+        i64 z = 2
+        while (legendre_symbol_i64(z, p) != -1) { z++ }
+        i64 c = powmod_i64(z, q, p)
+        i64 r = powmod_i64(aa, (q + 1) / 2, p)
+        i64 t = powmod_i64(aa, q, p)
+        i64 m = s
+        while (t != 1) {
+            i64 i = 1
+            i64 t2 = mulmod_i64(t, t, p)
+            while (i < m) {
+                if (t2 == 1) { break }
+                t2 = mulmod_i64(t2, t2, p)
+                i++
+            }
+            if (i >= m) { return -1 }
+            i64 b = c
+            i64 j = 0
+            while (j < m - i - 1) { b = mulmod_i64(b, b, p); j++ }
+            r = mulmod_i64(r, b, p)
+            c = mulmod_i64(b, b, p)
+            t = mulmod_i64(t, c, p)
+            m = i
+        }
+        return r
+    
+}
+
+#@@fn discrete_log_i64
+i64 discrete_log_i64(i64 g, i64 h, i64 p) {
+        if (p <= 1) { return -1 }
+        i64 hh = pmod(h, p)
+        i64 gg = pmod(g, p)
+        if (hh == 1) { return 0 }
+        i64 m = isqrt_i64(p) + 1
+        dyn i64[] vals
+        dyn i64[] idxs
+        i64 cur = 1
+        i64 j = 0
+        while (j < m) { push(vals, cur); push(idxs, j); cur = mulmod_i64(cur, gg, p); j++ }
+        i64 factor = powmod_i64(gg, m, p)
+        i64 invf = inv_mod_prime_i64(factor, p)
+        if (invf < 0) { return -1 }
+        i64 cur2 = hh
+        i64 i = 0
+        while (i < m) {
+            i64 t = 0
+            while (t < len(vals)) {
+                if (vals[t] == cur2) { return idxs[t] + i * m }
+                t++
+            }
+            cur2 = mulmod_i64(cur2, invf, p)
+            i++
+        }
+        return -1
+    
+}
+
+#@@fn is_strong_pseudoprime_base_i64
+i32 is_strong_pseudoprime_base_i64(i64 n, i64 a) {
+        if (n < 2) { return 0 }
+        if (n == 2 || n == 3) { return 1 }
+        if (n % 2 == 0) { return 0 }
+        i64 aa = pmod(a, n)
+        if (aa == 0) { return 1 }
+        i64 d = n - 1
+        i64 r = 0
+        while (d % 2 == 0) { d /= 2; r++ }
+        i64 x = powmod_i64(aa, d, n)
+        if (x == 1 || x == n - 1) { return 1 }
+        i64 i = 0
+        while (i < r - 1) {
+            x = mulmod_i64(x, x, n)
+            if (x == n - 1) { return 1 }
+            i++
+        }
+        return 0
+    
+}
+
+#@@fn is_pseudoprime_base_i64
+i32 is_pseudoprime_base_i64(i64 n, i64 a) {
+        if (n < 4) { return 0 }
+        if (num_is_prime(n) == 1) { return 0 }
+        i64 aa = pmod(a, n)
+        if (aa == 0) { return 0 }
+        if (powmod_i64(aa, n - 1, n) == 1) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_euler_pseudoprime_base_i64
+i32 is_euler_pseudoprime_base_i64(i64 n, i64 a) {
+        if (n < 4 || n % 2 == 0) { return 0 }
+        if (num_is_prime(n) == 1) { return 0 }
+        i64 aa = pmod(a, n)
+        if (aa == 0) { return 0 }
+        if (gcd2_i64(aa, n) != 1) { return 0 }
+        i64 lhs = powmod_i64(aa, (n - 1) / 2, n)
+        i64 rhs = jacobi_symbol_i64(aa, n)
+        if (rhs < 0) { rhs += n }
+        if (lhs == rhs) { return 1 }
+        return 0
+    
+}
+
+#@@fn miller_rabin_i64
+i32 miller_rabin_i64(i64 n) {
+        if (n < 2) { return 0 }
+        dyn i64[] small = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]
+        i64 i = 0
+        while (i < len(small)) {
+            if (n == small[i]) { return 1 }
+            if (n % small[i] == 0) { return 0 }
+            i++
+        }
+        dyn i64[] bases = [2, 3, 5, 7, 11, 13, 17]
+        i = 0
+        while (i < len(bases)) {
+            if (bases[i] < n && is_strong_pseudoprime_base_i64(n, bases[i]) == 0) { return 0 }
+            i++
+        }
+        return 1
+    
+}
+
+#@@fn is_carmichael_i64
+i32 is_carmichael_i64(i64 n) {
+        if (n < 4) { return 0 }
+        if (num_is_prime(n) == 1) { return 0 }
+        i64 a = 2
+        while (a < n) {
+            if (gcd2_i64(a, n) == 1) {
+                if (powmod_i64(a, n - 1, n) != 1) { return 0 }
+            }
+            a++
+        }
+        return 1
+    
+}
+
+#@@fn korselt_criterion_i64
+i32 korselt_criterion_i64(i64 n) {
+        if (n < 4) { return 0 }
+        if (num_is_prime(n) == 1) { return 0 }
+        dyn i64[] fl = prime_factors_with_exp_i64(n)
+        i64 i = 0
+        while (i < len(fl)) {
+            i64 p = fl[i]
+            i64 e = fl[i + 1]
+            if (e != 1) { return 0 }
+            if ((n - 1) % (p - 1) != 0) { return 0 }
+            i += 2
+        }
+        return 1
+    
+}
+
+#@@fn order_mod_prime_i64
+i64 order_mod_prime_i64(i64 g, i64 p) {
+        if (p <= 1) { return -1 }
+        if (num_is_prime(p) == 0) { return -1 }
+        i64 gg = pmod(g, p)
+        if (gg == 0) { return -1 }
+        i64 ord = p - 1
+        dyn i64[] fl = prime_factors_with_exp_i64(ord)
+        i64 i = 0
+        while (i < len(fl)) {
+            i64 q = fl[i]
+            while (ord % q == 0 && powmod_i64(gg, ord / q, p) == 1) { ord /= q }
+            i += 2
+        }
+        return ord
+    
+}
+
+#@@fn is_quadratic_residue_prime_i64
+i32 is_quadratic_residue_prime_i64(i64 a, i64 p) {
+        if (num_is_prime(p) == 0) { return 0 }
+        if (legendre_symbol_i64(pmod(a, p), p) == 1) { return 1 }
+        return 0
+    
+}
+
+#@@fn prime_factors_with_exp_i64
+dyn i64[] prime_factors_with_exp_i64(i64 n) {
+        dyn i64[] out
+        if (n < 0) { n = -n }
+        if (n < 2) { return out }
+        i64 m = n
+        if (m < 0) { m = -m }
+        i64 p = 2
+        while (p * p <= m) {
+            if (m % p == 0) {
+                i64 c = 0
+                while (m % p == 0) { m /= p; c++ }
+                push(out, p)
+                push(out, c)
+            }
+            if (p == 2) { p = 3 } else { p += 2 }
+        }
+        if (m > 1) { push(out, m); push(out, 1) }
+        return out
+    
+}
+
+#@@fn carmichael_i64
+i64 carmichael_i64(i64 n) {
+        if (n < 1) { return 0 }
+        if (n == 1) { return 1 }
+        dyn i64[] fl = prime_factors_with_exp_i64(n)
+        i64 lam = 1
+        i64 i = 0
+        while (i < len(fl)) {
+            i64 p = fl[i]
+            i64 e = fl[i + 1]
+            i64 cur = 1
+            if (p == 2) {
+                if (e <= 2) { cur = 1
+                    if (e == 2) { cur = 2 }
+                } else {
+                    cur = 1
+                    i64 j = 0
+                    while (j < e - 2) { cur *= 2; j++ }
+                }
+            } else {
+                cur = p - 1
+                i64 j = 1
+                while (j < e) { cur *= p; j++ }
+            }
+            lam = lcm2_i64(lam, cur)
+            i += 2
+        }
+        return lam
+    
+}
+
+#@@fn liouville_lambda_i64
+i64 liouville_lambda_i64(i64 n) {
+        if (n < 1) { return 0 }
+        dyn i64[] fl = prime_factors_with_exp_i64(n)
+        i64 tot = 0
+        i64 i = 0
+        while (i < len(fl)) { tot += fl[i + 1]; i += 2 }
+        if (tot % 2 == 0) { return 1 }
+        return -1
+    
+}
+
+#@@fn divisor_sigma_k_i64
+i64 divisor_sigma_k_i64(i64 n, i64 k) {
+        if (n < 1 || k < 0) { return 0 }
+        dyn i64[] ds = divisors_i64(n)
+        i64 s = 0
+        i64 i = 0
+        while (i < len(ds)) {
+            i64 p = 1
+            i64 j = 0
+            while (j < k) { p *= ds[i]; j++ }
+            s += p
+            i++
+        }
+        return s
+    
+}
+
+#@@fn dedekind_psi_i64
+i64 dedekind_psi_i64(i64 n) {
+        if (n < 1) { return 0 }
+        dyn i64[] fl = prime_factors_with_exp_i64(n)
+        i64 r = 1
+        i64 i = 0
+        while (i < len(fl)) {
+            i64 p = fl[i]
+            i64 e = fl[i + 1]
+            i64 pe = 1
+            i64 j = 0
+            while (j < e) { pe *= p; j++ }
+            r *= pe / p * (p + 1)
+            i += 2
+        }
+        return r
+    
+}
+
+#@@fn jordan_totient_i64
+i64 jordan_totient_i64(i64 n, i64 k) {
+        if (n < 1 || k < 0) { return 0 }
+        dyn i64[] fl = prime_factors_with_exp_i64(n)
+        i64 r = 1
+        i64 j = 0
+        while (j < k) { r *= n; j++ }
+        i64 i = 0
+        while (i < len(fl)) {
+            i64 p = fl[i]
+            i64 pk = 1
+            j = 0
+            while (j < k) { pk *= p; j++ }
+            r = r / pk * (pk - 1)
+            i += 2
+        }
+        return r
+    
+}
+
+#@@fn lcm_range_i64
+i64 lcm_range_i64(i64 n) {
+        if (n < 1) { return 0 }
+        i64 r = 1
+        i64 i = 2
+        while (i <= n) { r = lcm2_i64(r, i); i++ }
+        return r
+    
+}
+
+#@@fn totient_chain_len_i64
+i64 totient_chain_len_i64(i64 n) {
+        if (n < 1) { return 0 }
+        i64 c = 0
+        i64 m = n
+        while (m > 1) { m = euler_phi_i64(m); c++ }
+        return c
+    
+}
+
+#@@fn menon_i64
+i64 menon_i64(i64 n) {
+        if (n < 1) { return 0 }
+        i64 s = 0
+        i64 i = 1
+        while (i <= n) {
+            if (gcd2_i64(i, n) == 1) { s += gcd2_i64(i - 1, n) }
+            i++
+        }
+        return s
+    
+}
+
+#@@fn digit_prod_i64
+i64 digit_prod_i64(i64 n) {
+        i64 m = n
+        if (m < 0) { m = -m }
+        if (m == 0) { return 0 }
+        i64 r = 1
+        while (m > 0) { r *= m % 10; m /= 10 }
+        return r
+    
+}
+
+#@@fn digit_square_sum_i64
+i64 digit_square_sum_i64(i64 n) {
+        i64 m = n
+        if (m < 0) { m = -m }
+        i64 s = 0
+        while (m > 0) { i64 d = m % 10; s += d * d; m /= 10 }
+        return s
+    
+}
+
+#@@fn digit_cube_sum_i64
+i64 digit_cube_sum_i64(i64 n) {
+        i64 m = n
+        if (m < 0) { m = -m }
+        i64 s = 0
+        while (m > 0) { i64 d = m % 10; s += d * d * d; m /= 10 }
+        return s
+    
+}
+
+#@@fn digital_root_i64
+i64 digital_root_i64(i64 n) {
+        i64 m = n
+        if (m < 0) { m = -m }
+        while (m >= 10) { m = digit_sum_i64(m) }
+        return m
+    
+}
+
+#@@fn additive_persistence_i64
+i64 additive_persistence_i64(i64 n) {
+        i64 m = n
+        if (m < 0) { m = -m }
+        i64 c = 0
+        while (m >= 10) { m = digit_sum_i64(m); c++ }
+        return c
+    
+}
+
+#@@fn multiplicative_persistence_i64
+i64 multiplicative_persistence_i64(i64 n) {
+        i64 m = n
+        if (m < 0) { m = -m }
+        i64 c = 0
+        while (m >= 10) { m = digit_prod_i64(m); c++ }
+        return c
+    
+}
+
+#@@fn digit_max_i64
+i64 digit_max_i64(i64 n) {
+        i64 m = n
+        if (m < 0) { m = -m }
+        if (m == 0) { return 0 }
+        i64 best = 0
+        while (m > 0) { i64 d = m % 10; if (d > best) { best = d } m /= 10 }
+        return best
+    
+}
+
+#@@fn digit_min_i64
+i64 digit_min_i64(i64 n) {
+        i64 m = n
+        if (m < 0) { m = -m }
+        if (m == 0) { return 0 }
+        i64 best = 9
+        while (m > 0) { i64 d = m % 10; if (d < best) { best = d } m /= 10 }
+        return best
+    
+}
+
+#@@fn count_digit_i64
+i64 count_digit_i64(i64 n, i64 d) {
+        if (d < 0 || d > 9) { return 0 }
+        i64 m = n
+        if (m < 0) { m = -m }
+        if (m == 0) { if (d == 0) { return 1 } return 0 }
+        i64 c = 0
+        while (m > 0) { if (m % 10 == d) { c++ } m /= 10 }
+        return c
+    
+}
+
+#@@fn digit_at_i64
+i64 digit_at_i64(i64 n, i64 pos) {
+        if (pos < 0) { return -1 }
+        if (pos >= digit_count_i64(n)) { return -1 }
+        i64 m = n
+        if (m < 0) { m = -m }
+        i64 i = 0
+        while (i < pos) { m /= 10; i++ }
+        return m % 10
+    
+}
+
+#@@fn has_zero_digit_i64
+i32 has_zero_digit_i64(i64 n) {
+        if (count_digit_i64(n, 0) > 0) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_spy_i64
+i32 is_spy_i64(i64 n) {
+        if (n < 0) { return 0 }
+        if (digit_sum_i64(n) == digit_prod_i64(n)) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_neon_i64
+i32 is_neon_i64(i64 n) {
+        if (n < 0) { return 0 }
+        if (digit_sum_i64(n * n) == n) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_pronic_i64
+i32 is_pronic_i64(i64 n) {
+        if (n < 0) { return 0 }
+        i64 k = isqrt_i64(n)
+        if (k * (k + 1) == n) { return 1 }
+        return 0
+    
+}
+
+#@@fn pow10_i64
+i64 pow10_i64(i64 e) {
+        i64 r = 1
+        i64 i = 0
+        while (i < e) { r *= 10; i++ }
+        return r
+    
+}
+
+#@@fn is_automorphic_i64
+i32 is_automorphic_i64(i64 n) {
+        if (n < 0) { return 0 }
+        i64 mod = pow10_i64(digit_count_i64(n))
+        if (pmod(n * n, mod) == n) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_disarium_i64
+i32 is_disarium_i64(i64 n) {
+        if (n < 0) { return 0 }
+        i64 dcount = digit_count_i64(n)
+        i64 s = 0
+        i64 idx = 0
+        while (idx < dcount) {
+            i64 place = pow10_i64(dcount - 1 - idx)
+            i64 digit = (n / place) % 10
+            i64 p = 1
+            i64 j = 0
+            while (j < idx + 1) { p *= digit; j++ }
+            s += p
+            idx++
+        }
+        if (s == n) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_strong_i64
+i32 is_strong_i64(i64 n) {
+        if (n < 0) { return 0 }
+        i64 m = n
+        if (m == 0) { if (factorial_i64(0) == n) { return 1 } return 0 }
+        i64 s = 0
+        while (m > 0) { s += factorial_i64(m % 10); m /= 10 }
+        if (s == n) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_munchausen_i64
+i32 is_munchausen_i64(i64 n) {
+        if (n < 0) { return 0 }
+        i64 m = n
+        if (m == 0) { return 1 }
+        i64 s = 0
+        while (m > 0) {
+            i64 d = m % 10
+            if (d != 0) {
+                i64 p = 1
+                i64 j = 0
+                while (j < d) { p *= d; j++ }
+                s += p
+            }
+            m /= 10
+        }
+        if (s == n) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_smith_i64
+i32 is_smith_i64(i64 n) {
+        if (n < 4) { return 0 }
+        if (num_is_prime(n) == 1) { return 0 }
+        dyn i64[] fl = prime_factors_with_exp_i64(n)
+        i64 s = 0
+        i64 i = 0
+        while (i < len(fl)) {
+            i64 p = fl[i]
+            i64 e = fl[i + 1]
+            i64 j = 0
+            while (j < e) { s += digit_sum_i64(p); j++ }
+            i += 2
+        }
+        if (s == digit_sum_i64(n)) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_evil_i64
+i32 is_evil_i64(i64 n) {
+        i64 m = n
+        if (m < 0) { m = -m }
+        if (popcount_i64(m) % 2 == 0) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_odious_i64
+i32 is_odious_i64(i64 n) {
+        i64 m = n
+        if (m < 0) { m = -m }
+        if (popcount_i64(m) % 2 == 1) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_pernicious_i64
+i32 is_pernicious_i64(i64 n) {
+        i64 m = n
+        if (m < 0) { m = -m }
+        if (num_is_prime(popcount_i64(m)) == 1) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_happy_i64
+i32 is_happy_i64(i64 n) {
+        if (n <= 0) { return 0 }
+        i64 slow = n
+        i64 fast = n
+        i64 steps = 0
+        while (steps < 10000) {
+            slow = digit_square_sum_i64(slow)
+            fast = digit_square_sum_i64(digit_square_sum_i64(fast))
+            if (slow == 1 && fast == 1) { return 1 }
+            if (slow == fast) { return 0 }
+            steps++
+        }
+        return 0
+    
+}
+
+#@@fn is_keith_i64
+i32 is_keith_i64(i64 n) {
+        if (n < 10) { return 0 }
+        dyn i64[] seq
+        i64 dcount = digit_count_i64(n)
+        i64 idx = 0
+        while (idx < dcount) {
+            i64 place = pow10_i64(dcount - 1 - idx)
+            push(seq, (n / place) % 10)
+            idx++
+        }
+        i64 steps = 0
+        while (steps < 100000) {
+            i64 s = 0
+            i64 j = 0
+            while (j < dcount) { s += seq[len(seq) - dcount + j]; j++ }
+            if (s == n) { return 1 }
+            if (s > n) { return 0 }
+            push(seq, s)
+            steps++
+        }
+        return 0
+    
+}
+
+#@@fn is_palindrome_base_i64
+i32 is_palindrome_base_i64(i64 n, i64 base) {
+        if (base < 2) { return 0 }
+        if (n < 0) { return 0 }
+        dyn i64[] ds
+        i64 m = n
+        if (m == 0) { push(ds, 0) }
+        while (m > 0) { push(ds, m % base); m /= base }
+        i64 i = 0
+        i64 j = len(ds) - 1
+        while (i < j) {
+            if (ds[i] != ds[j]) { return 0 }
+            i++
+            j--
+        }
+        return 1
+    
+}
+
+#@@fn repunit_i64
+i64 repunit_i64(i64 digits, i64 base) {
+        if (digits < 0 || base < 1) { return 0 }
+        i64 r = 0
+        i64 i = 0
+        while (i < digits) { r = r * base + 1; i++ }
+        return r
+    
+}
+
+#@@fn is_power_of_four_i64
+i32 is_power_of_four_i64(i64 n) {
+        if (n <= 0) { return 0 }
+        if (is_pow2_i64(n) == 0) { return 0 }
+        if ((bit_length_i64(n) - 1) % 2 == 0) { return 1 }
+        return 0
+    
+}
+
+#@@fn reverse_bits_n_i64
+i64 reverse_bits_n_i64(i64 x, i64 n) {
+        if (n <= 0 || n > 63) { return 0 }
+        i64 m = x
+        if (m < 0) { m = -m }
+        i64 r = 0
+        i64 i = 0
+        while (i < n) {
+            r = r * 2 + m % 2
+            m /= 2
+            i++
+        }
+        return r
+    
+}
+
+#@@fn prev_combination_bits_i64
+i64 prev_combination_bits_i64(i64 x) {
+        if (x <= 0) { return -1 }
+        dyn i64[] pos
+        i64 m = x
+        i64 i = 0
+        while (m > 0) {
+            if (m % 2 == 1) { push(pos, i) }
+            m /= 2
+            i++
+        }
+        if (len(pos) == 0) { return -1 }
+        i64 k = 0
+        while (k < len(pos)) {
+            if (pos[k] > k) {
+                pos[k] = pos[k] - 1
+                i64 j = 0
+                while (j < k) { pos[j] = pos[k] - (k - j); j++ }
+                i64 r = 0
+                j = 0
+                while (j < len(pos)) {
+                    i64 t = 0
+                    while (t < pos[j]) { t++ }
+                    i64 bit = 1
+                    i64 u = 0
+                    while (u < pos[j]) { bit *= 2; u++ }
+                    r += bit
+                    j++
+                }
+                return r
+            }
+            k++
+        }
+        return -1
+    
+}
+
+#@@fn popcount_upto_i64
+i64 popcount_upto_i64(i64 n) {
+        if (n < 0) { return 0 }
+        i64 s = 0
+        i64 i = 0
+        while (i <= n) { s += popcount_i64(i); i++ }
+        return s
+    
+}
+
+#@@fn aliquot_steps_i64
+i64 aliquot_steps_i64(i64 n, i64 cap) {
+        if (n < 1) { return 0 }
+        i64 cur = n
+        i64 steps = 0
+        while (cur > 1 && steps < cap) {
+            cur = aliquot_sum_i64(cur)
+            steps++
+            if (cur == 0) { return -1 }
+        }
+        if (cur == 1) { return steps }
+        return -1
+    
+}
+
+#@@fn are_amicable_i64
+i32 are_amicable_i64(i64 a, i64 b) {
+        if (a == b) { return 0 }
+        if (a < 1 || b < 1) { return 0 }
+        if (aliquot_sum_i64(a) == b && aliquot_sum_i64(b) == a) { return 1 }
+        return 0
+    
+}
+
+#@@fn amicable_pairs_upto_i64
+dyn i64[] amicable_pairs_upto_i64(i64 n) {
+        dyn i64[] out
+        i64 a = 2
+        while (a <= n) {
+            i64 b = aliquot_sum_i64(a)
+            if (b > a && b <= n && aliquot_sum_i64(b) == a) { push(out, a); push(out, b) }
+            a++
+        }
+        return out
+    
+}
+
+#@@fn is_sphenic_i64
+i32 is_sphenic_i64(i64 n) {
+        if (n < 30) { return 0 }
+        dyn i64[] fl = prime_factors_with_exp_i64(n)
+        if (len(fl) != 6) { return 0 }
+        i64 i = 0
+        while (i < len(fl)) { if (fl[i + 1] != 1) { return 0 } i += 2 }
+        return 1
+    
+}
+
+#@@fn is_smooth_i64
+i32 is_smooth_i64(i64 n, i64 bound) {
+        if (n < 2) { return 1 }
+        dyn i64[] fl = prime_factors_with_exp_i64(n)
+        i64 worst = 0
+        i64 i = 0
+        while (i < len(fl)) { if (fl[i] > worst) { worst = fl[i] } i += 2 }
+        if (worst <= bound) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_rough_i64
+i32 is_rough_i64(i64 n, i64 bound) {
+        if (n < 2) { return 0 }
+        dyn i64[] fl = prime_factors_with_exp_i64(n)
+        i64 i = 0
+        while (i < len(fl)) { if (fl[i] < bound) { return 0 } i += 2 }
+        return 1
+    
+}
+
+#@@fn is_semiperfect_i64
+i32 is_semiperfect_i64(i64 n) {
+        if (n < 1) { return 0 }
+        dyn i64[] ds = divisors_i64(n)
+        dyn i32[] reach
+        i64 i = 0
+        while (i <= n) { push(reach, 0); i++ }
+        reach[0] = 1
+        i = 0
+        while (i < len(ds)) {
+            i64 d = ds[i]
+            if (d < n) {
+                i64 s = n - d
+                while (s >= 0) {
+                    if (reach[s] == 1) { reach[s + d] = 1 }
+                    s--
+                }
+            }
+            i++
+        }
+        return reach[n]
+    
+}
+
+#@@fn is_weird_i64
+i32 is_weird_i64(i64 n) {
+        if (n < 1) { return 0 }
+        if (is_abundant_i64(n) == 0) { return 0 }
+        if (is_semiperfect_i64(n) == 1) { return 0 }
+        return 1
+    
+}
+
+#@@fn is_practical_i64
+i32 is_practical_i64(i64 n) {
+        if (n < 1) { return 0 }
+        if (n == 1) { return 1 }
+        dyn i64[] ds = divisors_i64(n)
+        dyn i32[] reach
+        i64 i = 0
+        while (i < n) { push(reach, 0); i++ }
+        reach[0] = 1
+        i = 0
+        while (i < len(ds)) {
+            i64 d = ds[i]
+            if (d < n) {
+                i64 s = n - 1 - d
+                while (s >= 0) {
+                    if (reach[s] == 1) { reach[s + d] = 1 }
+                    s--
+                }
+            }
+            i++
+        }
+        i = 1
+        while (i < n) {
+            if (reach[i] == 0) { return 0 }
+            i++
+        }
+        return 1
+    
+}
+
+#@@fn is_untouchable_i64
+i32 is_untouchable_i64(i64 n) {
+        if (n < 2) { return 0 }
+        i64 m = 2
+        i64 bound = 5 * n + 5
+        while (m <= bound) {
+            if (aliquot_sum_i64(m) == n) { return 0 }
+            m++
+        }
+        return 1
+    
+}
+
+#@@fn count_abundant_upto_i64
+i64 count_abundant_upto_i64(i64 n) {
+        i64 c = 0
+        i64 i = 1
+        while (i <= n) { if (is_abundant_i64(i) == 1) { c++ } i++ }
+        return c
+    
+}
+
+#@@fn exponent_of_two_i64
+i64 exponent_of_two_i64(i64 n) {
+        if (n == 0) { return -1 }
+        i64 m = n
+        if (m < 0) { m = -m }
+        i64 c = 0
+        while (m % 2 == 0) { m /= 2; c++ }
+        return c
+    
+}
+
+#@@fn valuation_p_i64
+i64 valuation_p_i64(i64 n, i64 p) {
+        if (n == 0 || p < 2) { return -1 }
+        i64 m = n
+        if (m < 0) { m = -m }
+        i64 c = 0
+        while (m % p == 0) { m /= p; c++ }
+        return c
+    
+}
+
+#@@fn factorial_p_exponent_i64
+i64 factorial_p_exponent_i64(i64 n, i64 p) {
+        if (n < 0 || p < 2) { return 0 }
+        i64 s = 0
+        i64 m = n / p
+        while (m > 0) { s += m; m /= p }
+        return s
+    
+}
+
+#@@fn binom_p_exponent_i64
+i64 binom_p_exponent_i64(i64 n, i64 k, i64 p) {
+        if (k < 0 || k > n || p < 2) { return 0 }
+        return factorial_p_exponent_i64(n, p) - factorial_p_exponent_i64(k, p) - factorial_p_exponent_i64(n - k, p)
+    
+}
+
+#@@fn is_twin_prime_i64
+i32 is_twin_prime_i64(i64 n) {
+        if (num_is_prime(n) == 0) { return 0 }
+        if (num_is_prime(n + 2) == 1) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_cousin_prime_i64
+i32 is_cousin_prime_i64(i64 n) {
+        if (num_is_prime(n) == 0) { return 0 }
+        if (num_is_prime(n + 4) == 1) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_sexy_prime_i64
+i32 is_sexy_prime_i64(i64 n) {
+        if (num_is_prime(n) == 0) { return 0 }
+        if (num_is_prime(n + 6) == 1) { return 1 }
+        return 0
+    
+}
+
+#@@fn twin_prime_count_upto_i64
+i64 twin_prime_count_upto_i64(i64 n) {
+        i64 c = 0
+        i64 i = 3
+        while (i + 2 <= n) {
+            if (is_twin_prime_i64(i) == 1) { c++ }
+            i++
+        }
+        return c
+    
+}
+
+#@@fn next_twin_prime_i64
+i64 next_twin_prime_i64(i64 n) {
+        i64 i = n
+        if (i < 3) { i = 3 }
+        while (i < 10000000) {
+            if (is_twin_prime_i64(i) == 1) { return i }
+            i++
+        }
+        return -1
+    
+}
+
+#@@fn goldbach_ways_i64
+i64 goldbach_ways_i64(i64 n) {
+        if (n < 4 || n % 2 != 0) { return 0 }
+        i64 c = 0
+        i64 p = 2
+        while (p <= n / 2) {
+            if (num_is_prime(p) == 1 && num_is_prime(n - p) == 1) { c++ }
+            p++
+        }
+        return c
+    
+}
+
+#@@fn prime_between_i64
+i64 prime_between_i64(i64 n) {
+        i64 i = n + 1
+        if (i < 2) { i = 2 }
+        while (i < 2 * n) {
+            if (num_is_prime(i) == 1) { return i }
+            i++
+        }
+        if (n < 2) { return 2 }
+        return -1
+    
+}
+
+#@@fn prime_gap_after_i64
+i64 prime_gap_after_i64(i64 n) {
+        if (n < 2) { return 0 }
+        i64 lo = n
+        while (lo >= 2 && num_is_prime(lo) == 0) { lo-- }
+        if (lo < 2) { return 0 }
+        i64 hi = n + 1
+        while (num_is_prime(hi) == 0) { hi++ }
+        return hi - lo
+    
+}
+
+#@@fn max_prime_gap_upto_i64
+i64 max_prime_gap_upto_i64(i64 n) {
+        i64 best = 0
+        i64 prev = 0
+        i64 i = 2
+        while (i <= n) {
+            if (num_is_prime(i) == 1) {
+                if (prev != 0) { i64 gap = i - prev; if (gap > best) { best = gap } }
+                prev = i
+            }
+            i++
+        }
+        return best
+    
+}
+
+#@@fn nth_squarefree_i64
+i64 nth_squarefree_i64(i64 n) {
+        if (n < 1) { return 0 }
+        i64 c = 0
+        i64 x = 1
+        while (x < 100000000) {
+            i64 ok = 1
+            i64 d = 2
+            while (d * d <= x) {
+                if (x % (d * d) == 0) { ok = 0 }
+                d++
+            }
+            if (ok == 1) {
+                c++
+                if (c == n) { return x }
+            }
+            x++
+        }
+        return -1
+    
+}
+
+#@@fn to_factoradic_i64
+dyn i64[] to_factoradic_i64(i64 n) {
+        dyn i64[] out
+        if (n < 0) { return out }
+        if (n == 0) { push(out, 0); return out }
+        i64 m = n
+        i64 k = 2
+        while (m > 0) {
+            push(out, m % k)
+            m /= k
+            k++
+        }
+        return out
+    
+}
+
+#@@fn from_factoradic_i64
+i64 from_factoradic_i64(dyn i64[] d) {
+        i64 s = 0
+        i64 i = 0
+        while (i < len(d)) {
+            s += d[i] * factorial_i64(i + 1)
+            i++
+        }
+        return s
+    
+}
+
+#@@fn perm_rank_i64
+i64 perm_rank_i64(dyn i64[] p) {
+        i64 rank = 0
+        i64 i = 0
+        while (i < len(p)) {
+            i64 cnt = 0
+            i64 j = i + 1
+            while (j < len(p)) { if (p[j] < p[i]) { cnt++ } j++ }
+            rank += cnt * factorial_i64(len(p) - 1 - i)
+            i++
+        }
+        return rank
+    
+}
+
+#@@fn perm_unrank_i64
+dyn i64[] perm_unrank_i64(dyn i64[] elems, i64 rank) {
+        dyn i64[] pool = i64arr_sorted_copy(elems)
+        dyn i64[] out
+        i64 r = rank
+        i64 n = len(pool)
+        i64 fact = factorial_i64(n)
+        if (r < 0 || r >= fact) { return out }
+        i64 i = 0
+        while (i < n) {
+            fact = fact / (n - i)
+            i64 idx = r / fact
+            r = r % fact
+            push(out, pool[idx])
+            dyn i64[] npool
+            i64 j = 0
+            while (j < len(pool)) { if (j != idx) { push(npool, pool[j]) } j++ }
+            pool = npool
+            i++
+        }
+        return out
+    
+}
+
+#@@fn next_permutation_num_i64
+i64 next_permutation_num_i64(i64 n) {
+        if (n < 0) { return -1 }
+        dyn i64[] ds
+        i64 m = n
+        if (m == 0) { push(ds, 0) }
+        dyn i64[] rev
+        while (m > 0) { push(rev, m % 10); m /= 10 }
+        i64 i = len(rev) - 1
+        while (i >= 0) { push(ds, rev[i]); i-- }
+        i64 k = len(ds) - 2
+        while (k >= 0 && ds[k] >= ds[k + 1]) { k-- }
+        if (k < 0) { return -1 }
+        i64 l = len(ds) - 1
+        while (ds[l] <= ds[k]) { l-- }
+        i64 t = ds[k]
+        ds[k] = ds[l]
+        ds[l] = t
+        i = k + 1
+        i64 j = len(ds) - 1
+        while (i < j) { t = ds[i]; ds[i] = ds[j]; ds[j] = t; i++; j-- }
+        if (ds[0] == 0) { return -1 }
+        i64 r = 0
+        i = 0
+        while (i < len(ds)) { r = r * 10 + ds[i]; i++ }
+        return r
+    
+}
+
+#@@fn prev_permutation_num_i64
+i64 prev_permutation_num_i64(i64 n) {
+        if (n <= 0) { return -1 }
+        dyn i64[] ds
+        dyn i64[] rev
+        i64 m = n
+        while (m > 0) { push(rev, m % 10); m /= 10 }
+        i64 i = len(rev) - 1
+        while (i >= 0) { push(ds, rev[i]); i-- }
+        i64 k = len(ds) - 2
+        while (k >= 0 && ds[k] <= ds[k + 1]) { k-- }
+        if (k < 0) { return -1 }
+        i64 l = len(ds) - 1
+        while (ds[l] >= ds[k]) { l-- }
+        i64 t = ds[k]
+        ds[k] = ds[l]
+        ds[l] = t
+        i = k + 1
+        i64 j = len(ds) - 1
+        while (i < j) { t = ds[i]; ds[i] = ds[j]; ds[j] = t; i++; j-- }
+        if (ds[0] == 0) { return -1 }
+        i64 r = 0
+        i = 0
+        while (i < len(ds)) { r = r * 10 + ds[i]; i++ }
+        return r
+    
+}
+
+#@@fn cf_expand_i64
+dyn i64[] cf_expand_i64(i64 num, i64 den) {
+        dyn i64[] out
+        if (den == 0) { return out }
+        if (den < 0) { den = -den; num = -num }
+        i64 a = num
+        i64 b = den
+        i64 guard = 0
+        while (b != 0 && guard < 10000) {
+            i64 rem = pmod(a, b)
+            i64 q = (a - rem) / b
+            push(out, q)
+            a = b
+            b = rem
+            guard++
+        }
+        return out
+    
+}
+
+#@@fn cf_sqrt_period_i64
+i64 cf_sqrt_period_i64(i64 n) {
+        if (n < 2) { return 0 }
+        i64 a0 = isqrt_i64(n)
+        if (a0 * a0 == n) { return 0 }
+        i64 m = 0
+        i64 d = 1
+        i64 a = a0
+        i64 period = 0
+        while (period < 10000) {
+            m = d * a - m
+            d = (n - m * m) / d
+            a = (a0 + m) / d
+            period++
+            if (a == 2 * a0) { return period }
+        }
+        return period
+    
+}
+
+#@@fn egyptian_denoms_i64
+dyn i64[] egyptian_denoms_i64(i64 num, i64 den) {
+        dyn i64[] out
+        if (num <= 0 || den <= 0 || num >= den) { return out }
+        i64 a = num
+        i64 b = den
+        i64 guard = 0
+        while (a != 0 && guard < 10000) {
+            i64 d = (b + a - 1) / a
+            push(out, d)
+            a = a * d - b
+            b = b * d
+            i64 g = gcd2_i64(a, b)
+            if (g > 1) { a /= g; b /= g }
+            guard++
+        }
+        return out
+    
+}
+
+#@@fn totient_summatory_i64
+i64 totient_summatory_i64(i64 n) {
+        if (n < 1) { return 0 }
+        i64 s = 0
+        i64 i = 1
+        while (i <= n) { s += euler_phi_i64(i); i++ }
+        return s
+    
+}
+
+#@@fn farey_length_i64
+i64 farey_length_i64(i64 n) {
+        if (n < 1) { return 0 }
+        return totient_summatory_i64(n) + 1
+    
+}
+
+#@@fn mertens_i64
+i64 mertens_i64(i64 n) {
+        if (n < 1) { return 0 }
+        i64 s = 0
+        i64 i = 1
+        while (i <= n) { s += mobius_i64(i); i++ }
+        return s
+    
+}
+
+#@@fn sigma_range_sum_i64
+i64 sigma_range_sum_i64(i64 a, i64 b) {
+        i64 s = 0
+        i64 i = a
+        while (i <= b) { s += divisor_sum_i64(i); i++ }
+        return s
+    
+}
+
+#@@fn divisor_summatory_i64
+i64 divisor_summatory_i64(i64 n) {
+        if (n < 1) { return 0 }
+        i64 s = 0
+        i64 i = 1
+        while (i <= n) {
+            i64 q = n / i
+            i64 nxt = n / q
+            s += q * (nxt - i + 1)
+            i = nxt + 1
+        }
+        return s
+    
+}
+
+#@@fn padovan_i64
+i64 padovan_i64(i64 n) {
+        if (n < 0) { return 0 }
+        if (n <= 2) { return 1 }
+        i64 a = 1
+        i64 b = 1
+        i64 c = 1
+        i64 i = 3
+        while (i <= n) {
+            i64 t = a + b
+            a = b
+            b = c
+            c = t
+            i++
+        }
+        return c
+    
+}
+
+#@@fn perrin_i64
+i64 perrin_i64(i64 n) {
+        if (n < 0) { return 0 }
+        if (n == 0) { return 3 }
+        if (n == 1) { return 0 }
+        if (n == 2) { return 2 }
+        i64 a = 3
+        i64 b = 0
+        i64 c = 2
+        i64 i = 3
+        while (i <= n) {
+            i64 t = a + b
+            a = b
+            b = c
+            c = t
+            i++
+        }
+        return c
+    
+}
+
+#@@fn motzkin_i64
+i64 motzkin_i64(i64 n) {
+        if (n < 0) { return 0 }
+        dyn i64[] dp
+        i64 i = 0
+        while (i <= n) { push(dp, 0); i++ }
+        dp[0] = 1
+        if (n >= 1) { dp[1] = 1 }
+        i = 2
+        while (i <= n) {
+            i64 s = dp[i - 1]
+            i64 k = 0
+            while (k < i - 1) { s += dp[k] * dp[i - 2 - k]; k++ }
+            dp[i] = s
+            i++
+        }
+        return dp[n]
+    
+}
+
+#@@fn stirling1_i64
+i64 stirling1_i64(i64 n, i64 k) {
+        if (k < 0 || k > n) { return 0 }
+        if (n == 0) { if (k == 0) { return 1 } return 0 }
+        dyn i64[] row
+        i64 i = 0
+        while (i <= n) { push(row, 0); i++ }
+        row[0] = 1
+        i64 nn = 1
+        while (nn <= n) {
+            i64 j = nn
+            while (j >= 1) {
+                row[j] = row[j - 1] + (nn - 1) * row[j]
+                j--
+            }
+            row[0] = 0
+            nn++
+        }
+        return row[k]
+    
+}
+
+#@@fn lah_number_i64
+i64 lah_number_i64(i64 n, i64 k) {
+        if (k < 1 || k > n) { return 0 }
+        i64 c = binomial_i64(n - 1, k - 1)
+        i64 num = factorial_i64(n)
+        i64 den = factorial_i64(k)
+        return c * (num / den)
+    
+}
+
+#@@fn eulerian_number_i64
+dyn i64[] eulerian_number_i64(i64 n) {
+        dyn i64[] out
+        if (n < 0) { return out }
+        if (n == 0) { push(out, 1); return out }
+        i64 w = n + 1
+        dyn i64[] dp
+        i64 i = 0
+        while (i < w * w) { push(dp, 0); i++ }
+        dp[0] = 1
+        i64 nn = 1
+        while (nn <= n) {
+            i64 m = 0
+            while (m < nn) {
+                i64 left = 0
+                i64 right = dp[(nn - 1) * w + m]
+                if (m > 0) { left = dp[(nn - 1) * w + m - 1] }
+                dp[nn * w + m] = (nn - m) * left + (m + 1) * right
+                m++
+            }
+            nn++
+        }
+        i = 0
+        while (i < n) { push(out, dp[n * w + i]); i++ }
+        return out
+    
+}
+
+#@@fn narayana_i64
+i64 narayana_i64(i64 n, i64 k) {
+        if (n < 1 || k < 1 || k > n) { return 0 }
+        return binomial_i64(n, k) * binomial_i64(n, k - 1) / n
+    
+}
+
+#@@fn ballot_number_i64
+i64 ballot_number_i64(i64 p, i64 q) {
+        if (p < q || q < 0) { return 0 }
+        return (p - q + 1) * binomial_i64(p + q, q) / (p + 1)
+    
+}
+
+#@@fn involution_i64
+i64 involution_i64(i64 n) {
+        if (n < 0) { return 0 }
+        if (n == 0) { return 1 }
+        dyn i64[] dp
+        i64 i = 0
+        while (i <= n) { push(dp, 0); i++ }
+        dp[0] = 1
+        if (n >= 1) { dp[1] = 1 }
+        i = 2
+        while (i <= n) { dp[i] = dp[i - 1] + (i - 1) * dp[i - 2]; i++ }
+        return dp[n]
+    
+}
+
+#@@fn fubini_i64
+i64 fubini_i64(i64 n) {
+        if (n < 0) { return 0 }
+        if (n == 0) { return 1 }
+        dyn i64[] dp
+        i64 i = 0
+        while (i <= n) { push(dp, 0); i++ }
+        dp[0] = 1
+        i = 1
+        while (i <= n) {
+            i64 s = 0
+            i64 k = 0
+            while (k < i) { s += binomial_i64(i, k) * dp[k]; k++ }
+            dp[i] = s
+            i++
+        }
+        return dp[n]
+    
+}
+
+#@@fn stern_i64
+i64 stern_i64(i64 n) {
+        if (n < 0) { return 0 }
+        if (n == 0) { return 0 }
+        i64 a = 1
+        i64 b = 1
+        i64 bl = bit_length_i64(n)
+        i64 i = bl - 2
+        while (i >= 0) {
+            i64 pow2 = 1
+            i64 j = 0
+            while (j < i) { pow2 *= 2; j++ }
+            i64 bit = (n / pow2) % 2
+            if (bit == 0) { b = a + b } else { a = a + b }
+            i--
+        }
+        return a
+    
+}
+
+#@@fn calkin_wilf_term_i64
+dyn i64[] calkin_wilf_term_i64(i64 n) {
+        dyn i64[] out
+        push(out, 1)
+        push(out, 1)
+        if (n < 1) { return out }
+        i64 num = 1
+        i64 den = 1
+        i64 bl = bit_length_i64(n)
+        i64 i = bl - 2
+        while (i >= 0) {
+            i64 pow2 = 1
+            i64 j = 0
+            while (j < i) { pow2 *= 2; j++ }
+            i64 bit = (n / pow2) % 2
+            if (bit == 0) { den = num + den } else { num = num + den }
+            i--
+        }
+        out[0] = num
+        out[1] = den
+        return out
+    
+}
+
+#@@fn zeckendorf_terms_i64
+dyn i64[] zeckendorf_terms_i64(i64 n) {
+        dyn i64[] out
+        if (n <= 0) { return out }
+        dyn i64[] fibs
+        i64 a = 1
+        i64 b = 2
+        while (a <= n) {
+            push(fibs, a)
+            i64 t = a + b
+            a = b
+            b = t
+        }
+        i64 m = n
+        i64 i = len(fibs) - 1
+        while (i >= 0) {
+            if (fibs[i] <= m) { push(out, fibs[i]); m -= fibs[i] }
+            i--
+        }
+        return out
+    
+}
+
+#@@fn integer_break_i64
+i64 integer_break_i64(i64 n) {
+        if (n <= 1) { return 0 }
+        dyn i64[] dp
+        i64 i = 0
+        while (i <= n) { push(dp, 0); i++ }
+        dp[1] = 1
+        i = 2
+        while (i <= n) {
+            i64 best = 1
+            i64 j = 1
+            while (j < i) {
+                i64 cand = j * dp[i - j]
+                if (j * (i - j) > cand) { cand = j * (i - j) }
+                if (cand > best) { best = cand }
+                j++
+            }
+            dp[i] = best
+            i++
+        }
+        return dp[n]
+    
+}
+
+#@@fn prime_partitions_i64
+i64 prime_partitions_i64(i64 n) {
+        if (n < 0) { return 0 }
+        dyn i64[] dp
+        i64 i = 0
+        while (i <= n) { push(dp, 0); i++ }
+        dp[0] = 1
+        i64 p = 2
+        while (p <= n) {
+            if (num_is_prime(p) == 1) {
+                i64 s = p
+                while (s <= n) { dp[s] += dp[s - p]; s++ }
+            }
+            p++
+        }
+        return dp[n]
+    
+}
+
+#@@fn polygonal_number_i64
+i64 polygonal_number_i64(i64 sides, i64 n) {
+        if (sides < 3 || n < 1) { return 0 }
+        return ((sides - 2) * n * n - (sides - 4) * n) / 2
+    
+}
+
+#@@fn square_pyramidal_i64
+i64 square_pyramidal_i64(i64 n) {
+        if (n < 0) { return 0 }
+        i64 s = 0
+        i64 i = 1
+        while (i <= n) { s += i * i; i++ }
+        return s
+    
+}
+
+#@@fn centered_square_i64
+i64 centered_square_i64(i64 n) {
+        if (n < 0) { return 0 }
+        return 2 * n * n - 2 * n + 1
+    
+}
+
+#@@fn is_lucky_i64
+i32 is_lucky_i64(i64 n) {
+        if (n < 1) { return 0 }
+        dyn i64[] lst = lucky_numbers_upto_i64(n)
+        if (i64arr_index_of(lst, n) >= 0) { return 1 }
+        return 0
+    
+}
+
+#@@fn lucky_numbers_upto_i64
+dyn i64[] lucky_numbers_upto_i64(i64 n) {
+        dyn i64[] lst
+        if (n < 1) { return lst }
+        i64 i = 1
+        while (i <= n) { push(lst, i); i += 2 }
+        i64 idx = 1
+        while (idx < len(lst)) {
+            i64 step = lst[idx]
+            dyn i64[] nlst
+            i64 cnt = 0
+            i64 j = 0
+            while (j < len(lst)) {
+                cnt++
+                if (cnt % step != 0) { push(nlst, lst[j]) }
+                j++
+            }
+            lst = nlst
+            idx++
+            if (step > len(lst)) { break }
+        }
+        return lst
+    
+}
+
+#@@fn floor_sum_i64
+i64 floor_sum_i64(i64 n, i64 m, i64 a, i64 b) {
+        if (m <= 0 || n < 0) { return 0 }
+        i64 s = 0
+        i64 i = 0
+        while (i < n) { s += (a * i + b) / m; i++ }
+        return s
+    
+}
+
+#@@fn arith_series_sum_i64
+i64 arith_series_sum_i64(i64 first, i64 last, i64 count) {
+        if (count <= 0) { return 0 }
+        if (count % 2 == 0) { return (count / 2) * (first + last) }
+        return count * ((first + last) / 2)
+    
+}
+
+#@@fn geom_series_sum_i64
+i64 geom_series_sum_i64(i64 first, i64 ratio, i64 count) {
+        if (count <= 0) { return 0 }
+        i64 s = 0
+        i64 term = first
+        i64 i = 0
+        while (i < count) { s += term; term *= ratio; i++ }
+        return s
+    
+}
+
+#@@fn geom_series_mod_i64
+i64 geom_series_mod_i64(i64 first, i64 ratio, i64 count, i64 mod) {
+        if (mod <= 0 || count <= 0) { return 0 }
+        i64 s = 0
+        i64 term = pmod(first, mod)
+        i64 r = pmod(ratio, mod)
+        i64 i = 0
+        while (i < count) {
+            s = addmod_i64(s, term, mod)
+            term = mulmod_i64(term, r, mod)
+            i++
+        }
+        return s
+    
+}
+
+#@@fn sum_squares_upto_i64
+i64 sum_squares_upto_i64(i64 n) {
+        if (n < 1) { return 0 }
+        i64 s = 0
+        i64 i = 1
+        while (i <= n) { s += i * i; i++ }
+        return s
+    
+}
+
+#@@fn sum_cubes_upto_i64
+i64 sum_cubes_upto_i64(i64 n) {
+        if (n < 1) { return 0 }
+        i64 s = 0
+        i64 i = 1
+        while (i <= n) { s += i * i * i; i++ }
+        return s
+    
+}
+
+#@@fn sum_kth_powers_upto_i64
+i64 sum_kth_powers_upto_i64(i64 n, i64 k) {
+        if (n < 1 || k < 0) { return 0 }
+        i64 s = 0
+        i64 i = 1
+        while (i <= n) {
+            i64 p = 1
+            i64 j = 0
+            while (j < k) { p *= i; j++ }
+            s += p
+            i++
+        }
+        return s
+    
+}
+
+#@@fn binom_odd_count_i64
+i64 binom_odd_count_i64(i64 n) {
+        if (n < 0) { return 0 }
+        i64 c = popcount_i64(n)
+        i64 r = 1
+        i64 i = 0
+        while (i < c) { r *= 2; i++ }
+        return r
+    
+}
+
+#@@fn lattice_rect_count_i64
+i64 lattice_rect_count_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return (abs(x2 - x1) + 1) * (abs(y2 - y1) + 1)
+    
+}
+
+#@@fn codepoints_to_utf8_str_i64
+str codepoints_to_utf8_str_i64(dyn i64[] cps) {
+    str r = ""
+    i64 i = 0
+    while (i < len(cps)) {
+        i64 cp = cps[i]
+        if (utf8_is_valid_cp_i64(cp) == 1) { r = r + chr(cp) } else { r = r + chr(63) }
+        i++
+    }
+    return r
+    
+}
+
+#@@fn int_to_binary_str_i64
+str int_to_binary_str_i64(i64 v) {
+    return int_to_base_str_i64(v, 2)
+    
+}
+
+#@@fn int_to_octal_str_i64
+str int_to_octal_str_i64(i64 v) {
+    return int_to_base_str_i64(v, 8)
+    
+}
+
+#@@fn int_to_hex_str_i64
+str int_to_hex_str_i64(i64 v) {
+    return int_to_base_str_i64(v, 16)
+    
+}
+
+#@@fn parse_binary_str_i64
+i64 parse_binary_str_i64(str s) {
+    return str_to_int_base_i64(s, 2)
+    
+}
+
+#@@fn parse_octal_str_i64
+i64 parse_octal_str_i64(str s) {
+    return str_to_int_base_i64(s, 8)
+    
+}
+
+#@@fn parse_hex_str_i64
+i64 parse_hex_str_i64(str s) {
+    return str_to_int_base_i64(s, 16)
+    
+}
+
+#@@fn parse_bool_str_i32
+i32 parse_bool_str_i32(str s) {
+    if (str_cmp(s, "true") == 0) { return 1 }
+    if (str_cmp(s, "1") == 0) { return 1 }
+    if (str_cmp(s, "yes") == 0) { return 1 }
+    if (str_cmp(s, "false") == 0) { return 0 }
+    if (str_cmp(s, "0") == 0) { return 0 }
+    if (str_cmp(s, "no") == 0) { return 0 }
+    return -1
+    
+}
+
+#@@fn ymd_from_ordinal
+dyn i64[] ymd_from_ordinal(i64 ord) {
+        return civil_from_days(ord - 719163)
+    
+}
+
+#@@fn julian_day_number_ymd
+i64 julian_day_number_ymd(i64 y, i64 m, i64 d) {
+        return ordinal_from_ymd(y, m, d) + 1721425
+    
+}
+
+#@@fn ymd_from_julian_day_number
+dyn i64[] ymd_from_julian_day_number(i64 jdn) {
+        return civil_from_days(jdn - 1721425 - 719163)
+    
+}
+
+#@@fn yyyymmdd_to_ordinal_i64
+i64 yyyymmdd_to_ordinal_i64(i64 v) {
+        i64 y = v / 10000
+        i64 m = (v / 100) % 100
+        i64 d = v % 100
+        return ordinal_from_ymd(y, m, d)
+    
+}
+
+#@@fn yyyymmdd_from_ymd_i64
+i64 yyyymmdd_from_ymd_i64(i64 y, i64 m, i64 d) {
+        return y * 10000 + m * 100 + d
+    
+}
+
+#@@fn is_weekend_ymd
+i32 is_weekend_ymd(i64 y, i64 m, i64 d) {
+        i64 w = weekday_ymd(y, m, d)
+        if (w == 0 || w == 6) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_business_day_ymd
+i32 is_business_day_ymd(i64 y, i64 m, i64 d) {
+        i64 w = weekday_ymd(y, m, d)
+        if (w >= 1 && w <= 5) { return 1 }
+        return 0
+    
+}
+
+#@@fn sunday_of_week_ymd
+dyn i64[] sunday_of_week_ymd(i64 y, i64 m, i64 d) {
+        i64 z = days_from_civil(y, m, d)
+        return civil_from_days(z - weekday_from_days(z))
+    
+}
+
+#@@fn monday_of_week_ymd
+dyn i64[] monday_of_week_ymd(i64 y, i64 m, i64 d) {
+        i64 z = days_from_civil(y, m, d)
+        i64 off = (weekday_from_days(z) + 6) % 7
+        return civil_from_days(z - off)
+    
+}
+
+#@@fn saturday_of_week_ymd
+dyn i64[] saturday_of_week_ymd(i64 y, i64 m, i64 d) {
+        i64 z = days_from_civil(y, m, d)
+        return civil_from_days(z + 6 - weekday_from_days(z))
+    
+}
+
+#@@fn add_weeks_ymd
+dyn i64[] add_weeks_ymd(i64 y, i64 m, i64 d, i64 weeks) {
+        return date_add_days(y, m, d, weeks * 7)
+    
+}
+
+#@@fn sub_days_ymd
+dyn i64[] sub_days_ymd(i64 y, i64 m, i64 d, i64 n) {
+        return date_add_days(y, m, d, 0 - n)
+    
+}
+
+#@@fn sub_months_ymd
+dyn i64[] sub_months_ymd(i64 y, i64 m, i64 d, i64 n) {
+        return date_add_months_ymd(y, m, d, 0 - n)
+    
+}
+
+#@@fn sub_years_ymd
+dyn i64[] sub_years_ymd(i64 y, i64 m, i64 d, i64 n) {
+        return date_add_years_ymd(y, m, d, 0 - n)
+    
+}
+
+#@@fn full_months_between_ymd
+i64 full_months_between_ymd(i64 y1, i64 m1, i64 d1, i64 y2, i64 m2, i64 d2) {
+        i64 za = days_from_civil(y1, m1, d1)
+        i64 zb = days_from_civil(y2, m2, d2)
+        if (zb < za) { return 0 - full_months_between_ymd(y2, m2, d2, y1, m1, d1) }
+        i64 k = (y2 - y1) * 12 + (m2 - m1)
+        dyn i64[] cand = date_add_months_ymd(y1, m1, d1, k)
+        i64 zc = days_from_civil(cand[0], cand[1], cand[2])
+        if (zc > zb) { k-- }
+        return k
+    
+}
+
+#@@fn full_years_between_ymd
+i64 full_years_between_ymd(i64 y1, i64 m1, i64 d1, i64 y2, i64 m2, i64 d2) {
+        i64 za = days_from_civil(y1, m1, d1)
+        i64 zb = days_from_civil(y2, m2, d2)
+        if (zb < za) { return 0 - full_years_between_ymd(y2, m2, d2, y1, m1, d1) }
+        i64 k = y2 - y1
+        dyn i64[] cand = date_add_years_ymd(y1, m1, d1, k)
+        i64 zc = days_from_civil(cand[0], cand[1], cand[2])
+        if (zc > zb) { k-- }
+        return k
+    
+}
+
+#@@fn age_ymd
+dyn i64[] age_ymd(i64 yb, i64 mb, i64 db, i64 yo, i64 mo, i64 dayo) {
+        dyn i64[] out
+        i64 yrs = full_years_between_ymd(yb, mb, db, yo, mo, dayo)
+        dyn i64[] anchor = date_add_years_ymd(yb, mb, db, yrs)
+        i64 mos = full_months_between_ymd(anchor[0], anchor[1], anchor[2], yo, mo, dayo)
+        dyn i64[] anchor2 = date_add_months_ymd(anchor[0], anchor[1], anchor[2], mos)
+        i64 dys = days_between_ymd(anchor2[0], anchor2[1], anchor2[2], yo, mo, dayo)
+        push(out, yrs)
+        push(out, mos)
+        push(out, dys)
+        return out
+    
+}
+
+#@@fn quarter_start_month_i64
+i64 quarter_start_month_i64(i64 m) {
+        if (m < 1 || m > 12) { return 0 }
+        return (m - 1) / 3 * 3 + 1
+    
+}
+
+#@@fn quarter_start_ymd
+dyn i64[] quarter_start_ymd(i64 y, i64 m, i64 d) {
+        dyn i64[] out
+        push(out, y)
+        push(out, quarter_start_month_i64(m))
+        push(out, 1)
+        return out
+    
+}
+
+#@@fn quarter_end_ymd
+dyn i64[] quarter_end_ymd(i64 y, i64 m, i64 d) {
+        dyn i64[] out
+        i64 em = quarter_start_month_i64(m) + 2
+        push(out, y)
+        push(out, em)
+        push(out, days_in_month(y, em))
+        return out
+    
+}
+
+#@@fn day_of_quarter_ymd
+i64 day_of_quarter_ymd(i64 y, i64 m, i64 d) {
+        i64 qm = quarter_start_month_i64(m)
+        return days_from_civil(y, m, d) - days_from_civil(y, qm, 1) + 1
+    
+}
+
+#@@fn is_quarter_start_ymd
+i32 is_quarter_start_ymd(i64 y, i64 m, i64 d) {
+        if (d != 1) { return 0 }
+        if (m == 1 || m == 4 || m == 7 || m == 10) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_quarter_end_ymd
+i32 is_quarter_end_ymd(i64 y, i64 m, i64 d) {
+        i64 em = quarter_start_month_i64(m) + 2
+        if (m == em && d == days_in_month(y, m)) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_year_start_ymd
+i32 is_year_start_ymd(i64 y, i64 m, i64 d) {
+        if (m == 1 && d == 1) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_year_end_ymd
+i32 is_year_end_ymd(i64 y, i64 m, i64 d) {
+        if (m == 12 && d == 31) { return 1 }
+        return 0
+    
+}
+
+#@@fn is_month_start_ymd
+i32 is_month_start_ymd(i64 y, i64 m, i64 d) {
+        if (d == 1) { return 1 }
+        return 0
+    
+}
+
+#@@fn half_year_of_month_i64
+i64 half_year_of_month_i64(i64 m) {
+        if (m < 1 || m > 12) { return 0 }
+        if (m <= 6) { return 1 }
+        return 2
+    
+}
+
+#@@fn season_code_ymd
+i64 season_code_ymd(i64 y, i64 m, i64 d) {
+        if (m < 1 || m > 12) { return 0 }
+        if (m == 12 || m <= 2) { return 4 }
+        if (m <= 5) { return 1 }
+        if (m <= 8) { return 2 }
+        return 3
+    
+}
+
+#@@fn decade_of_year_i64
+i64 decade_of_year_i64(i64 y) {
+        return y / 10
+    
+}
+
+#@@fn century_of_year_i64
+i64 century_of_year_i64(i64 y) {
+        if (y <= 0) { return 0 }
+        return (y - 1) / 100 + 1
+    
+}
+
+#@@fn month_name_str
+str month_name_str(i64 m) {
+        if (m == 1) { return "January" }
+        if (m == 2) { return "February" }
+        if (m == 3) { return "March" }
+        if (m == 4) { return "April" }
+        if (m == 5) { return "May" }
+        if (m == 6) { return "June" }
+        if (m == 7) { return "July" }
+        if (m == 8) { return "August" }
+        if (m == 9) { return "September" }
+        if (m == 10) { return "October" }
+        if (m == 11) { return "November" }
+        if (m == 12) { return "December" }
+        return ""
+    
+}
+
+#@@fn month_abbr_str
+str month_abbr_str(i64 m) {
+        if (m == 1) { return "Jan" }
+        if (m == 2) { return "Feb" }
+        if (m == 3) { return "Mar" }
+        if (m == 4) { return "Apr" }
+        if (m == 5) { return "May" }
+        if (m == 6) { return "Jun" }
+        if (m == 7) { return "Jul" }
+        if (m == 8) { return "Aug" }
+        if (m == 9) { return "Sep" }
+        if (m == 10) { return "Oct" }
+        if (m == 11) { return "Nov" }
+        if (m == 12) { return "Dec" }
+        return ""
+    
+}
+
+#@@fn last_day_of_month_ymd
+dyn i64[] last_day_of_month_ymd(i64 y, i64 m, i64 d) {
+        dyn i64[] out
+        push(out, y)
+        push(out, m)
+        push(out, days_in_month(y, m))
+        return out
+    
+}
+
+#@@fn first_day_of_year_ymd
+dyn i64[] first_day_of_year_ymd(i64 y, i64 m, i64 d) {
+        dyn i64[] out
+        push(out, y)
+        push(out, 1)
+        push(out, 1)
+        return out
+    
+}
+
+#@@fn last_day_of_year_ymd
+dyn i64[] last_day_of_year_ymd(i64 y, i64 m, i64 d) {
+        dyn i64[] out
+        push(out, y)
+        push(out, 12)
+        push(out, 31)
+        return out
+    
+}
+
+#@@fn iso_week_number_ymd
+i64 iso_week_number_ymd(i64 y, i64 m, i64 d) {
+        i64 z = days_from_civil(y, m, d)
+        i64 mon0 = (weekday_from_days(z) + 6) % 7
+        dyn i64[] thu = civil_from_days(z + 3 - mon0)
+        i64 doy = day_of_year(thu[0], thu[1], thu[2])
+        return (doy - 1) / 7 + 1
+    
+}
+
+#@@fn iso_weeks_in_year_i64
+i64 iso_weeks_in_year_i64(i64 y) {
+        return iso_week_number_ymd(y, 12, 28)
+    
+}
+
+#@@fn iso_week_year_ymd
+i64 iso_week_year_ymd(i64 y, i64 m, i64 d) {
+        i64 z = days_from_civil(y, m, d)
+        i64 mon0 = (weekday_from_days(z) + 6) % 7
+        dyn i64[] thu = civil_from_days(z + 3 - mon0)
+        return thu[0]
+    
+}
+
+#@@fn iso_week_date_ymd
+dyn i64[] iso_week_date_ymd(i64 y, i64 m, i64 d) {
+        dyn i64[] out
+        push(out, iso_week_year_ymd(y, m, d))
+        push(out, iso_week_number_ymd(y, m, d))
+        push(out, weekday_iso_number_ymd(y, m, d))
+        return out
+    
+}
+
+#@@fn nth_weekday_of_month_ymd
+i64 nth_weekday_of_month_ymd(i64 y, i64 m, i64 wd, i64 n) {
+        if (m < 1 || m > 12) { return -1 }
+        if (wd < 0 || wd > 6) { return -1 }
+        if (n < 1 || n > 5) { return -1 }
+        i64 first_wd = weekday_ymd(y, m, 1)
+        i64 off = wd - first_wd
+        while (off < 0) { off += 7 }
+        i64 day = 1 + off + (n - 1) * 7
+        if (day > days_in_month(y, m)) { return -1 }
+        return day
+    
+}
+
+#@@fn last_weekday_of_month_ymd
+i64 last_weekday_of_month_ymd(i64 y, i64 m, i64 wd) {
+        if (m < 1 || m > 12) { return -1 }
+        if (wd < 0 || wd > 6) { return -1 }
+        i64 dim = days_in_month(y, m)
+        i64 last_wd = weekday_ymd(y, m, dim)
+        i64 off = last_wd - wd
+        while (off < 0) { off += 7 }
+        return dim - off
+    
+}
+
+#@@fn count_weekday_in_month_ymd
+i64 count_weekday_in_month_ymd(i64 y, i64 m, i64 wd) {
+        if (m < 1 || m > 12) { return 0 }
+        if (wd < 0 || wd > 6) { return 0 }
+        i64 dim = days_in_month(y, m)
+        i64 cnt = 0
+        i64 day = 1
+        while (day <= dim) {
+            if (weekday_ymd(y, m, day) == wd) { cnt++ }
+            day++
+        }
+        return cnt
+    
+}
+
+#@@fn add_business_days_ymd
+dyn i64[] add_business_days_ymd(i64 y, i64 m, i64 d, i64 n) {
+        i64 z = days_from_civil(y, m, d)
+        if (n == 0) { return civil_from_days(z) }
+        i64 step = 1
+        i64 rem = n
+        if (n < 0) { step = 0 - 1; rem = 0 - n }
+        while (rem > 0) {
+            z += step
+            i64 w = weekday_from_days(z)
+            if (w >= 1 && w <= 5) { rem-- }
+        }
+        return civil_from_days(z)
+    
+}
+
+#@@fn business_days_between_ymd
+i64 business_days_between_ymd(i64 y1, i64 m1, i64 d1, i64 y2, i64 m2, i64 d2) {
+        i64 za = days_from_civil(y1, m1, d1)
+        i64 zb = days_from_civil(y2, m2, d2)
+        if (zb < za) { return 0 - business_days_between_ymd(y2, m2, d2, y1, m1, d1) }
+        i64 cnt = 0
+        i64 z = za + 1
+        while (z <= zb) {
+            i64 w = weekday_from_days(z)
+            if (w >= 1 && w <= 5) { cnt++ }
+            z++
+        }
+        return cnt
+    
+}
+
+#@@fn count_weekend_days_in_month_ymd
+i64 count_weekend_days_in_month_ymd(i64 y, i64 m) {
+        if (m < 1 || m > 12) { return 0 }
+        i64 dim = days_in_month(y, m)
+        i64 cnt = 0
+        i64 day = 1
+        while (day <= dim) {
+            if (is_weekend_ymd(y, m, day) == 1) { cnt++ }
+            day++
+        }
+        return cnt
+    
+}
+
+#@@fn count_business_days_in_month_ymd
+i64 count_business_days_in_month_ymd(i64 y, i64 m) {
+        if (m < 1 || m > 12) { return 0 }
+        return days_in_month(y, m) - count_weekend_days_in_month_ymd(y, m)
+    
+}
+
+#@@fn duration_str_to_seconds_i64
+i64 duration_str_to_seconds_i64(str s) {
+        dyn str[] sp = str_split(s, " ")
+        dyn str[] tp
+        i64 days = 0
+        if (len(sp) == 1) {
+            tp = str_split(s, ":")
+        } elif (len(sp) == 2) {
+            str dp = sp[0]
+            if (len(dp) < 2) { return -1 }
+            if (dp[len(dp) - 1] != 100) { return -1 }
+            str num = str_slice(dp, 0, len(dp) - 1)
+            if (str_is_all_digits(num) == 0) { return -1 }
+            days = str_to_i(num)
+            tp = str_split(sp[1], ":")
+        } else { return -1 }
+        if (len(tp) != 3) { return -1 }
+        if (len(tp[1]) != 2 || len(tp[2]) != 2) { return -1 }
+        if (str_is_all_digits(tp[0]) == 0) { return -1 }
+        if (str_is_all_digits(tp[1]) == 0) { return -1 }
+        if (str_is_all_digits(tp[2]) == 0) { return -1 }
+        i64 hh = str_to_i(tp[0])
+        i64 mm = str_to_i(tp[1])
+        i64 ss = str_to_i(tp[2])
+        if (mm > 59 || ss > 59) { return -1 }
+        return days * 86400 + hh * 3600 + mm * 60 + ss
+    
+}
+
+#@@fn collatz_sequence_i64
+dyn i64[] collatz_sequence_i64(i64 n) {
+        dyn i64[] out
+        if (n <= 0) { return out }
+        i64 x = n
+        push(out, x)
+        i64 steps = 0
+        while (x != 1 && steps < 100000) {
+            i64 rem = x % 2
+            if (rem == 0) { x = x / 2 }
+            if (rem != 0) { x = 3 * x + 1 }
+            push(out, x)
+            steps++
+        }
+        return out
+    
+}
+
+#@@fn aliquot_sequence_i64
+dyn i64[] aliquot_sequence_i64(i64 n, i64 max_steps) {
+        dyn i64[] out
+        if (n <= 0 || max_steps <= 0) { return out }
+        push(out, n)
+        i64 cur = n
+        i64 steps = 0
+        i64 done = 0
+        while (steps < max_steps && done == 0) {
+            i64 nxt = aliquot_sum_i64(cur)
+            if (nxt <= 0) { done = 1 }
+            if (done == 0) { push(out, nxt); steps++; cur = nxt }
+            if (nxt == 1) { done = 1 }
+        }
+        return out
+    
+}
+
+#@@fn digit_occurrences_upto_i64
+i64 digit_occurrences_upto_i64(i64 n, i64 d) {
+        if (n < 0 || d < 0 || d > 9) { return 0 }
+        i64 cnt = 0
+        i64 x = 0
+        while (x <= n) {
+            if (x == 0 && d == 0) { cnt++ }
+            if (x > 0) {
+                i64 y = x
+                while (y > 0) {
+                    if (y % 10 == d) { cnt++ }
+                    y = y / 10
+                }
+            }
+            x++
+        }
+        return cnt
+    
+}
+
+#@@fn sum_digit_sums_upto_i64
+i64 sum_digit_sums_upto_i64(i64 n) {
+        if (n < 0) { return 0 }
+        i64 s = 0
+        i64 x = 0
+        while (x <= n) { s += digit_sum_i64(x); x++ }
+        return s
+    
+}
+

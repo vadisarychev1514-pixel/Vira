@@ -1,0 +1,1438 @@
+# std/geom.va — модуль geom (import "std/geom.va"), сгенерирован из
+# runtime/prelude/geom.lang скриптом tools/gen_std_modules.py.
+# Не править вручную: правки вносить в прелюдию и перегенерировать.
+
+import scalar;
+
+module geom {
+# Библиотека прелюдии Vira: geom (129 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+    pub i64 rect_area_i64(i64 w, i64 h) {
+    return w * h
+}
+
+    pub i64 rect_perimeter_i64(i64 w, i64 h) {
+    return 2 * (w + h)
+}
+
+    pub i64 grid_max_subrect_sum_i64(dyn i64[] grid, i64 r, i64 c) {
+    if (r <= 0 || c <= 0) { return 0 }
+    i64 best = grid[0]
+    i64 r1 = 0
+    while (r1 < r) {
+        i64 r2 = r1
+        while (r2 < r) {
+            i64 c1 = 0
+            while (c1 < c) {
+                i64 s = 0
+                i64 c2 = c1
+                while (c2 < c) {
+                    i64 rr = r1
+                    while (rr <= r2) { s += grid[rr * c + c2]; rr++ }
+                    if (s > best) { best = s }
+                    c2++
+                }
+                c1++
+            }
+            r2++
+        }
+        r1++
+    }
+    return best
+}
+
+    pub i64 pt_dx_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return x2 - x1
+    
+}
+
+    pub i64 pt_dy_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return y2 - y1
+    
+}
+
+    pub i64 pt_manhattan_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return abs(x2 - x1) + abs(y2 - y1)
+    
+}
+
+    pub i64 pt_dist_sq_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        i64 dx = x2 - x1
+        i64 dy = y2 - y1
+        return dx * dx + dy * dy
+    
+}
+
+    pub i64 pt_mid_x2_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return x1 + x2
+    
+}
+
+    pub i64 pt_mid_y2_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return y1 + y2
+    
+}
+
+    pub i64 pt_mid_x_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return (x1 + x2) / 2
+    
+}
+
+    pub i64 pt_mid_y_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return (y1 + y2) / 2
+    
+}
+
+    pub i64 pt_quadrant_i64(i64 x, i64 y) {
+        if (x == 0 || y == 0) { return 0 }
+        if (x > 0 && y > 0) { return 1 }
+        if (x < 0 && y > 0) { return 2 }
+        if (x < 0 && y < 0) { return 3 }
+        return 4
+    
+}
+
+    pub i64 pt_axis_i64(i64 x, i64 y) {
+        if (x == 0 && y == 0) { return 0 }
+        if (y == 0) { return 1 }
+        if (x == 0) { return 2 }
+        return 3
+    
+}
+
+    pub i64 pt_lex_cmp_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        if (x1 < x2) { return -1 }
+        if (x1 > x2) { return 1 }
+        if (y1 < y2) { return -1 }
+        if (y1 > y2) { return 1 }
+        return 0
+    
+}
+
+    pub i64 pt_rot90_ccw_x_i64(i64 x, i64 y) {
+        return -y
+    
+}
+
+    pub i64 pt_rot90_ccw_y_i64(i64 x, i64 y) {
+        return x
+    
+}
+
+    pub i64 pt_rot90_cw_x_i64(i64 x, i64 y) {
+        return y
+    
+}
+
+    pub i64 pt_rot90_cw_y_i64(i64 x, i64 y) {
+        return -x
+    
+}
+
+    pub i64 pt_dot_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return x1 * x2 + y1 * y2
+    
+}
+
+    pub i64 pt_cross_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return x1 * y2 - y1 * x2
+    
+}
+
+    pub i64 seg_len_sq_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        i64 dx = x2 - x1
+        i64 dy = y2 - y1
+        return dx * dx + dy * dy
+    
+}
+
+    pub i64 seg_manhattan_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return abs(x2 - x1) + abs(y2 - y1)
+    
+}
+
+    pub i64 seg_orientation_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 cr = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
+        if (cr > 0) { return 1 }
+        if (cr < 0) { return -1 }
+        return 0
+    
+}
+
+    pub i64 seg_dot_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        return (x2 - x1) * (x3 - x1) + (y2 - y1) * (y3 - y1)
+    
+}
+
+    pub i64 seg_parallel_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3, i64 x4, i64 y4) {
+        i64 cr = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3)
+        if (cr == 0) { return 1 }
+        return 0
+    
+}
+
+    pub i64 seg_perpendicular_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3, i64 x4, i64 y4) {
+        i64 dt = (x2 - x1) * (x4 - x3) + (y2 - y1) * (y4 - y3)
+        if (dt == 0) { return 1 }
+        return 0
+    
+}
+
+    pub i64 seg_is_horizontal_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        if (y1 == y2) { return 1 }
+        return 0
+    
+}
+
+    pub i64 seg_is_vertical_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        if (x1 == x2) { return 1 }
+        return 0
+    
+}
+
+    pub i64 seg_is_diagonal_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        i64 dx = x2 - x1
+        i64 dy = y2 - y1
+        if (dx == 0) { return 0 }
+        if (abs(dx) == abs(dy)) { return 1 }
+        return 0
+    
+}
+
+    pub i64 seg_direction_octant_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        i64 dx = x2 - x1
+        i64 dy = y2 - y1
+        if (dx == 0 && dy == 0) { return -1 }
+        if (dy == 0) { if (dx > 0) { return 0 } return 4 }
+        if (dx == 0) { if (dy > 0) { return 2 } return 6 }
+        if (dx > 0 && dy > 0) {
+            if (dx == dy) { return 1 }
+            if (dx > dy) { return 0 }
+            return 2
+        }
+        if (dx < 0 && dy > 0) {
+            if (-dx == dy) { return 3 }
+            if (-dx > dy) { return 4 }
+            return 2
+        }
+        if (dx < 0 && dy < 0) {
+            if (-dx == -dy) { return 5 }
+            if (-dx > -dy) { return 4 }
+            return 6
+        }
+        if (dx == -dy) { return 7 }
+        if (dx > -dy) { return 0 }
+        return 6
+    
+}
+
+    pub i64 seg_projection_dot_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3, i64 x4, i64 y4) {
+        return (x2 - x1) * (x4 - x3) + (y2 - y1) * (y4 - y3)
+    
+}
+
+    pub i64 seg_point_on_i64(i64 px, i64 py, i64 x1, i64 y1, i64 x2, i64 y2) {
+        i64 cr = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1)
+        if (cr != 0) { return 0 }
+        i64 lox = x1
+        i64 hix = x2
+        if (lox > hix) { i64 t = lox; lox = hix; hix = t }
+        i64 loy = y1
+        i64 hiy = y2
+        if (loy > hiy) { i64 t = loy; loy = hiy; hiy = t }
+        if (px < lox || px > hix) { return 0 }
+        if (py < loy || py > hiy) { return 0 }
+        return 1
+    
+}
+
+    pub i64 seg_point_on_strict_i64(i64 px, i64 py, i64 x1, i64 y1, i64 x2, i64 y2) {
+        if (seg_point_on_i64(px, py, x1, y1, x2, y2) == 0) { return 0 }
+        if (px == x1 && py == y1) { return 0 }
+        if (px == x2 && py == y2) { return 0 }
+        return 1
+    
+}
+
+    pub i64 seg_bbox_width_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return abs(x2 - x1)
+    
+}
+
+    pub i64 seg_bbox_height_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return abs(y2 - y1)
+    
+}
+
+    pub i64 seg_bbox_area_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return abs(x2 - x1) * abs(y2 - y1)
+    
+}
+
+    pub i64 seg_intersects_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3, i64 x4, i64 y4) {
+        i64 o1 = seg_orientation_i64(x1, y1, x2, y2, x3, y3)
+        i64 o2 = seg_orientation_i64(x1, y1, x2, y2, x4, y4)
+        i64 o3 = seg_orientation_i64(x3, y3, x4, y4, x1, y1)
+        i64 o4 = seg_orientation_i64(x3, y3, x4, y4, x2, y2)
+        if (o1 != 0 && o2 != 0 && o1 != o2 && o3 != 0 && o4 != 0 && o3 != o4) { return 1 }
+        if (o1 == 0 && seg_point_on_i64(x3, y3, x1, y1, x2, y2) == 1) { return 1 }
+        if (o2 == 0 && seg_point_on_i64(x4, y4, x1, y1, x2, y2) == 1) { return 1 }
+        if (o3 == 0 && seg_point_on_i64(x1, y1, x3, y3, x4, y4) == 1) { return 1 }
+        if (o4 == 0 && seg_point_on_i64(x2, y2, x3, y3, x4, y4) == 1) { return 1 }
+        return 0
+    
+}
+
+    pub i64 seg_proper_intersects_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3, i64 x4, i64 y4) {
+        i64 o1 = seg_orientation_i64(x1, y1, x2, y2, x3, y3)
+        i64 o2 = seg_orientation_i64(x1, y1, x2, y2, x4, y4)
+        i64 o3 = seg_orientation_i64(x3, y3, x4, y4, x1, y1)
+        i64 o4 = seg_orientation_i64(x3, y3, x4, y4, x2, y2)
+        if (o1 * o2 < 0 && o3 * o4 < 0) { return 1 }
+        return 0
+    
+}
+
+    pub i64 seg_lattice_count_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return gcd2_i64(abs(x2 - x1), abs(y2 - y1)) + 1
+    
+}
+
+    pub i64 seg_lattice_interior_count_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        i64 g = gcd2_i64(abs(x2 - x1), abs(y2 - y1))
+        if (g <= 1) { return 0 }
+        return g - 1
+    
+}
+
+    pub i64 seg_collinear_point_i64(i64 px, i64 py, i64 x1, i64 y1, i64 x2, i64 y2) {
+        i64 cr = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1)
+        if (cr == 0) { return 1 }
+        return 0
+    
+}
+
+    pub i64 seg_has_lattice_midpoint_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        if ((x1 + x2) % 2 == 0 && (y1 + y2) % 2 == 0) { return 1 }
+        return 0
+    
+}
+
+    pub i64 tri_area2_signed_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        return (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
+    
+}
+
+    pub i64 tri_area2_abs_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 a = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
+        return abs(a)
+    
+}
+
+    pub i64 tri_side_sq_sum_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 ab = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
+        i64 bc = (x3 - x2) * (x3 - x2) + (y3 - y2) * (y3 - y2)
+        i64 ca = (x1 - x3) * (x1 - x3) + (y1 - y3) * (y1 - y3)
+        return ab + bc + ca
+    
+}
+
+    pub i64 tri_side_sq_max_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 ab = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
+        i64 bc = (x3 - x2) * (x3 - x2) + (y3 - y2) * (y3 - y2)
+        i64 ca = (x1 - x3) * (x1 - x3) + (y1 - y3) * (y1 - y3)
+        i64 m = ab
+        if (bc > m) { m = bc }
+        if (ca > m) { m = ca }
+        return m
+    
+}
+
+    pub i64 tri_side_sq_min_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 ab = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
+        i64 bc = (x3 - x2) * (x3 - x2) + (y3 - y2) * (y3 - y2)
+        i64 ca = (x1 - x3) * (x1 - x3) + (y1 - y3) * (y1 - y3)
+        i64 m = ab
+        if (bc < m) { m = bc }
+        if (ca < m) { m = ca }
+        return m
+    
+}
+
+    pub i64 tri_is_degenerate_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 a = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
+        if (a == 0) { return 1 }
+        return 0
+    
+}
+
+    pub i64 tri_is_right_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 a = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
+        if (a == 0) { return 0 }
+        i64 da = (x2 - x1) * (x3 - x1) + (y2 - y1) * (y3 - y1)
+        i64 db = (x1 - x2) * (x3 - x2) + (y1 - y2) * (y3 - y2)
+        i64 dc = (x1 - x3) * (x2 - x3) + (y1 - y3) * (y2 - y3)
+        if (da == 0 || db == 0 || dc == 0) { return 1 }
+        return 0
+    
+}
+
+    pub i64 tri_is_acute_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 a = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
+        if (a == 0) { return 0 }
+        i64 da = (x2 - x1) * (x3 - x1) + (y2 - y1) * (y3 - y1)
+        i64 db = (x1 - x2) * (x3 - x2) + (y1 - y2) * (y3 - y2)
+        i64 dc = (x1 - x3) * (x2 - x3) + (y1 - y3) * (y2 - y3)
+        if (da > 0 && db > 0 && dc > 0) { return 1 }
+        return 0
+    
+}
+
+    pub i64 tri_is_obtuse_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 a = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
+        if (a == 0) { return 0 }
+        i64 da = (x2 - x1) * (x3 - x1) + (y2 - y1) * (y3 - y1)
+        i64 db = (x1 - x2) * (x3 - x2) + (y1 - y2) * (y3 - y2)
+        i64 dc = (x1 - x3) * (x2 - x3) + (y1 - y3) * (y2 - y3)
+        if (da < 0 || db < 0 || dc < 0) { return 1 }
+        return 0
+    
+}
+
+    pub i64 tri_side_type_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 a = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
+        if (a == 0) { return -1 }
+        i64 ab = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
+        i64 bc = (x3 - x2) * (x3 - x2) + (y3 - y2) * (y3 - y2)
+        i64 ca = (x1 - x3) * (x1 - x3) + (y1 - y3) * (y1 - y3)
+        if (ab == bc && bc == ca) { return 2 }
+        if (ab == bc || bc == ca || ca == ab) { return 1 }
+        return 0
+    
+}
+
+    pub i64 tri_centroid_x3_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        return x1 + x2 + x3
+    
+}
+
+    pub i64 tri_centroid_y3_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        return y1 + y2 + y3
+    
+}
+
+    pub i64 tri_centroid_x_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        return (x1 + x2 + x3) / 3
+    
+}
+
+    pub i64 tri_centroid_y_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        return (y1 + y2 + y3) / 3
+    
+}
+
+    pub i64 tri_point_on_side_i64(i64 px, i64 py, i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        if (seg_point_on_i64(px, py, x1, y1, x2, y2) == 1) { return 1 }
+        if (seg_point_on_i64(px, py, x2, y2, x3, y3) == 1) { return 1 }
+        if (seg_point_on_i64(px, py, x3, y3, x1, y1) == 1) { return 1 }
+        return 0
+    
+}
+
+    pub i64 tri_point_inside_i64(i64 px, i64 py, i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 a = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
+        if (a == 0) { return tri_point_on_side_i64(px, py, x1, y1, x2, y2, x3, y3) }
+        i64 d1 = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1)
+        i64 d2 = (x3 - x2) * (py - y2) - (y3 - y2) * (px - x2)
+        i64 d3 = (x1 - x3) * (py - y3) - (y1 - y3) * (px - x3)
+        if (d1 >= 0 && d2 >= 0 && d3 >= 0) { return 1 }
+        if (d1 <= 0 && d2 <= 0 && d3 <= 0) { return 1 }
+        return 0
+    
+}
+
+    pub i64 tri_bbox_width_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 lo = x1
+        i64 hi = x1
+        if (x2 < lo) { lo = x2 }
+        if (x2 > hi) { hi = x2 }
+        if (x3 < lo) { lo = x3 }
+        if (x3 > hi) { hi = x3 }
+        return hi - lo
+    
+}
+
+    pub i64 tri_bbox_height_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 lo = y1
+        i64 hi = y1
+        if (y2 < lo) { lo = y2 }
+        if (y2 > hi) { hi = y2 }
+        if (y3 < lo) { lo = y3 }
+        if (y3 > hi) { hi = y3 }
+        return hi - lo
+    
+}
+
+    pub i64 tri_bbox_area_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 lox = x1
+        i64 hix = x1
+        if (x2 < lox) { lox = x2 }
+        if (x2 > hix) { hix = x2 }
+        if (x3 < lox) { lox = x3 }
+        if (x3 > hix) { hix = x3 }
+        i64 loy = y1
+        i64 hiy = y1
+        if (y2 < loy) { loy = y2 }
+        if (y2 > hiy) { hiy = y2 }
+        if (y3 < loy) { loy = y3 }
+        if (y3 > hiy) { hiy = y3 }
+        return (hix - lox) * (hiy - loy)
+    
+}
+
+    pub i64 tri_is_equilateral_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 ab = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
+        i64 bc = (x3 - x2) * (x3 - x2) + (y3 - y2) * (y3 - y2)
+        i64 ca = (x1 - x3) * (x1 - x3) + (y1 - y3) * (y1 - y3)
+        if (ab == bc && bc == ca) { return 1 }
+        return 0
+    
+}
+
+    pub i64 tri_is_isosceles_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 ab = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
+        i64 bc = (x3 - x2) * (x3 - x2) + (y3 - y2) * (y3 - y2)
+        i64 ca = (x1 - x3) * (x1 - x3) + (y1 - y3) * (y1 - y3)
+        if (ab == bc || bc == ca || ca == ab) { return 1 }
+        return 0
+    
+}
+
+    pub i64 tri_right_vertex_index_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 x3, i64 y3) {
+        i64 a = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
+        if (a == 0) { return -1 }
+        i64 da = (x2 - x1) * (x3 - x1) + (y2 - y1) * (y3 - y1)
+        if (da == 0) { return 0 }
+        i64 db = (x1 - x2) * (x3 - x2) + (y1 - y2) * (y3 - y2)
+        if (db == 0) { return 1 }
+        i64 dc = (x1 - x3) * (x2 - x3) + (y1 - y3) * (y2 - y3)
+        if (dc == 0) { return 2 }
+        return -1
+    
+}
+
+    pub i64 poly_area2_signed_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        i64 s = 0
+        i64 i = 0
+        while (i < n) {
+            i64 j = i + 1
+            if (j >= n) { j = 0 }
+            s += p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]
+            i++
+        }
+        return s
+    
+}
+
+    pub i64 poly_area2_abs_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        i64 s = 0
+        i64 i = 0
+        while (i < n) {
+            i64 j = i + 1
+            if (j >= n) { j = 0 }
+            s += p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]
+            i++
+        }
+        return abs(s)
+    
+}
+
+    pub i64 poly_perimeter_manhattan_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        i64 s = 0
+        i64 i = 0
+        while (i < n) {
+            i64 j = i + 1
+            if (j >= n) { j = 0 }
+            s += abs(p[2 * j] - p[2 * i]) + abs(p[2 * j + 1] - p[2 * i + 1])
+            i++
+        }
+        return s
+    
+}
+
+    pub i64 poly_edge_len_sq_sum_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        i64 s = 0
+        i64 i = 0
+        while (i < n) {
+            i64 j = i + 1
+            if (j >= n) { j = 0 }
+            i64 dx = p[2 * j] - p[2 * i]
+            i64 dy = p[2 * j + 1] - p[2 * i + 1]
+            s += dx * dx + dy * dy
+            i++
+        }
+        return s
+    
+}
+
+    pub i64 poly_bbox_width_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n == 0) { return 0 }
+        i64 lo = p[0]
+        i64 hi = p[0]
+        i64 i = 1
+        while (i < n) {
+            if (p[2 * i] < lo) { lo = p[2 * i] }
+            if (p[2 * i] > hi) { hi = p[2 * i] }
+            i++
+        }
+        return hi - lo
+    
+}
+
+    pub i64 poly_bbox_height_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n == 0) { return 0 }
+        i64 lo = p[1]
+        i64 hi = p[1]
+        i64 i = 1
+        while (i < n) {
+            if (p[2 * i + 1] < lo) { lo = p[2 * i + 1] }
+            if (p[2 * i + 1] > hi) { hi = p[2 * i + 1] }
+            i++
+        }
+        return hi - lo
+    
+}
+
+    pub i64 poly_bbox_area_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n == 0) { return 0 }
+        i64 lox = p[0]
+        i64 hix = p[0]
+        i64 loy = p[1]
+        i64 hiy = p[1]
+        i64 i = 1
+        while (i < n) {
+            if (p[2 * i] < lox) { lox = p[2 * i] }
+            if (p[2 * i] > hix) { hix = p[2 * i] }
+            if (p[2 * i + 1] < loy) { loy = p[2 * i + 1] }
+            if (p[2 * i + 1] > hiy) { hiy = p[2 * i + 1] }
+            i++
+        }
+        return (hix - lox) * (hiy - loy)
+    
+}
+
+    pub i64 poly_centroid_num_x_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        i64 s = 0
+        i64 i = 0
+        while (i < n) {
+            i64 j = i + 1
+            if (j >= n) { j = 0 }
+            i64 cr = p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]
+            s += cr * (p[2 * i] + p[2 * j])
+            i++
+        }
+        return s
+    
+}
+
+    pub i64 poly_centroid_num_y_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        i64 s = 0
+        i64 i = 0
+        while (i < n) {
+            i64 j = i + 1
+            if (j >= n) { j = 0 }
+            i64 cr = p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]
+            s += cr * (p[2 * i + 1] + p[2 * j + 1])
+            i++
+        }
+        return s
+    
+}
+
+    pub i64 poly_orientation_sign_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        i64 s = 0
+        i64 i = 0
+        while (i < n) {
+            i64 j = i + 1
+            if (j >= n) { j = 0 }
+            s += p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]
+            i++
+        }
+        if (s > 0) { return 1 }
+        if (s < 0) { return -1 }
+        return 0
+    
+}
+
+    pub i64 poly_is_convex_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n < 3) { return 0 }
+        i64 sgn = 0
+        i64 i = 0
+        while (i < n) {
+            i64 pv = i - 1
+            if (pv < 0) { pv = n - 1 }
+            i64 nx = i + 1
+            if (nx >= n) { nx = 0 }
+            i64 e1x = p[2 * i] - p[2 * pv]
+            i64 e1y = p[2 * i + 1] - p[2 * pv + 1]
+            i64 e2x = p[2 * nx] - p[2 * i]
+            i64 e2y = p[2 * nx + 1] - p[2 * i + 1]
+            i64 cr = e1x * e2y - e1y * e2x
+            if (cr != 0) {
+                if (sgn == 0) {
+                    if (cr > 0) { sgn = 1 } else { sgn = -1 }
+                } else {
+                    if (sgn > 0 && cr < 0) { return 0 }
+                    if (sgn < 0 && cr > 0) { return 0 }
+                }
+            }
+            i++
+        }
+        if (sgn == 0) { return 0 }
+        return 1
+    
+}
+
+    pub i64 poly_is_strictly_convex_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n < 3) { return 0 }
+        i64 sgn = 0
+        i64 i = 0
+        while (i < n) {
+            i64 pv = i - 1
+            if (pv < 0) { pv = n - 1 }
+            i64 nx = i + 1
+            if (nx >= n) { nx = 0 }
+            i64 e1x = p[2 * i] - p[2 * pv]
+            i64 e1y = p[2 * i + 1] - p[2 * pv + 1]
+            i64 e2x = p[2 * nx] - p[2 * i]
+            i64 e2y = p[2 * nx + 1] - p[2 * i + 1]
+            i64 cr = e1x * e2y - e1y * e2x
+            if (cr == 0) { return 0 }
+            if (sgn == 0) {
+                if (cr > 0) { sgn = 1 } else { sgn = -1 }
+            } else {
+                if (sgn > 0 && cr < 0) { return 0 }
+                if (sgn < 0 && cr > 0) { return 0 }
+            }
+            i++
+        }
+        return 1
+    
+}
+
+    pub i64 poly_point_on_boundary_i64(dyn i64[] p, i64 px, i64 py) {
+        i64 n = len(p) / 2
+        if (n == 0) { return 0 }
+        if (n == 1) {
+            if (px == p[0] && py == p[1]) { return 1 }
+            return 0
+        }
+        i64 i = 0
+        while (i < n) {
+            i64 j = i + 1
+            if (j >= n) { j = 0 }
+            if (seg_point_on_i64(px, py, p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1]) == 1) { return 1 }
+            i++
+        }
+        return 0
+    
+}
+
+    pub i64 poly_point_inside_i64(dyn i64[] p, i64 px, i64 py) {
+        i64 n = len(p) / 2
+        if (n == 0) { return 0 }
+        if (poly_point_on_boundary_i64(p, px, py) == 1) { return 1 }
+        if (n < 3) { return 0 }
+        i64 inside = 0
+        i64 j = n - 1
+        i64 i = 0
+        while (i < n) {
+            i64 xi = p[2 * i]
+            i64 yi = p[2 * i + 1]
+            i64 xj = p[2 * j]
+            i64 yj = p[2 * j + 1]
+            i64 bi = 0
+            if (yi > py) { bi = 1 }
+            i64 bj = 0
+            if (yj > py) { bj = 1 }
+            if (bi != bj) {
+                i64 dy = yj - yi
+                i64 lhs = (px - xi) * dy
+                i64 rhs = (py - yi) * (xj - xi)
+                i64 crossing = 0
+                if (dy > 0) { if (lhs < rhs) { crossing = 1 } } else { if (lhs > rhs) { crossing = 1 } }
+                if (crossing == 1) {
+                    if (inside == 0) { inside = 1 } else { inside = 0 }
+                }
+            }
+            j = i
+            i++
+        }
+        return inside
+    
+}
+
+    pub i64 poly_max_x_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n == 0) { return 0 }
+        i64 m = p[0]
+        i64 i = 1
+        while (i < n) {
+            if (p[2 * i] > m) { m = p[2 * i] }
+            i++
+        }
+        return m
+    
+}
+
+    pub i64 poly_min_x_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n == 0) { return 0 }
+        i64 m = p[0]
+        i64 i = 1
+        while (i < n) {
+            if (p[2 * i] < m) { m = p[2 * i] }
+            i++
+        }
+        return m
+    
+}
+
+    pub i64 poly_max_y_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n == 0) { return 0 }
+        i64 m = p[1]
+        i64 i = 1
+        while (i < n) {
+            if (p[2 * i + 1] > m) { m = p[2 * i + 1] }
+            i++
+        }
+        return m
+    
+}
+
+    pub i64 poly_min_y_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n == 0) { return 0 }
+        i64 m = p[1]
+        i64 i = 1
+        while (i < n) {
+            if (p[2 * i + 1] < m) { m = p[2 * i + 1] }
+            i++
+        }
+        return m
+    
+}
+
+    pub i64 poly_diagonals_count_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n < 3) { return 0 }
+        return n * (n - 3) / 2
+    
+}
+
+    pub i64 poly_interior_angle_sum_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n < 3) { return 0 }
+        return (n - 2) * 180
+    
+}
+
+    pub i64 poly_all_edges_equal_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n < 3) { return 0 }
+        i64 dx0 = p[2] - p[0]
+        i64 dy0 = p[3] - p[1]
+        i64 ref = dx0 * dx0 + dy0 * dy0
+        i64 i = 0
+        while (i < n) {
+            i64 j = i + 1
+            if (j >= n) { j = 0 }
+            i64 dx = p[2 * j] - p[2 * i]
+            i64 dy = p[2 * j + 1] - p[2 * i + 1]
+            if (dx * dx + dy * dy != ref) { return 0 }
+            i++
+        }
+        return 1
+    
+}
+
+    pub i64 poly_count_right_angles_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n < 3) { return 0 }
+        i64 cnt = 0
+        i64 i = 0
+        while (i < n) {
+            i64 pv = i - 1
+            if (pv < 0) { pv = n - 1 }
+            i64 nx = i + 1
+            if (nx >= n) { nx = 0 }
+            i64 dt = (p[2 * pv] - p[2 * i]) * (p[2 * nx] - p[2 * i]) + (p[2 * pv + 1] - p[2 * i + 1]) * (p[2 * nx + 1] - p[2 * i + 1])
+            if (dt == 0) { cnt++ }
+            i++
+        }
+        return cnt
+    
+}
+
+    pub i64 poly_count_acute_angles_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n < 3) { return 0 }
+        i64 cnt = 0
+        i64 i = 0
+        while (i < n) {
+            i64 pv = i - 1
+            if (pv < 0) { pv = n - 1 }
+            i64 nx = i + 1
+            if (nx >= n) { nx = 0 }
+            i64 dt = (p[2 * pv] - p[2 * i]) * (p[2 * nx] - p[2 * i]) + (p[2 * pv + 1] - p[2 * i + 1]) * (p[2 * nx + 1] - p[2 * i + 1])
+            if (dt > 0) { cnt++ }
+            i++
+        }
+        return cnt
+    
+}
+
+    pub i64 poly_count_obtuse_angles_i64(dyn i64[] p) {
+        i64 n = len(p) / 2
+        if (n < 3) { return 0 }
+        i64 cnt = 0
+        i64 i = 0
+        while (i < n) {
+            i64 pv = i - 1
+            if (pv < 0) { pv = n - 1 }
+            i64 nx = i + 1
+            if (nx >= n) { nx = 0 }
+            i64 dt = (p[2 * pv] - p[2 * i]) * (p[2 * nx] - p[2 * i]) + (p[2 * pv + 1] - p[2 * i + 1]) * (p[2 * nx + 1] - p[2 * i + 1])
+            if (dt < 0) { cnt++ }
+            i++
+        }
+        return cnt
+    
+}
+
+    pub i64 rect_width_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return abs(x2 - x1)
+    
+}
+
+    pub i64 rect_height_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return abs(y2 - y1)
+    
+}
+
+    pub i64 rect_area_corners_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return abs(x2 - x1) * abs(y2 - y1)
+    
+}
+
+    pub i64 rect_perimeter_corners_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return 2 * (abs(x2 - x1) + abs(y2 - y1))
+    
+}
+
+    pub i64 rect_is_square_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        if (abs(x2 - x1) == abs(y2 - y1)) { return 1 }
+        return 0
+    
+}
+
+    pub i64 rect_is_degenerate_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        if (x1 == x2 || y1 == y2) { return 1 }
+        return 0
+    
+}
+
+    pub i64 rect_min_x_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        if (x1 < x2) { return x1 }
+        return x2
+    
+}
+
+    pub i64 rect_max_x_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        if (x1 > x2) { return x1 }
+        return x2
+    
+}
+
+    pub i64 rect_min_y_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        if (y1 < y2) { return y1 }
+        return y2
+    
+}
+
+    pub i64 rect_max_y_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        if (y1 > y2) { return y1 }
+        return y2
+    
+}
+
+    pub i64 rect_contains_point_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 px, i64 py) {
+        i64 lox = x1
+        i64 hix = x2
+        if (lox > hix) { i64 t = lox; lox = hix; hix = t }
+        i64 loy = y1
+        i64 hiy = y2
+        if (loy > hiy) { i64 t = loy; loy = hiy; hiy = t }
+        if (px >= lox && px <= hix && py >= loy && py <= hiy) { return 1 }
+        return 0
+    
+}
+
+    pub i64 rect_contains_point_strict_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 px, i64 py) {
+        i64 lox = x1
+        i64 hix = x2
+        if (lox > hix) { i64 t = lox; lox = hix; hix = t }
+        i64 loy = y1
+        i64 hiy = y2
+        if (loy > hiy) { i64 t = loy; loy = hiy; hiy = t }
+        if (px > lox && px < hix && py > loy && py < hiy) { return 1 }
+        return 0
+    
+}
+
+    pub i64 rect_contains_rect_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 a1, i64 b1, i64 a2, i64 b2) {
+        i64 lox = x1
+        i64 hix = x2
+        if (lox > hix) { i64 t = lox; lox = hix; hix = t }
+        i64 loy = y1
+        i64 hiy = y2
+        if (loy > hiy) { i64 t = loy; loy = hiy; hiy = t }
+        i64 ilox = a1
+        i64 ihix = a2
+        if (ilox > ihix) { i64 t = ilox; ilox = ihix; ihix = t }
+        i64 iloy = b1
+        i64 ihiy = b2
+        if (iloy > ihiy) { i64 t = iloy; iloy = ihiy; ihiy = t }
+        if (ilox >= lox && ihix <= hix && iloy >= loy && ihiy <= hiy) { return 1 }
+        return 0
+    
+}
+
+    pub i64 rect_intersects_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 a1, i64 b1, i64 a2, i64 b2) {
+        i64 lox = x1
+        i64 hix = x2
+        if (lox > hix) { i64 t = lox; lox = hix; hix = t }
+        i64 loy = y1
+        i64 hiy = y2
+        if (loy > hiy) { i64 t = loy; loy = hiy; hiy = t }
+        i64 ilox = a1
+        i64 ihix = a2
+        if (ilox > ihix) { i64 t = ilox; ilox = ihix; ihix = t }
+        i64 iloy = b1
+        i64 ihiy = b2
+        if (iloy > ihiy) { i64 t = iloy; iloy = ihiy; ihiy = t }
+        if (hix < ilox) { return 0 }
+        if (ihix < lox) { return 0 }
+        if (hiy < iloy) { return 0 }
+        if (ihiy < loy) { return 0 }
+        return 1
+    
+}
+
+    pub i64 rect_intersection_width_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 a1, i64 b1, i64 a2, i64 b2) {
+        i64 lox = x1
+        i64 hix = x2
+        if (lox > hix) { i64 t = lox; lox = hix; hix = t }
+        i64 ilox = a1
+        i64 ihix = a2
+        if (ilox > ihix) { i64 t = ilox; ilox = ihix; ihix = t }
+        i64 lo = lox
+        if (ilox > lo) { lo = ilox }
+        i64 hi = hix
+        if (ihix < hi) { hi = ihix }
+        i64 w = hi - lo
+        if (w < 0) { return 0 }
+        return w
+    
+}
+
+    pub i64 rect_intersection_height_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 a1, i64 b1, i64 a2, i64 b2) {
+        i64 loy = y1
+        i64 hiy = y2
+        if (loy > hiy) { i64 t = loy; loy = hiy; hiy = t }
+        i64 iloy = b1
+        i64 ihiy = b2
+        if (iloy > ihiy) { i64 t = iloy; iloy = ihiy; ihiy = t }
+        i64 lo = loy
+        if (iloy > lo) { lo = iloy }
+        i64 hi = hiy
+        if (ihiy < hi) { hi = ihiy }
+        i64 h = hi - lo
+        if (h < 0) { return 0 }
+        return h
+    
+}
+
+    pub i64 rect_intersection_area_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 a1, i64 b1, i64 a2, i64 b2) {
+        i64 lox = x1
+        i64 hix = x2
+        if (lox > hix) { i64 t = lox; lox = hix; hix = t }
+        i64 loy = y1
+        i64 hiy = y2
+        if (loy > hiy) { i64 t = loy; loy = hiy; hiy = t }
+        i64 ilox = a1
+        i64 ihix = a2
+        if (ilox > ihix) { i64 t = ilox; ilox = ihix; ihix = t }
+        i64 iloy = b1
+        i64 ihiy = b2
+        if (iloy > ihiy) { i64 t = iloy; iloy = ihiy; ihiy = t }
+        i64 lo = lox
+        if (ilox > lo) { lo = ilox }
+        i64 hi = hix
+        if (ihix < hi) { hi = ihix }
+        i64 w = hi - lo
+        if (w < 0) { w = 0 }
+        i64 lo2 = loy
+        if (iloy > lo2) { lo2 = iloy }
+        i64 hi2 = hiy
+        if (ihiy < hi2) { hi2 = ihiy }
+        i64 h = hi2 - lo2
+        if (h < 0) { h = 0 }
+        return w * h
+    
+}
+
+    pub i64 rect_union_area_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 a1, i64 b1, i64 a2, i64 b2) {
+        i64 area_a = abs(x2 - x1) * abs(y2 - y1)
+        i64 area_b = abs(a2 - a1) * abs(b2 - b1)
+        i64 lox = x1
+        i64 hix = x2
+        if (lox > hix) { i64 t = lox; lox = hix; hix = t }
+        i64 loy = y1
+        i64 hiy = y2
+        if (loy > hiy) { i64 t = loy; loy = hiy; hiy = t }
+        i64 ilox = a1
+        i64 ihix = a2
+        if (ilox > ihix) { i64 t = ilox; ilox = ihix; ihix = t }
+        i64 iloy = b1
+        i64 ihiy = b2
+        if (iloy > ihiy) { i64 t = iloy; iloy = ihiy; ihiy = t }
+        i64 lo = lox
+        if (ilox > lo) { lo = ilox }
+        i64 hi = hix
+        if (ihix < hi) { hi = ihix }
+        i64 w = hi - lo
+        if (w < 0) { w = 0 }
+        i64 lo2 = loy
+        if (iloy > lo2) { lo2 = iloy }
+        i64 hi2 = hiy
+        if (ihiy < hi2) { hi2 = ihiy }
+        i64 h = hi2 - lo2
+        if (h < 0) { h = 0 }
+        return area_a + area_b - w * h
+    
+}
+
+    pub i64 rect_center_x2_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return x1 + x2
+    
+}
+
+    pub i64 rect_center_y2_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return y1 + y2
+    
+}
+
+    pub i64 rect_center_x_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return (x1 + x2) / 2
+    
+}
+
+    pub i64 rect_center_y_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        return (y1 + y2) / 2
+    
+}
+
+    pub i64 rect_diagonal_sq_i64(i64 x1, i64 y1, i64 x2, i64 y2) {
+        i64 w = abs(x2 - x1)
+        i64 h = abs(y2 - y1)
+        return w * w + h * h
+    
+}
+
+    pub i64 rect_gap_dx_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 a1, i64 b1, i64 a2, i64 b2) {
+        i64 lox = x1
+        i64 hix = x2
+        if (lox > hix) { i64 t = lox; lox = hix; hix = t }
+        i64 ilox = a1
+        i64 ihix = a2
+        if (ilox > ihix) { i64 t = ilox; ilox = ihix; ihix = t }
+        if (hix < ilox) { return ilox - hix }
+        if (ihix < lox) { return lox - ihix }
+        return 0
+    
+}
+
+    pub i64 rect_gap_dy_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 a1, i64 b1, i64 a2, i64 b2) {
+        i64 loy = y1
+        i64 hiy = y2
+        if (loy > hiy) { i64 t = loy; loy = hiy; hiy = t }
+        i64 iloy = b1
+        i64 ihiy = b2
+        if (iloy > ihiy) { i64 t = iloy; iloy = ihiy; ihiy = t }
+        if (hiy < iloy) { return iloy - hiy }
+        if (ihiy < loy) { return loy - ihiy }
+        return 0
+    
+}
+
+    pub i64 rect_gap_manhattan_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 a1, i64 b1, i64 a2, i64 b2) {
+        i64 lox = x1
+        i64 hix = x2
+        if (lox > hix) { i64 t = lox; lox = hix; hix = t }
+        i64 loy = y1
+        i64 hiy = y2
+        if (loy > hiy) { i64 t = loy; loy = hiy; hiy = t }
+        i64 ilox = a1
+        i64 ihix = a2
+        if (ilox > ihix) { i64 t = ilox; ilox = ihix; ihix = t }
+        i64 iloy = b1
+        i64 ihiy = b2
+        if (iloy > ihiy) { i64 t = iloy; iloy = ihiy; ihiy = t }
+        i64 gx = 0
+        if (hix < ilox) { gx = ilox - hix }
+        if (ihix < lox) { gx = lox - ihix }
+        i64 gy = 0
+        if (hiy < iloy) { gy = iloy - hiy }
+        if (ihiy < loy) { gy = loy - ihiy }
+        return gx + gy
+    
+}
+
+    pub i64 rect_gap_chebyshev_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 a1, i64 b1, i64 a2, i64 b2) {
+        i64 lox = x1
+        i64 hix = x2
+        if (lox > hix) { i64 t = lox; lox = hix; hix = t }
+        i64 loy = y1
+        i64 hiy = y2
+        if (loy > hiy) { i64 t = loy; loy = hiy; hiy = t }
+        i64 ilox = a1
+        i64 ihix = a2
+        if (ilox > ihix) { i64 t = ilox; ilox = ihix; ihix = t }
+        i64 iloy = b1
+        i64 ihiy = b2
+        if (iloy > ihiy) { i64 t = iloy; iloy = ihiy; ihiy = t }
+        i64 gx = 0
+        if (hix < ilox) { gx = ilox - hix }
+        if (ihix < lox) { gx = lox - ihix }
+        i64 gy = 0
+        if (hiy < iloy) { gy = iloy - hiy }
+        if (ihiy < loy) { gy = loy - ihiy }
+        if (gx > gy) { return gx }
+        return gy
+    
+}
+
+    pub i64 rect_adjacent_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 a1, i64 b1, i64 a2, i64 b2) {
+        i64 lox = x1
+        i64 hix = x2
+        if (lox > hix) { i64 t = lox; lox = hix; hix = t }
+        i64 loy = y1
+        i64 hiy = y2
+        if (loy > hiy) { i64 t = loy; loy = hiy; hiy = t }
+        i64 ilox = a1
+        i64 ihix = a2
+        if (ilox > ihix) { i64 t = ilox; ilox = ihix; ihix = t }
+        i64 iloy = b1
+        i64 ihiy = b2
+        if (iloy > ihiy) { i64 t = iloy; iloy = ihiy; ihiy = t }
+        i64 xlo = lox
+        if (ilox > xlo) { xlo = ilox }
+        i64 xhi = hix
+        if (ihix < xhi) { xhi = ihix }
+        i64 xov = xhi - xlo
+        i64 ylo = loy
+        if (iloy > ylo) { ylo = iloy }
+        i64 yhi = hiy
+        if (ihiy < yhi) { yhi = ihiy }
+        i64 yov = yhi - ylo
+        if ((hix == ilox || ihix == lox) && yov > 0) { return 1 }
+        if ((hiy == iloy || ihiy == loy) && xov > 0) { return 1 }
+        return 0
+    
+}
+
+    pub i64 rect_aspect_cmp_i64(i64 x1, i64 y1, i64 x2, i64 y2, i64 a1, i64 b1, i64 a2, i64 b2) {
+        i64 wa = abs(x2 - x1)
+        i64 ha = abs(y2 - y1)
+        i64 wb = abs(a2 - a1)
+        i64 hb = abs(b2 - b1)
+        i64 lhs = wa * hb
+        i64 rhs = wb * ha
+        if (lhs > rhs) { return 1 }
+        if (lhs < rhs) { return -1 }
+        return 0
+    
+}
+
+    pub i64 circle_diameter_i64(i64 cx, i64 cy, i64 r) {
+        i64 rr = r
+        if (rr < 0) { rr = -rr }
+        return 2 * rr
+    
+}
+
+    pub i64 circle_point_class_i64(i64 cx, i64 cy, i64 r, i64 px, i64 py) {
+        i64 rr = r
+        if (rr < 0) { rr = -rr }
+        i64 dx = px - cx
+        i64 dy = py - cy
+        i64 d2 = dx * dx + dy * dy
+        i64 r2 = rr * rr
+        if (d2 < r2) { return -1 }
+        if (d2 == r2) { return 0 }
+        return 1
+    
+}
+
+    pub i64 circle_chord_len_sq_i64(i64 cx, i64 cy, i64 r, i64 d) {
+        i64 rr = r
+        if (rr < 0) { rr = -rr }
+        i64 dd = d
+        if (dd < 0) { dd = -dd }
+        i64 v = rr * rr - dd * dd
+        if (v <= 0) { return 0 }
+        return 4 * v
+    
+}
+
+    pub i64 circle_bbox_area_i64(i64 cx, i64 cy, i64 r) {
+        i64 rr = r
+        if (rr < 0) { rr = -rr }
+        return 4 * rr * rr
+    
+}
+
+    pub i64 circle_lattice_on_count_i64(i64 cx, i64 cy, i64 r) {
+        i64 rr = r
+        if (rr < 0) { rr = -rr }
+        i64 r2 = rr * rr
+        i64 cnt = 0
+        i64 dx = -rr
+        while (dx <= rr) {
+            i64 dy = -rr
+            while (dy <= rr) {
+                if (dx * dx + dy * dy == r2) { cnt++ }
+                dy++
+            }
+            dx++
+        }
+        return cnt
+    
+}
+
+    pub i64 circle_lattice_inside_count_i64(i64 cx, i64 cy, i64 r) {
+        i64 rr = r
+        if (rr < 0) { rr = -rr }
+        i64 r2 = rr * rr
+        i64 cnt = 0
+        i64 dx = -rr
+        while (dx <= rr) {
+            i64 dy = -rr
+            while (dy <= rr) {
+                if (dx * dx + dy * dy <= r2) { cnt++ }
+                dy++
+            }
+            dx++
+        }
+        return cnt
+    
+}
+
+    pub i64 circle_intersect_count_i64(i64 c1x, i64 c1y, i64 r1, i64 c2x, i64 c2y, i64 r2) {
+        i64 a1 = r1
+        if (a1 < 0) { a1 = -a1 }
+        i64 a2 = r2
+        if (a2 < 0) { a2 = -a2 }
+        i64 dx = c2x - c1x
+        i64 dy = c2y - c1y
+        i64 d2 = dx * dx + dy * dy
+        i64 sum = a1 + a2
+        i64 dif = a1 - a2
+        if (dif < 0) { dif = -dif }
+        if (d2 == 0 && a1 == a2) { return -1 }
+        if (d2 > sum * sum) { return 0 }
+        if (d2 < dif * dif) { return 0 }
+        if (d2 == sum * sum) { return 1 }
+        if (d2 == dif * dif) { return 1 }
+        return 2
+    
+}
+
+    pub i64 circle_area_pi1e6_i64(i64 cx, i64 cy, i64 r) {
+        i64 rr = r
+        if (rr < 0) { rr = -rr }
+        return rr * rr * 3141592 / 1000000
+    
+}
+
+    pub i64 circle_annulus_pi1e6_i64(i64 cx, i64 cy, i64 ri, i64 ro) {
+        i64 a = ri
+        if (a < 0) { a = -a }
+        i64 b = ro
+        if (b < 0) { b = -b }
+        if (b <= a) { return 0 }
+        return (b * b - a * a) * 3141592 / 1000000
+    
+}
+
+    pub i64 circle_sector_pi1e6_i64(i64 cx, i64 cy, i64 r, i64 k, i64 parts) {
+        if (parts <= 0) { return 0 }
+        i64 kk = k
+        if (kk < 0) { kk = 0 }
+        if (kk > parts) { kk = parts }
+        i64 rr = r
+        if (rr < 0) { rr = -rr }
+        return rr * rr * 3141592 * kk / (1000000 * parts)
+    
+}
+
+    pub i64 grid_neighbors4_count_i64(i64 r, i64 c, i64 rows, i64 cols) {
+        if (rows <= 0 || cols <= 0) { return -1 }
+        if (r < 0 || r >= rows || c < 0 || c >= cols) { return -1 }
+        i64 cnt = 0
+        if (r > 0) { cnt++ }
+        if (r < rows - 1) { cnt++ }
+        if (c > 0) { cnt++ }
+        if (c < cols - 1) { cnt++ }
+        return cnt
+    
+}
+
+    pub i64 grid_neighbors8_count_i64(i64 r, i64 c, i64 rows, i64 cols) {
+        if (rows <= 0 || cols <= 0) { return -1 }
+        if (r < 0 || r >= rows || c < 0 || c >= cols) { return -1 }
+        i64 cnt = 0
+        i64 dr = -1
+        while (dr <= 1) {
+            i64 dc = -1
+            while (dc <= 1) {
+                if (dr != 0 || dc != 0) {
+                    i64 nr = r + dr
+                    i64 nc = c + dc
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) { cnt++ }
+                }
+                dc++
+            }
+            dr++
+        }
+        return cnt
+    
+}
+
+
+}

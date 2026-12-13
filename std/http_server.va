@@ -1,0 +1,73 @@
+# std/http_server.va — высокоуровневый HTTP-сервер-модуль Vira.
+# Самодостаточный модуль (без import): обёртка над tcp_listen / tcp_accept /
+# tcp_recv_request / http_reply_keepalive (HTTP/1.1 keep-alive по умолчанию).
+
+module http_server {
+
+    pub class Request {
+        str method;
+        str path;
+        str host;
+        str body;
+        i32 content_length;
+        i32 keep_alive;
+    }
+
+    pub class Response {
+        i32 status;
+        str content_type;
+        str body;
+        i32 keep_alive;
+    }
+
+    pub interface IHandler {
+        Response handle(Request req);
+    }
+
+    # HTTP/1.1 keep-alive: соединение живёт, пока клиент не пришлёт
+    # "Connection: close" и обработчик не вернёт Response с keep_alive == 0.
+    pub Result<i32, str> listen(i32 port, IHandler h) {
+        i32 srv = tcp_listen(port)
+        if (srv < 0) { return Err("tcp_listen failed") }
+        while (true) {
+            i32 fd = tcp_accept(srv)
+            if (fd < 0) { return Err("tcp_accept failed") }
+            while (true) {
+                str raw = tcp_recv_request(fd, 8192)
+                if (len(raw) <= 0) { break }
+                Request req = new Request()
+                req.method = http_method(raw)
+                req.path = http_path(raw)
+                req.host = ""
+                req.body = http_body(raw)
+                req.content_length = 0
+                req.keep_alive = 1
+                if (str_find(str_to_lower(raw), "connection: close") >= 0) { req.keep_alive = 0 }
+                Response resp = h.handle(req)
+                http_reply_keepalive(fd, resp.status, resp.content_type, resp.body)
+                if (resp.keep_alive == 0) { break }
+                if (req.keep_alive == 0) { break }
+            }
+            tcp_close(fd)
+        }
+        return Ok(0)
+    }
+
+    pub Response ok(str body) {
+        Response r = new Response()
+        r.status = 200
+        r.content_type = "text/html; charset=utf-8"
+        r.body = body
+        r.keep_alive = 1
+        return r
+    }
+
+    pub Response not_found() {
+        Response r = new Response()
+        r.status = 404
+        r.content_type = "text/html; charset=utf-8"
+        r.body = "404 Not Found"
+        r.keep_alive = 0
+        return r
+    }
+}

@@ -1,0 +1,48 @@
+# LSP: встроенный сервер ./lang lsp по stdio —
+# initialize (hover/documentSymbol), трейс window/logMessage,
+# publishDiagnostics с правильной строкой и кодом VA201,
+# hover по прелюдии (сигнатура), completion (builtins+прелюдия), shutdown.
+
+str frame(str body) {
+    return "Content-Length: " + str_from_i64(len(body)) + "\r\n\r\n" + body
+}
+
+int main() {
+    str inp = ""
+    inp = inp + frame("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}")
+    inp = inp + frame("{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{}}")
+    str bad = "int main() {\\n    i32 x = 1\\n    y = 2\\n    return 0\\n}\\n"
+    inp = inp + frame("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":\"file:///tmp/lsp64_bad.va\",\"text\":\"" + bad + "\"}}}")
+    str good = "int main() {\\n    dyn i64[] a = frac_make_i64(1, 2)\\n    print(a[0])\\n    return 0\\n}\\n"
+    inp = inp + frame("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":\"file:///tmp/lsp64_good.va\",\"text\":\"" + good + "\"}}}")
+    inp = inp + frame("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"textDocument/hover\",\"params\":{\"textDocument\":{\"uri\":\"file:///tmp/lsp64_good.va\"},\"position\":{\"line\":1,\"character\":25}}}")
+    inp = inp + frame("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"textDocument/completion\",\"params\":{\"textDocument\":{\"uri\":\"file:///tmp/lsp64_good.va\"},\"position\":{\"line\":1,\"character\":10}}}")
+    inp = inp + frame("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"shutdown\",\"params\":null}")
+    inp = inp + frame("{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}")
+    file_write("/tmp/lsp64_in.txt", inp)
+    str bin = "./lang"
+    if (len(file_read(bin)) == 0) { bin = "lang" }
+    i32 rc = sys_exec("\"" + bin + "\" lsp < /tmp/lsp64_in.txt > /tmp/lsp64_out.txt 2>/dev/null")
+    str out = file_read("/tmp/lsp64_out.txt")
+    remove_file("/tmp/lsp64_in.txt")
+    remove_file("/tmp/lsp64_out.txt")
+    print("exit-ok", rc == 0)
+    print("caps-hover", str_find(out, "\"hoverProvider\":true") >= 0)
+    print("caps-symbols", str_find(out, "\"documentSymbolProvider\":true") >= 0)
+    print("trace-ready", str_find(out, "Vira LSP ready") >= 0)
+    print("trace-check", str_find(out, "Vira LSP check") >= 0)
+    print("diag-code", str_find(out, "\"code\":\"VA201\"") >= 0)
+    print("diag-line", str_find(out, "\"start\":{\"line\":2,\"character\":4}") >= 0)
+    print("diag-msg", str_find(out, "undefined variable y at line 3") >= 0)
+    print("hover-sig", str_find(out, "dyn i64[] frac_make_i64(i64 n, i64 d)") >= 0)
+    print("compl-builtin", str_find(out, "\"label\":\"factorial\"") >= 0 && str_find(out, "\"label\":\"epoll_create\"") >= 0)
+    # strict import: документ без import — функции прелюдии показываются,
+    # но с подсказкой нужной библиотеки.
+    i32 f_ok = 0
+    if (str_find(out, "\"label\":\"frac_make_i64\"") >= 0 && str_find(out, "требует import frac;") >= 0) { f_ok = 1 }
+    i32 g_ok = 0
+    if (str_find(out, "\"label\":\"gcd2_i64\"") >= 0 && str_find(out, "требует import scalar;") >= 0) { g_ok = 1 }
+    print("compl-prelude", f_ok && g_ok)
+    print("compl-keyword", str_find(out, "\"label\":\"while\"") >= 0)
+    return 0
+}

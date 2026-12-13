@@ -1,0 +1,63 @@
+# === Hello, LANG CONC ===
+# программа = файл с int main() прямо внутри
+
+raw struct Vec { i32 x; i32 y; }      # raw = порядок как в C (ABI)
+struct  Color { i24 r; i24 g; i24 b; } # struct = packed (64 бита)
+
+# --- функции:  тип имя(аргументы) { тело } ---
+i32 add(i32 a, i32 b) {
+    return a + b
+}
+
+i32 fib(i32 n) {
+    if (n < 2) { return n }
+    return fib(n - 1) + fib(n - 2)
+}
+
+# --- точка входа ---
+int main() {
+    # переменные:  тип имя = значение
+    i32 x = 10
+    i32 y = 3
+    print(add(x, y))              # 13
+
+    # условия
+    if (x > y) {
+        print(x)                  # 10
+    } else {
+        print(y)
+    }
+
+    # цикл со счётчиком
+    i32 s = 0
+    for i in (i32 i = 0; i < 5; i++) {
+        s += i
+    }
+    print(s)                      # 10
+
+    # цикл с условием
+    i32 k = 0
+    while (k < 3) {
+        print(k)
+        k++
+    }
+
+    # рекурсия
+    print(fib(10))                # 55
+
+    # куча: mall / reall / clear
+    heap i32* p = mall(i32, 3)
+    p[0] = 7
+    p[1] = 8
+    p[2] = 9
+    print(p[0] + p[2])            # 16
+    clear(p)
+
+    # структуры
+    Vec v = [4, 5]
+    print(v.x + v.y)              # 9
+    Color c = [255, 128, 0]
+    print(c.r)                    # 255
+
+    return 0
+}

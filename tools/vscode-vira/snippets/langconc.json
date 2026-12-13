@@ -1,0 +1,74 @@
+{
+  "Main function": {
+    "prefix": "main",
+    "body": [
+      "int main() {",
+      "\t$0",
+      "\treturn 0",
+      "}"
+    ],
+    "description": "Точка входа int main()"
+  },
+  "For loop": {
+    "prefix": "for",
+    "body": [
+      "for ${1:i} in (i32 ${1:i} = ${2:0}; ${1:i} < ${3:10}; ${1:i}++) {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Цикл for i in (...)"
+  },
+  "Switch": {
+    "prefix": "switch",
+    "body": [
+      "switch (${1:x}) {",
+      "\tcase ${2:1}:",
+      "\t\t$0",
+      "\t\tb;",
+      "\telse:",
+      "\t\t",
+      "}"
+    ],
+    "description": "Конструкция switch / case / b / else"
+  },
+  "CSwitch": {
+    "prefix": "cswitch",
+    "body": [
+      "cswitch (${1:x}) {",
+      "\tcase ${2:1}:",
+      "\t\t$0",
+      "\telse:",
+      "\t\t",
+      "}"
+    ],
+    "description": "Многоветочный cswitch"
+  },
+  "Struct": {
+    "prefix": "struct",
+    "body": [
+      "struct ${1:Name} {",
+      "\t${2:i32} ${3:field};",
+      "}"
+    ],
+    "description": "Упакованная структура struct"
+  },
+  "Class": {
+    "prefix": "class",
+    "body": [
+      "class ${1:Name} {",
+      "\t${2:i32} ${3:x};",
+      "\tvoid ${4:method}() {",
+      "\t\t$0",
+      "\t}",
+      "}"
+    ],
+    "description": "Класс с полями и методами"
+  },
+  "Scope heap": {
+    "prefix": "scope",
+    "body": [
+      "scope heap ${1:i32}* ${2:p} = mall(${1:i32}, ${3:10})"
+    ],
+    "description": "Автоочищаемое выделение в куче"
+  }
+}

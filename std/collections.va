@@ -1,0 +1,34 @@
+# std/collections.va — Обобщённые коллекции Vira
+
+class Stack<T> {
+    List<T> items
+
+    Stack() {
+        this.items = new List<T>()
+    }
+
+    void push_item(T v) {
+        List<T> a = this.items
+        push(a, v)
+    }
+
+    i64 size() {
+        List<T> a = this.items
+        return len(a)
+    }
+
+    i1 is_empty() {
+        List<T> a = this.items
+        return len(a) == 0
+    }
+
+    T peek() {
+        List<T> a = this.items
+        return a[len(a) - 1]
+    }
+
+    T pop_item() {
+        List<T> a = this.items
+        return pop(a)
+    }
+}

@@ -1,0 +1,40 @@
+# Тест перегрузки функций по типам аргументов
+
+i32 add(i32 a, i32 b) {
+    return a + b
+}
+
+str add(str a, str b) {
+    return a + b
+}
+
+i64 add(i64 a, i64 b, i64 c) {
+    return a + b + c
+}
+
+i32 twice(i32 x) {
+    return x * 2
+}
+
+str twice(str s) {
+    return s + s
+}
+
+int main() {
+    i32 n = add(2, 3)
+    str s = add("foo", "bar")
+    i64 a = 1000000000000
+    i64 b = 1
+    i64 c = 2
+    i64 big = add(a, b, c)
+    i32 t = twice(21)
+    str ts = twice("ab")
+
+    print(n, s, big, t, ts)
+    if (n != 5) { return 1 }
+    if (s != "foobar") { return 2 }
+    if (big != 1000000000003) { return 3 }
+    if (t != 42) { return 4 }
+    if (ts != "abab") { return 5 }
+    return 0
+}

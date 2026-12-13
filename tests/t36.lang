@@ -1,0 +1,13 @@
+# Тест init-свойств
+
+class Item {
+    i32 X { get; init; }
+    Item(i32 ax) { X = ax }
+}
+
+int main() {
+    Item it = Item(42)
+    print(it.X)
+    if (it.X != 42) { return 1 }
+    return 0
+}

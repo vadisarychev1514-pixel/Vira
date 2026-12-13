@@ -1,0 +1,22 @@
+# Тест цепочки конструкторов : this(...) и : base(...)
+
+class Base {
+    i32 a;
+    Base(i32 aa) { a = aa }
+}
+
+class Child : Base {
+    i32 b;
+    Child(i32 aa, i32 ab) : base(aa) {
+        b = ab
+    }
+    Child(i32 v) : this(v, v * 2) {
+    }
+}
+
+int main() {
+    Child c = Child(10)
+    print(c.a, c.b)
+    if (c.a != 10 || c.b != 20) { return 1 }
+    return 0
+}

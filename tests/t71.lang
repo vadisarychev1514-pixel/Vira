@@ -1,0 +1,20 @@
+# Тест net_wait_fd: ожидание события с таймаутом
+
+int main() {
+    i32 ep = epoll_create()
+    if (ep < 0) { return 1 }
+
+    i32 fd = tcp_listen(9443)
+    if (fd < 0) { return 2 }
+
+    net_set_nonblock(fd)
+
+    i32 n = net_wait_fd(ep, fd, 1, 0)
+    if (n != 0) { return 3 }
+
+    i32 a = tcp_accept(fd)
+    if (a >= 0) { return 4 }
+
+    print("net wait ok")
+    return 0
+}

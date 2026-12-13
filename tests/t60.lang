@@ -1,0 +1,33 @@
+class Box<T> {
+    T val
+
+    Box(T v) {
+        this.val = v
+    }
+
+    T get() {
+        return this.val
+    }
+}
+
+T id<T>(T x) {
+    return x
+}
+
+i32 main() {
+    var bi = new Box<i32>(42)
+    var bs = new Box<str>("vira")
+    print(bi.get(), bs.get())
+
+    print(id<i32>(99), id<str>("ok"))
+
+    List<i32> nums = new List<i32>()
+    push(nums, 10)
+    push(nums, 20)
+    print(len(nums), nums[0], nums[1])
+
+    Dict<str, str> cfg = new Dict<str, str>()
+    cfg["lang"] = "vira"
+    print(cfg["lang"])
+    return 0
+}

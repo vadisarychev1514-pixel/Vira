@@ -1,0 +1,51 @@
+{
+  "comments": {
+    "lineComment": "#",
+    "blockComment": [
+      "###",
+      "###"
+    ]
+  },
+  "brackets": [
+    [ "{", "}" ],
+    [ "[", "]" ],
+    [ "(", ")" ]
+  ],
+  "autoClosingPairs": [
+    { "open": "{", "close": "}" },
+    { "open": "[", "close": "]" },
+    { "open": "(", "close": ")" },
+    { "open": "###", "close": "###" }
+  ],
+  "surroundingPairs": [
+    [ "{", "}" ],
+    [ "[", "]" ],
+    [ "(", ")" ]
+  ],
+  "folding": {
+    "markers": {
+      "start": "^\\s*###",
+      "end": "^\\s*###"
+    }
+  },
+  "wordPattern": "([A-Za-z_][A-Za-z0-9_]*)|(-?\\d+\\.?\\d*)",
+  "indentationRules": {
+    "increaseIndentPattern": "^\\s*(struct|class|interface|enum|union|record|module|if|else|elif|also|while|for|do|switch|cswitch|match|try|catch|finally|lock|defer|scope)\\b.*\\{\\s*$",
+    "decreaseIndentPattern": "^\\s*\\}"
+  },
+  "onEnterRules": [
+    {
+      "beforeText": "^\\s*(struct|class|interface|enum|union|record|module|if|else|elif|also|while|for|do|switch|cswitch|match|try|catch|finally|lock|defer|scope)\\b.*\\{\\s*$",
+      "action": { "indent": "indent" }
+    },
+    {
+      "beforeText": "^\\s*\\{\\s*$",
+      "action": { "indent": "indent" }
+    },
+    {
+      "beforeText": "^\\s*#\\s.*$",
+      "afterText": "^\\s*#\\s*$",
+      "action": { "indent": "none", "appendText": "# " }
+    }
+  ]
+}

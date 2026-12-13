@@ -1,0 +1,1332 @@
+# Библиотека прелюдии Vira: strarr (133 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+#@@fn strarr_dedupe
+dyn str[] strarr_dedupe(dyn str[] a) {
+    dyn str[] out
+    i64 i = 0
+    while (i < len(a)) {
+        if (strarr_contains(out, a[i]) == 0) { push(out, a[i]) }
+        i++
+    }
+    return out
+}
+
+#@@fn strarr_reversed
+dyn str[] strarr_reversed(dyn str[] a) {
+    dyn str[] out
+    i64 i = len(a) - 1
+    while (i >= 0) { push(out, a[i]); i-- }
+    return out
+}
+
+#@@fn strarr_sorted_copy
+dyn str[] strarr_sorted_copy(dyn str[] a) {
+    dyn str[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, a[i]); i++ }
+    i64 n = len(out)
+    i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j + 1 < n - i) {
+            if (str_cmp(out[j], out[j + 1]) > 0) { str t = out[j]; out[j] = out[j + 1]; out[j + 1] = t }
+            j++
+        }
+        i++
+    }
+    return out
+}
+
+#@@fn strarr_index_of_maxlen
+i64 strarr_index_of_maxlen(dyn str[] a) {
+    if (len(a) == 0) { return -1 }
+    i64 bi = 0
+    i64 i = 1
+    while (i < len(a)) {
+        if (len(a[i]) > len(a[bi])) { bi = i }
+        i++
+    }
+    return bi
+}
+
+#@@fn strarr_join_uniq
+str strarr_join_uniq(dyn str[] a, str sep) {
+    dyn str[] u = strarr_dedupe(a)
+    return str_join(u, sep)
+}
+
+#@@fn strarr_contains_str
+i32 strarr_contains_str(dyn str[] a, str v) {
+    i64 i = 0
+    while (i < len(a)) { if (str_cmp(a[i], v) == 0) { return 1 } i++ }
+    return 0
+}
+
+#@@fn strarr_count_value
+i64 strarr_count_value(dyn str[] a, str v) {
+    i64 n = 0
+    i64 i = 0
+    while (i < len(a)) { if (str_cmp(a[i], v) == 0) { n++ } i++ }
+    return n
+}
+
+#@@fn strarr_longest_value
+str strarr_longest_value(dyn str[] a) {
+    if (len(a) == 0) { return "" }
+    str best = a[0]
+    i64 i = 1
+    while (i < len(a)) { if (len(a[i]) > len(best)) { best = a[i] } i++ }
+    return best
+}
+
+#@@fn strarr_shortest_value
+str strarr_shortest_value(dyn str[] a) {
+    if (len(a) == 0) { return "" }
+    str best = a[0]
+    i64 i = 1
+    while (i < len(a)) { if (len(a[i]) < len(best)) { best = a[i] } i++ }
+    return best
+}
+
+#@@fn strarr_concat
+dyn str[] strarr_concat(dyn str[] a, dyn str[] b) {
+    dyn str[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, a[i]); i++ }
+    i = 0
+    while (i < len(b)) { push(out, b[i]); i++ }
+    return out
+}
+
+#@@fn strarr_slice_copy
+dyn str[] strarr_slice_copy(dyn str[] a, i64 lo, i64 hi) {
+    dyn str[] out
+    if (lo < 0) { lo = 0 }
+    if (lo > len(a)) { lo = len(a) }
+    if (hi < lo) { hi = lo }
+    if (hi > len(a)) { hi = len(a) }
+    i64 i = lo
+    while (i < hi) { push(out, a[i]); i++ }
+    return out
+}
+
+#@@fn strarr_prefix_filter
+dyn str[] strarr_prefix_filter(dyn str[] a, str prefix) {
+    dyn str[] out
+    i64 i = 0
+    while (i < len(a)) { if (str_starts_with(a[i], prefix) == 1) { push(out, a[i]) } i++ }
+    return out
+}
+
+#@@fn strarr_len_ge_filter
+dyn str[] strarr_len_ge_filter(dyn str[] a, i64 minlen) {
+    dyn str[] out
+    i64 i = 0
+    while (i < len(a)) { if (len(a[i]) >= minlen) { push(out, a[i]) } i++ }
+    return out
+}
+
+#@@fn strarr_upper_all
+dyn str[] strarr_upper_all(dyn str[] a) {
+    dyn str[] out
+    i64 i = 0
+    while (i < len(a)) {
+        str s = a[i]
+        str r = ""
+        i64 j = 0
+        while (j < len(s)) {
+            i32 c = s[j]
+            if (c >= 97 && c <= 122) { r = r + chr(c - 32) } else { r = r + chr(c) }
+            j++
+        }
+        push(out, r)
+        i++
+    }
+    return out
+}
+
+#@@fn strarr_lower_all
+dyn str[] strarr_lower_all(dyn str[] a) {
+    dyn str[] out
+    i64 i = 0
+    while (i < len(a)) {
+        str s = a[i]
+        str r = ""
+        i64 j = 0
+        while (j < len(s)) {
+            i32 c = s[j]
+            if (c >= 65 && c <= 90) { r = r + chr(c + 32) } else { r = r + chr(c) }
+            j++
+        }
+        push(out, r)
+        i++
+    }
+    return out
+}
+
+#@@fn strarr_trim_all
+dyn str[] strarr_trim_all(dyn str[] a) {
+    dyn str[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, str_trim_ws(a[i])); i++ }
+    return out
+}
+
+#@@fn strarr_sort_desc_copy
+dyn str[] strarr_sort_desc_copy(dyn str[] a) {
+    dyn str[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, a[i]); i++ }
+    i64 n = len(out)
+    i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j + 1 < n - i) {
+            if (str_cmp(out[j], out[j + 1]) < 0) { str t = out[j]; out[j] = out[j + 1]; out[j + 1] = t }
+            j++
+        }
+        i++
+    }
+    return out
+}
+
+#@@fn strarr_first_with_prefix
+str strarr_first_with_prefix(dyn str[] a, str prefix) {
+    i64 i = 0
+    while (i < len(a)) { if (str_starts_with(a[i], prefix) == 1) { return a[i] } i++ }
+    return ""
+}
+
+#@@fn strarr_count_with_prefix
+i64 strarr_count_with_prefix(dyn str[] a, str prefix) {
+    i64 n = 0
+    i64 i = 0
+    while (i < len(a)) { if (str_starts_with(a[i], prefix) == 1) { n++ } i++ }
+    return n
+}
+
+#@@fn strarr_remove_value
+dyn str[] strarr_remove_value(dyn str[] a, str v) {
+    dyn str[] out
+    i64 i = 0
+    while (i < len(a)) { if (str_cmp(a[i], v) != 0) { push(out, a[i]) } i++ }
+    return out
+}
+
+#@@fn strarr_insert_at
+dyn str[] strarr_insert_at(dyn str[] a, i64 idx, str v) {
+    dyn str[] out
+    if (idx < 0) { idx = 0 }
+    if (idx > len(a)) { idx = len(a) }
+    i64 i = 0
+    while (i < len(a)) {
+        if (i == idx) { push(out, v) }
+        push(out, a[i])
+        i++
+    }
+    if (idx == len(a)) { push(out, v) }
+    return out
+}
+
+#@@fn strarr_replace_at
+dyn str[] strarr_replace_at(dyn str[] a, i64 idx, str v) {
+    dyn str[] out
+    i64 i = 0
+    while (i < len(a)) {
+        if (i == idx) { push(out, v) } else { push(out, a[i]) }
+        i++
+    }
+    return out
+}
+
+#@@fn strarr_word_lengths
+dyn i64[] strarr_word_lengths(dyn str[] a) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, len(a[i])); i++ }
+    return out
+}
+
+#@@fn strarr_total_chars
+i64 strarr_total_chars(dyn str[] a) {
+    i64 s = 0
+    i64 i = 0
+    while (i < len(a)) { s += len(a[i]); i++ }
+    return s
+}
+
+#@@fn strarr_is_sorted_lex
+i32 strarr_is_sorted_lex(dyn str[] a) {
+    i64 i = 1
+    while (i < len(a)) { if (str_cmp(a[i - 1], a[i]) > 0) { return 0 } i++ }
+    return 1
+}
+
+#@@fn strarr_max_lex
+str strarr_max_lex(dyn str[] a) {
+    if (len(a) == 0) { return "" }
+    str best = a[0]
+    i64 i = 1
+    while (i < len(a)) { if (str_cmp(a[i], best) > 0) { best = a[i] } i++ }
+    return best
+}
+
+#@@fn strarr_min_lex
+str strarr_min_lex(dyn str[] a) {
+    if (len(a) == 0) { return "" }
+    str best = a[0]
+    i64 i = 1
+    while (i < len(a)) { if (str_cmp(a[i], best) < 0) { best = a[i] } i++ }
+    return best
+}
+
+#@@fn strarr_suffix_filter
+dyn str[] strarr_suffix_filter(dyn str[] a, str suf) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (str_ends_with(a[i], suf) == 1) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_contains_filter
+dyn str[] strarr_contains_filter(dyn str[] a, str sub) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (str_contains(a[i], sub) == 1) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_not_contains_filter
+dyn str[] strarr_not_contains_filter(dyn str[] a, str sub) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (str_contains(a[i], sub) == 0) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_contains_char_filter
+dyn str[] strarr_contains_char_filter(dyn str[] a, i32 c) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (str_index_char(a[i], c) >= 0) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_prefix_filter_ci
+dyn str[] strarr_prefix_filter_ci(dyn str[] a, str p) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) {
+            if (len(a[i]) >= len(p) && str_cmp_ci(str_slice(a[i], 0, len(p)), p) == 0) { push(out, a[i]) }
+            i++
+        }
+        return out
+    
+}
+
+#@@fn strarr_suffix_filter_ci
+dyn str[] strarr_suffix_filter_ci(dyn str[] a, str p) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) {
+            str s = a[i]
+            if (len(s) >= len(p) && str_cmp_ci(str_slice(s, len(s) - len(p), len(s)), p) == 0) { push(out, s) }
+            i++
+        }
+        return out
+    
+}
+
+#@@fn strarr_len_eq_filter
+dyn str[] strarr_len_eq_filter(dyn str[] a, i64 n) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { if (len(a[i]) == n) { push(out, a[i]) } i++ }
+            return out
+        
+}
+
+#@@fn strarr_len_le_filter
+dyn str[] strarr_len_le_filter(dyn str[] a, i64 n) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { if (len(a[i]) <= n) { push(out, a[i]) } i++ }
+            return out
+        
+}
+
+#@@fn strarr_len_gt_filter
+dyn str[] strarr_len_gt_filter(dyn str[] a, i64 n) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { if (len(a[i]) > n) { push(out, a[i]) } i++ }
+            return out
+        
+}
+
+#@@fn strarr_len_lt_filter
+dyn str[] strarr_len_lt_filter(dyn str[] a, i64 n) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { if (len(a[i]) < n) { push(out, a[i]) } i++ }
+            return out
+        
+}
+
+#@@fn strarr_empty_filter
+dyn str[] strarr_empty_filter(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (len(a[i]) == 0) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_nonempty_filter
+dyn str[] strarr_nonempty_filter(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (len(a[i]) > 0) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_blank_filter
+dyn str[] strarr_blank_filter(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (str_is_blank(a[i]) == 1) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_has_digit_filter
+dyn str[] strarr_has_digit_filter(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (str_has_digit(a[i]) == 1) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_all_digits_filter
+dyn str[] strarr_all_digits_filter(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (str_is_all_digits(a[i]) == 1) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_has_upper_filter
+dyn str[] strarr_has_upper_filter(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (str_count_upper(a[i]) > 0) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_has_lower_filter
+dyn str[] strarr_has_lower_filter(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (str_count_lower(a[i]) > 0) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_palindrome_filter
+dyn str[] strarr_palindrome_filter(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (str_is_palindrome(a[i]) == 1) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_word_count_ge_filter
+dyn str[] strarr_word_count_ge_filter(dyn str[] a, i64 k) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (str_word_count(a[i]) >= k) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_count_empty
+i64 strarr_count_empty(dyn str[] a) {
+        i64 c = 0
+        i64 i = 0
+        while (i < len(a)) { if (len(a[i]) == 0) { c++ } i++ }
+        return c
+    
+}
+
+#@@fn strarr_count_nonempty
+i64 strarr_count_nonempty(dyn str[] a) {
+        i64 c = 0
+        i64 i = 0
+        while (i < len(a)) { if (len(a[i]) > 0) { c++ } i++ }
+        return c
+    
+}
+
+#@@fn strarr_count_with_suffix
+i64 strarr_count_with_suffix(dyn str[] a, str suf) {
+        i64 c = 0
+        i64 i = 0
+        while (i < len(a)) { if (str_ends_with(a[i], suf) == 1) { c++ } i++ }
+        return c
+    
+}
+
+#@@fn strarr_count_containing
+i64 strarr_count_containing(dyn str[] a, str sub) {
+        i64 c = 0
+        i64 i = 0
+        while (i < len(a)) { if (str_contains(a[i], sub) == 1) { c++ } i++ }
+        return c
+    
+}
+
+#@@fn strarr_count_all_digits
+i64 strarr_count_all_digits(dyn str[] a) {
+        i64 c = 0
+        i64 i = 0
+        while (i < len(a)) { if (str_is_all_digits(a[i]) == 1) { c++ } i++ }
+        return c
+    
+}
+
+#@@fn strarr_count_with_digit
+i64 strarr_count_with_digit(dyn str[] a) {
+        i64 c = 0
+        i64 i = 0
+        while (i < len(a)) { if (str_has_digit(a[i]) == 1) { c++ } i++ }
+        return c
+    
+}
+
+#@@fn strarr_count_palindromes
+i64 strarr_count_palindromes(dyn str[] a) {
+        i64 c = 0
+        i64 i = 0
+        while (i < len(a)) { if (str_is_palindrome(a[i]) == 1) { c++ } i++ }
+        return c
+    
+}
+
+#@@fn strarr_count_distinct_ci
+i64 strarr_count_distinct_ci(dyn str[] a) {
+        i64 c = 0
+        i64 i = 0
+        while (i < len(a)) {
+            i32 seen = 0
+            i64 j = 0
+            while (j < i) { if (str_cmp_ci(a[j], a[i]) == 0) { seen = 1 } j++ }
+            if (seen == 0) { c++ }
+            i++
+        }
+        return c
+    
+}
+
+#@@fn strarr_count_duplicates
+i64 strarr_count_duplicates(dyn str[] a) {
+        dyn str[] u = strarr_dedupe(a)
+        return len(a) - len(u)
+    
+}
+
+#@@fn strarr_count_total_words
+i64 strarr_count_total_words(dyn str[] a) {
+        i64 c = 0
+        i64 i = 0
+        while (i < len(a)) { c += str_word_count(a[i]); i++ }
+        return c
+    
+}
+
+#@@fn strarr_count_char_in_all
+i64 strarr_count_char_in_all(dyn str[] a, i32 ch) {
+        i64 c = 0
+        i64 i = 0
+        while (i < len(a)) { c += str_count_char(a[i], ch); i++ }
+        return c
+    
+}
+
+#@@fn strarr_all_nonempty
+i32 strarr_all_nonempty(dyn str[] a) {
+        i64 i = 0
+        while (i < len(a)) { if (len(a[i]) == 0) { return 0 } i++ }
+        return 1
+    
+}
+
+#@@fn strarr_any_empty
+i32 strarr_any_empty(dyn str[] a) {
+        i64 i = 0
+        while (i < len(a)) { if (len(a[i]) == 0) { return 1 } i++ }
+        return 0
+    
+}
+
+#@@fn strarr_all_start_with
+i32 strarr_all_start_with(dyn str[] a, str p) {
+        i64 i = 0
+        while (i < len(a)) { if (str_starts_with(a[i], p) == 0) { return 0 } i++ }
+        return 1
+    
+}
+
+#@@fn strarr_all_end_with
+i32 strarr_all_end_with(dyn str[] a, str p) {
+        i64 i = 0
+        while (i < len(a)) { if (str_ends_with(a[i], p) == 0) { return 0 } i++ }
+        return 1
+    
+}
+
+#@@fn strarr_any_start_with
+i32 strarr_any_start_with(dyn str[] a, str p) {
+        i64 i = 0
+        while (i < len(a)) { if (str_starts_with(a[i], p) == 1) { return 1 } i++ }
+        return 0
+    
+}
+
+#@@fn strarr_any_end_with
+i32 strarr_any_end_with(dyn str[] a, str p) {
+        i64 i = 0
+        while (i < len(a)) { if (str_ends_with(a[i], p) == 1) { return 1 } i++ }
+        return 0
+    
+}
+
+#@@fn strarr_all_equal_to
+i32 strarr_all_equal_to(dyn str[] a, str v) {
+        i64 i = 0
+        while (i < len(a)) { if (str_cmp(a[i], v) != 0) { return 0 } i++ }
+        return 1
+    
+}
+
+#@@fn strarr_all_distinct_str
+i32 strarr_all_distinct_str(dyn str[] a) {
+        i64 i = 0
+        while (i < len(a)) {
+            i64 j = i + 1
+            while (j < len(a)) { if (str_cmp(a[j], a[i]) == 0) { return 0 } j++ }
+            i++
+        }
+        return 1
+    
+}
+
+#@@fn strarr_is_sorted_ci
+i32 strarr_is_sorted_ci(dyn str[] a) {
+        i64 i = 1
+        while (i < len(a)) { if (str_cmp_ci(a[i], a[i - 1]) < 0) { return 0 } i++ }
+        return 1
+    
+}
+
+#@@fn strarr_has_duplicate_ci
+i32 strarr_has_duplicate_ci(dyn str[] a) {
+        i64 i = 0
+        while (i < len(a)) {
+            i64 j = i + 1
+            while (j < len(a)) { if (str_cmp_ci(a[j], a[i]) == 0) { return 1 } j++ }
+            i++
+        }
+        return 0
+    
+}
+
+#@@fn strarr_index_of_minlen
+i64 strarr_index_of_minlen(dyn str[] a) {
+        if (len(a) == 0) { return -1 }
+        i64 bi = 0
+        i64 i = 1
+        while (i < len(a)) { if (len(a[i]) < len(a[bi])) { bi = i } i++ }
+        return bi
+    
+}
+
+#@@fn strarr_last_longest_value
+str strarr_last_longest_value(dyn str[] a) {
+        if (len(a) == 0) { return "" }
+        str best = a[0]
+        i64 i = 1
+        while (i < len(a)) { if (len(a[i]) >= len(best)) { best = a[i] } i++ }
+        return best
+    
+}
+
+#@@fn strarr_last_shortest_value
+str strarr_last_shortest_value(dyn str[] a) {
+        if (len(a) == 0) { return "" }
+        str best = a[0]
+        i64 i = 1
+        while (i < len(a)) { if (len(a[i]) <= len(best)) { best = a[i] } i++ }
+        return best
+    
+}
+
+#@@fn strarr_min_lex_ci
+str strarr_min_lex_ci(dyn str[] a) {
+        if (len(a) == 0) { return "" }
+        str best = a[0]
+        i64 i = 1
+        while (i < len(a)) { if (str_cmp_ci(a[i], best) < 0) { best = a[i] } i++ }
+        return best
+    
+}
+
+#@@fn strarr_max_lex_ci
+str strarr_max_lex_ci(dyn str[] a) {
+        if (len(a) == 0) { return "" }
+        str best = a[0]
+        i64 i = 1
+        while (i < len(a)) { if (str_cmp_ci(a[i], best) > 0) { best = a[i] } i++ }
+        return best
+    
+}
+
+#@@fn strarr_index_of_min_lex
+i64 strarr_index_of_min_lex(dyn str[] a) {
+        if (len(a) == 0) { return -1 }
+        i64 bi = 0
+        i64 i = 1
+        while (i < len(a)) { if (str_cmp(a[i], a[bi]) < 0) { bi = i } i++ }
+        return bi
+    
+}
+
+#@@fn strarr_index_of_max_lex
+i64 strarr_index_of_max_lex(dyn str[] a) {
+        if (len(a) == 0) { return -1 }
+        i64 bi = 0
+        i64 i = 1
+        while (i < len(a)) { if (str_cmp(a[i], a[bi]) > 0) { bi = i } i++ }
+        return bi
+    
+}
+
+#@@fn strarr_average_len_floor
+i64 strarr_average_len_floor(dyn str[] a) {
+        if (len(a) == 0) { return 0 }
+        return strarr_total_chars(a) / len(a)
+    
+}
+
+#@@fn strarr_median_len_floor
+i64 strarr_median_len_floor(dyn str[] a) {
+        if (len(a) == 0) { return 0 }
+        dyn i64[] lens
+        i64 i = 0
+        while (i < len(a)) { push(lens, len(a[i])); i++ }
+        sort(lens)
+        return lens[len(lens) / 2]
+    
+}
+
+#@@fn strarr_max_word_count_value
+str strarr_max_word_count_value(dyn str[] a) {
+        if (len(a) == 0) { return "" }
+        str best = a[0]
+        i64 bw = str_word_count(a[0])
+        i64 i = 1
+        while (i < len(a)) { i64 w = str_word_count(a[i]); if (w > bw) { bw = w; best = a[i] } i++ }
+        return best
+    
+}
+
+#@@fn strarr_index_of_max_words
+i64 strarr_index_of_max_words(dyn str[] a) {
+        if (len(a) == 0) { return -1 }
+        i64 bi = 0
+        i64 bw = str_word_count(a[0])
+        i64 i = 1
+        while (i < len(a)) { i64 w = str_word_count(a[i]); if (w > bw) { bw = w; bi = i } i++ }
+        return bi
+    
+}
+
+#@@fn strarr_index_of_min_words
+i64 strarr_index_of_min_words(dyn str[] a) {
+        if (len(a) == 0) { return -1 }
+        i64 bi = 0
+        i64 bw = str_word_count(a[0])
+        i64 i = 1
+        while (i < len(a)) { i64 w = str_word_count(a[i]); if (w < bw) { bw = w; bi = i } i++ }
+        return bi
+    
+}
+
+#@@fn strarr_most_frequent_value
+str strarr_most_frequent_value(dyn str[] a) {
+        if (len(a) == 0) { return "" }
+        str best = a[0]
+        i64 bc = strarr_count_value(a, a[0])
+        i64 i = 1
+        while (i < len(a)) { i64 c = strarr_count_value(a, a[i]); if (c > bc) { bc = c; best = a[i] } i++ }
+        return best
+    
+}
+
+#@@fn strarr_least_frequent_value
+str strarr_least_frequent_value(dyn str[] a) {
+        if (len(a) == 0) { return "" }
+        str best = a[0]
+        i64 bc = strarr_count_value(a, a[0])
+        i64 i = 1
+        while (i < len(a)) { i64 c = strarr_count_value(a, a[i]); if (c < bc) { bc = c; best = a[i] } i++ }
+        return best
+    
+}
+
+#@@fn strarr_longest_word_in_all
+str strarr_longest_word_in_all(dyn str[] a) {
+        str best = ""
+        i64 i = 0
+        while (i < len(a)) {
+            dyn str[] w = str_words(a[i])
+            i64 j = 0
+            while (j < len(w)) { if (len(w[j]) > len(best)) { best = w[j] } j++ }
+            i++
+        }
+        return best
+    
+}
+
+#@@fn strarr_first_with_word_count_ge
+str strarr_first_with_word_count_ge(dyn str[] a, i64 k) {
+        i64 i = 0
+        while (i < len(a)) { if (str_word_count(a[i]) >= k) { return a[i] } i++ }
+        return ""
+    
+}
+
+#@@fn strarr_reverse_all
+dyn str[] strarr_reverse_all(dyn str[] a) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { push(out, str_reverse(a[i])); i++ }
+            return out
+        
+}
+
+#@@fn strarr_title_all
+dyn str[] strarr_title_all(dyn str[] a) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { push(out, str_title(a[i])); i++ }
+            return out
+        
+}
+
+#@@fn strarr_capitalize_all
+dyn str[] strarr_capitalize_all(dyn str[] a) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { push(out, str_cap_first(a[i])); i++ }
+            return out
+        
+}
+
+#@@fn strarr_slugify_all
+dyn str[] strarr_slugify_all(dyn str[] a) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { push(out, str_slugify(a[i])); i++ }
+            return out
+        
+}
+
+#@@fn strarr_rot13_all
+dyn str[] strarr_rot13_all(dyn str[] a) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { push(out, str_rot13(a[i])); i++ }
+            return out
+        
+}
+
+#@@fn strarr_swapcase_all
+dyn str[] strarr_swapcase_all(dyn str[] a) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { push(out, str_swap_case(a[i])); i++ }
+            return out
+        
+}
+
+#@@fn strarr_digits_only_all
+dyn str[] strarr_digits_only_all(dyn str[] a) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { push(out, str_digits_only(a[i])); i++ }
+            return out
+        
+}
+
+#@@fn strarr_snake_all
+dyn str[] strarr_snake_all(dyn str[] a) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { push(out, str_to_snake(a[i])); i++ }
+            return out
+        
+}
+
+#@@fn strarr_camel_all
+dyn str[] strarr_camel_all(dyn str[] a) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { push(out, str_to_camel(a[i])); i++ }
+            return out
+        
+}
+
+#@@fn strarr_quote_all
+dyn str[] strarr_quote_all(dyn str[] a) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { push(out, str_quote(a[i])); i++ }
+            return out
+        
+}
+
+#@@fn strarr_percent_encode_all
+dyn str[] strarr_percent_encode_all(dyn str[] a) {
+            dyn str[] out
+            i64 i = 0
+            while (i < len(a)) { push(out, str_percent_encode(a[i])); i++ }
+            return out
+        
+}
+
+#@@fn strarr_remove_spaces_all
+dyn str[] strarr_remove_spaces_all(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) {
+            str s = a[i]
+            str r = ""
+            i64 j = 0
+            while (j < len(s)) { if (s[j] != 32) { r = r + chr(s[j]) } j++ }
+            push(out, r)
+            i++
+        }
+        return out
+    
+}
+
+#@@fn strarr_letters_only_all
+dyn str[] strarr_letters_only_all(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) {
+            str s = a[i]
+            str r = ""
+            i64 j = 0
+            while (j < len(s)) {
+                i32 c = s[j]
+                if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { r = r + chr(c) }
+                j++
+            }
+            push(out, r)
+            i++
+        }
+        return out
+    
+}
+
+#@@fn strarr_truncate_all
+dyn str[] strarr_truncate_all(dyn str[] a, i64 n) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { push(out, str_trunc(a[i], n)); i++ }
+        return out
+    
+}
+
+#@@fn strarr_take_chars_all
+dyn str[] strarr_take_chars_all(dyn str[] a, i64 n) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { push(out, str_take(a[i], n)); i++ }
+        return out
+    
+}
+
+#@@fn strarr_drop_chars_all
+dyn str[] strarr_drop_chars_all(dyn str[] a, i64 n) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { push(out, str_drop(a[i], n)); i++ }
+        return out
+    
+}
+
+#@@fn strarr_pad_right_all
+dyn str[] strarr_pad_right_all(dyn str[] a, i64 w, i32 c) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { push(out, str_ljust_c(a[i], w, c)); i++ }
+        return out
+    
+}
+
+#@@fn strarr_pad_left_all
+dyn str[] strarr_pad_left_all(dyn str[] a, i64 w, i32 c) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { push(out, str_rjust_c(a[i], w, c)); i++ }
+        return out
+    
+}
+
+#@@fn strarr_pad_center_all
+dyn str[] strarr_pad_center_all(dyn str[] a, i64 w, i32 c) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { push(out, str_center_c(a[i], w, c)); i++ }
+        return out
+    
+}
+
+#@@fn strarr_caesar_all
+dyn str[] strarr_caesar_all(dyn str[] a, i64 shift) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { push(out, str_caesar(a[i], shift)); i++ }
+        return out
+    
+}
+
+#@@fn strarr_xor_byte_all
+dyn str[] strarr_xor_byte_all(dyn str[] a, i32 k) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { push(out, str_xor_byte(a[i], k)); i++ }
+        return out
+    
+}
+
+#@@fn strarr_mask_digits_all
+dyn str[] strarr_mask_digits_all(dyn str[] a, str repl) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { push(out, str_mask_digits(a[i], repl)); i++ }
+        return out
+    
+}
+
+#@@fn strarr_index_of_value
+i64 strarr_index_of_value(dyn str[] a, str v) {
+        i64 i = 0
+        while (i < len(a)) { if (str_cmp(a[i], v) == 0) { return i } i++ }
+        return -1
+    
+}
+
+#@@fn strarr_index_of_value_ci
+i64 strarr_index_of_value_ci(dyn str[] a, str v) {
+        i64 i = 0
+        while (i < len(a)) { if (str_cmp_ci(a[i], v) == 0) { return i } i++ }
+        return -1
+    
+}
+
+#@@fn strarr_last_index_of_value
+i64 strarr_last_index_of_value(dyn str[] a, str v) {
+        i64 i = len(a) - 1
+        while (i >= 0) { if (str_cmp(a[i], v) == 0) { return i } i-- }
+        return -1
+    
+}
+
+#@@fn strarr_index_of_prefix
+i64 strarr_index_of_prefix(dyn str[] a, str p) {
+        i64 i = 0
+        while (i < len(a)) { if (str_starts_with(a[i], p) == 1) { return i } i++ }
+        return -1
+    
+}
+
+#@@fn strarr_last_index_of_prefix
+i64 strarr_last_index_of_prefix(dyn str[] a, str p) {
+        i64 i = len(a) - 1
+        while (i >= 0) { if (str_starts_with(a[i], p) == 1) { return i } i-- }
+        return -1
+    
+}
+
+#@@fn strarr_index_of_suffix
+i64 strarr_index_of_suffix(dyn str[] a, str p) {
+        i64 i = 0
+        while (i < len(a)) { if (str_ends_with(a[i], p) == 1) { return i } i++ }
+        return -1
+    
+}
+
+#@@fn strarr_index_of_contains
+i64 strarr_index_of_contains(dyn str[] a, str sub) {
+        i64 i = 0
+        while (i < len(a)) { if (str_contains(a[i], sub) == 1) { return i } i++ }
+        return -1
+    
+}
+
+#@@fn strarr_index_of_len_eq
+i64 strarr_index_of_len_eq(dyn str[] a, i64 n) {
+        i64 i = 0
+        while (i < len(a)) { if (len(a[i]) == n) { return i } i++ }
+        return -1
+    
+}
+
+#@@fn strarr_index_of_first_with_digit
+i64 strarr_index_of_first_with_digit(dyn str[] a) {
+        i64 i = 0
+        while (i < len(a)) { if (str_has_digit(a[i]) == 1) { return i } i++ }
+        return -1
+    
+}
+
+#@@fn strarr_remove_all_matches
+dyn str[] strarr_remove_all_matches(dyn str[] a, str v) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (str_cmp(a[i], v) != 0) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_remove_first_match
+dyn str[] strarr_remove_first_match(dyn str[] a, str v) {
+        dyn str[] out
+        i32 skipped = 0
+        i64 i = 0
+        while (i < len(a)) {
+            if (str_cmp(a[i], v) == 0 && skipped == 0) { skipped = 1 } else { push(out, a[i]) }
+            i++
+        }
+        return out
+    
+}
+
+#@@fn strarr_replace_all_value
+dyn str[] strarr_replace_all_value(dyn str[] a, str from_v, str to_v) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) {
+            if (str_cmp(a[i], from_v) == 0) { push(out, to_v) } else { push(out, a[i]) }
+            i++
+        }
+        return out
+    
+}
+
+#@@fn strarr_dedupe_ci
+dyn str[] strarr_dedupe_ci(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) {
+            if (strarr_index_of_value_ci(out, a[i]) < 0) { push(out, a[i]) }
+            i++
+        }
+        return out
+    
+}
+
+#@@fn strarr_sorted_copy_ci
+dyn str[] strarr_sorted_copy_ci(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { push(out, a[i]); i++ }
+        i64 n = len(out)
+        i = 0
+        while (i < n) {
+            i64 j = 0
+            while (j + 1 < n - i) {
+                if (str_cmp_ci(out[j], out[j + 1]) > 0) { str t = out[j]; out[j] = out[j + 1]; out[j + 1] = t }
+                j++
+            }
+            i++
+        }
+        return out
+    
+}
+
+#@@fn strarr_sorted_unique_copy
+dyn str[] strarr_sorted_unique_copy(dyn str[] a) {
+        return strarr_dedupe(strarr_sorted_copy(a))
+    
+}
+
+#@@fn strarr_sorted_by_len_copy
+dyn str[] strarr_sorted_by_len_copy(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { push(out, a[i]); i++ }
+        i64 n = len(out)
+        i = 0
+        while (i < n) {
+            i64 j = 0
+            while (j + 1 < n - i) {
+                if (len(out[j]) > len(out[j + 1])) { str t = out[j]; out[j] = out[j + 1]; out[j + 1] = t }
+                j++
+            }
+            i++
+        }
+        return out
+    
+}
+
+#@@fn strarr_sorted_by_len_desc_copy
+dyn str[] strarr_sorted_by_len_desc_copy(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { push(out, a[i]); i++ }
+        i64 n = len(out)
+        i = 0
+        while (i < n) {
+            i64 j = 0
+            while (j + 1 < n - i) {
+                if (len(out[j]) < len(out[j + 1])) { str t = out[j]; out[j] = out[j + 1]; out[j + 1] = t }
+                j++
+            }
+            i++
+        }
+        return out
+    
+}
+
+#@@fn strarr_join_plain
+str strarr_join_plain(dyn str[] a, str sep) {
+        str r = ""
+        i64 i = 0
+        while (i < len(a)) {
+            if (i > 0) { r = r + sep }
+            r = r + a[i]
+            i++
+        }
+        return r
+    
+}
+
+#@@fn strarr_join_numbered
+str strarr_join_numbered(dyn str[] a, str sep, i64 start) {
+        str r = ""
+        i64 i = 0
+        while (i < len(a)) {
+            if (i > 0) { r = r + sep }
+            r = r + int_to_base_str_i64(start + i, 10) + ". " + a[i]
+            i++
+        }
+        return r
+    
+}
+
+#@@fn strarr_flatten_words
+dyn str[] strarr_flatten_words(dyn str[] a) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) {
+            dyn str[] w = str_words(a[i])
+            i64 j = 0
+            while (j < len(w)) { push(out, w[j]); j++ }
+            i++
+        }
+        return out
+    
+}
+
+#@@fn strarr_join_all_words
+str strarr_join_all_words(dyn str[] a, str sep) {
+        return strarr_join_plain(strarr_flatten_words(a), sep)
+    
+}
+
+#@@fn strarr_remove_at
+dyn str[] strarr_remove_at(dyn str[] a, i64 idx) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (i != idx) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_remove_range
+dyn str[] strarr_remove_range(dyn str[] a, i64 lo, i64 hi) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) { if (i < lo || i > hi) { push(out, a[i]) } i++ }
+        return out
+    
+}
+
+#@@fn strarr_first_n_copy
+dyn str[] strarr_first_n_copy(dyn str[] a, i64 n) {
+        dyn str[] out
+        if (n > len(a)) { n = len(a) }
+        i64 i = 0
+        while (i < n) { push(out, a[i]); i++ }
+        return out
+    
+}
+
+#@@fn strarr_last_n_copy
+dyn str[] strarr_last_n_copy(dyn str[] a, i64 n) {
+        dyn str[] out
+        if (n > len(a)) { n = len(a) }
+        i64 i = len(a) - n
+        while (i < len(a)) { push(out, a[i]); i++ }
+        return out
+    
+}
+
+#@@fn strarr_drop_first_n_copy
+dyn str[] strarr_drop_first_n_copy(dyn str[] a, i64 n) {
+        dyn str[] out
+        if (n < 0) { n = 0 }
+        i64 i = n
+        while (i < len(a)) { push(out, a[i]); i++ }
+        return out
+    
+}
+
+#@@fn strarr_drop_last_n_copy
+dyn str[] strarr_drop_last_n_copy(dyn str[] a, i64 n) {
+        dyn str[] out
+        i64 end = len(a) - n
+        if (end < 0) { end = 0 }
+        if (end > len(a)) { end = len(a) }
+        i64 i = 0
+        while (i < end) { push(out, a[i]); i++ }
+        return out
+    
+}
+
+#@@fn strarr_swap_values_copy
+dyn str[] strarr_swap_values_copy(dyn str[] a, str v1, str v2) {
+        dyn str[] out
+        i64 i = 0
+        while (i < len(a)) {
+            if (str_cmp(a[i], v1) == 0) { push(out, v2) } elif (str_cmp(a[i], v2) == 0) { push(out, v1) } else { push(out, a[i]) }
+            i++
+        }
+        return out
+    
+}
+

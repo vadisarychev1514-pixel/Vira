@@ -1,0 +1,30 @@
+# 14: enum со значениями, record с равенством
+
+enum Level {
+    Low,
+    Mid = 10,
+    High
+}
+
+record Size2(i64 w, i64 h)
+
+int main() {
+    Level lv = Level::High
+    print(Level::Low, Level::Mid, lv)
+
+    Size2 a = Size2(3, 4)
+    Size2 b = Size2(3, 4)
+    Size2 c = Size2(9, 9)
+    print(a.w, a.h)
+    i32 eq = 0
+    if (a == b) { eq = 1 }
+    i32 ne = 0
+    if (a == c) { ne = 1 }
+    print(eq, ne)
+
+    if (Level::Low != 0) { return 1 }
+    if (lv != 11) { return 2 }
+    if (eq != 1) { return 3 }
+    if (ne != 0) { return 4 }
+    return 0
+}

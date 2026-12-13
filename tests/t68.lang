@@ -1,0 +1,23 @@
+# Тест операторов на верхнем уровне (неявный main)
+
+global i32 counter = 0
+
+i32 next() {
+    counter = counter + 1
+    return counter
+}
+
+print("top-level start")
+print(next())
+print(next())
+
+i32 twice(i32 x) {
+    return x * 2
+}
+
+print(twice(21))
+
+if (counter != 2) { return 1 }
+if (twice(4) != 8) { return 2 }
+print("top-level ok")
+return 0

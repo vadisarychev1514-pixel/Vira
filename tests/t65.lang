@@ -1,0 +1,12 @@
+i32 main() {
+    str win_path = @"C:\Users\vadim\docs\file.txt";
+    str regex = @"\d+\.\d+";
+    str json = """{"name": "Vira", "ok": true, "path": "a\b\c"}""";
+    str multi = """line1
+line2\nraw""";
+    print(win_path);
+    print(regex);
+    print(json);
+    print(multi);
+    return 0;
+}

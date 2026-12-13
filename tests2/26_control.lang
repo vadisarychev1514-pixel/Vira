@@ -1,0 +1,43 @@
+# 26: управление потоком — break/cont, вложенные циклы, switch statement
+
+int main() {
+    i32 hits = 0
+    for i in range(20) {
+        if (i % 3 == 0) {
+            cont
+        }
+        if (i > 12) {
+            break
+        }
+        hits += 1
+    }
+    print(hits)
+
+    i32 nested = 0
+    for a in range(3) {
+        for b in range(3) {
+            nested += a * 3 + b + 1
+        }
+    }
+    print(nested)
+
+    i32 grade = 2
+    switch (grade) {
+        case 1: print("one") b;
+        case 2: print("two") b;
+        else: print("other")
+    }
+
+    i32 wd = 0
+    i32 k = 7
+    while (k > 0) {
+        wd += k
+        k--
+    }
+    print(wd)
+
+    if (hits != 8) { return 1 }
+    if (nested != 45) { return 2 }
+    if (wd != 28) { return 3 }
+    return 0
+}

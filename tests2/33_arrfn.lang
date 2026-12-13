@@ -1,0 +1,40 @@
+dyn i64[] a = [3, 1, 4, 1, 5, 9, 2, 6]
+print(arr_sum(a), arr_max(a), arr_min(a))
+print(arr_contains(a, 4), arr_contains(a, 7))
+print(arr_index_of(a, 4), arr_index_of(a, 7))
+print(arr_count(a, 1), arr_count(a, 7))
+dyn i64[] b = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+print(arr_binsearch(b, 7), arr_binsearch(b, 1), arr_binsearch(b, 10), arr_binsearch(b, 0))
+arr_fill(a, 9)
+print(arr_sum(a), len(a))
+dyn i64[] r = [1, 2, 3, 4, 5]
+arr_reverse(r)
+print(arr_join(r, "-"))
+arr_rotate(r, 1)
+print(arr_join(r, ","))
+dyn i64[] u = [3, 1, 3, 2, 1, 2]
+arr_unique(u)
+print(len(u), arr_join(u, ","))
+dyn i64[] x = [1, 2]
+dyn i64[] y = [3, 4]
+arr_concat(x, y)
+print(len(x), arr_join(x, "+"))
+dyn i64[] cl = arr_clone(x)
+print(len(cl), arr_sum(cl))
+dyn i64[] sl = arr_slice(x, 1, 3)
+print(len(sl), arr_join(sl, ","))
+dyn i64[] pp = arr_parse("10,20,30", ",")
+print(len(pp), arr_sum(pp), arr_max(pp))
+dyn i32[] d = [5, 9, 2, 7]
+print(arr_sum(d), arr_max(d), arr_min(d), arr_contains(d, 2), arr_index_of(d, 7))
+dyn str[] parts = str_split("red,green,blue", ",")
+print(strarr_contains(parts, "green"), strarr_contains(parts, "pink"))
+print(strarr_index_of(parts, "blue"), strarr_index_of(parts, "pink"))
+dyn i64[] s1 = arr_slice(x, 2, 99)
+print(len(s1), arr_join(s1, ","))
+dyn i64[] s2 = arr_slice(x, 99, 100)
+print(len(s2))
+dyn i64[] s3 = arr_slice(x, 3, 1)
+print(len(s3))
+dyn i32[] ds = arr_slice(d, 1, 99)
+print(len(ds), arr_sum(ds))

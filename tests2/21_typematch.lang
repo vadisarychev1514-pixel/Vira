@@ -1,0 +1,25 @@
+# 21: type-pattern matching по object с guard-условиями
+
+str describe(object x) {
+    return match (x) {
+        i32 n when n > 100 => "huge",
+        i32 n when n > 0 => "small-pos",
+        i32 n => "neg-or-zero",
+        str s => s,
+        _ => "?"
+    }
+}
+
+int main() {
+    object a = 500
+    object b = 7
+    object c = -4
+    object d = "textual"
+    print(describe(a))
+    print(describe(b))
+    print(describe(c))
+    print(describe(d))
+    if (describe(a) != "huge") { return 1 }
+    if (describe(d) != "textual") { return 2 }
+    return 0
+}

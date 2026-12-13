@@ -1,0 +1,42 @@
+{
+  "name": "vira-book",
+  "displayName": "Vira Book Runner + Notebook",
+  "description": "Run ```lang blocks in Markdown with ./lang book, and execute .ipynb notebook cells with a native Vira NotebookController (Select Kernel: Vira). No Python layer, no Jupyter kernel.",
+  "version": "0.2.0",
+  "publisher": "vira",
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Other", "Notebooks"],
+  "activationEvents": ["onLanguage:markdown", "onLanguage:langconc", "onNotebook:jupyter-notebook"],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "langconc",
+        "aliases": ["Vira", "vira", "C EXTRA", "CT", "LANG CONC", "langconc"],
+        "extensions": [".va", ".ce", ".lang"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      { "language": "langconc", "scopeName": "source.langconc", "path": "./syntaxes/langconc.tmLanguage.json" }
+    ],
+    "snippets": [
+      { "language": "langconc", "path": "./snippets/langconc.json" }
+    ],
+    "commands": [
+      { "command": "vira.runBlock", "title": "Vira: Run block at cursor" },
+      { "command": "vira.bookCheck", "title": "Vira: Check all book blocks" },
+      { "command": "vira.bookWrite", "title": "Vira: Update Output in document" }
+    ],
+    "configuration": {
+      "title": "Vira",
+      "properties": {
+        "vira.langPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the Vira compiler binary. Empty = search ./lang upward from the file."
+        }
+      }
+    }
+  }
+}

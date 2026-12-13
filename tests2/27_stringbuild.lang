@@ -1,0 +1,36 @@
+# 27: построение строки через dyn-массив + join/split roundtrip
+
+int main() {
+    dyn str[] words = []
+    push(words, "alpha")
+    push(words, "beta")
+    push(words, "gamma")
+    push(words, "delta")
+    push(words, "epsilon")
+
+    str joined = str_join(words, " ")
+    print(joined)
+    print(len(joined))
+
+    dyn str[] back = str_split(joined, " ")
+    print(len(back), back[0], back[4])
+
+    i64 total = 0
+    for w in back {
+        total += len(w)
+    }
+    print(total)
+
+    i32 cnt = 0
+    for i in range(len(joined)) {
+        if (joined[i] == 97) {
+            cnt++
+        }
+    }
+    print(cnt)
+
+    if (len(back) != 5) { return 1 }
+    if (total != 26) { return 2 }
+    if (cnt != 6) { return 3 }
+    return 0
+}

@@ -1,0 +1,24 @@
+# Тест арен: bump-аллокация, поколения хендлов, scope-арена
+
+int main() {
+    ptr a = arena_new()
+    ptr h = arena_handle(a, 64, 8)
+    ptr p = arena_at(a, h)
+    if (p == null) { print("bad handle") return 1 }
+
+    ptr raw = arena_alloc(a, 128, 8)
+    if (raw == null) { print("bad alloc") return 2 }
+    if (arena_contains(a, raw) == 0) { print("bad contains") return 3 }
+
+    arena_reset(a)
+    if (arena_at(a, h) != null) { print("bad gen") return 4 }
+    print("arena ok")
+
+    scope i32* q = mall(i32, 8)
+    q[0] = 5
+    if (q[0] != 5) { return 5 }
+
+    arena_free(a)
+    print("scope ok")
+    return 0
+}

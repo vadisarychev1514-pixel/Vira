@@ -1,0 +1,81 @@
+import "std/fs.va";
+
+int main() {
+    i64 fails = 0
+    str base = "/tmp/vira_std_fs_test"
+    sys_exec("rm -rf \"" + base + "\"")
+
+    if (fs.ensure_dir(base + "/sub/deep") == true) { print("PASS ensure_dir nested") } else { fails++; print("FAIL ensure_dir nested") }
+    if (fs.is_dir(base + "/sub/deep") == true) { print("PASS is_dir") } else { fails++; print("FAIL is_dir") }
+    if (fs.exists(base + "/sub/deep") == true) { print("PASS exists dir") } else { fails++; print("FAIL exists dir") }
+    if (fs.file_exists(base + "/sub/deep") == false) { print("PASS file_exists false for dir") } else { fails++; print("FAIL file_exists for dir") }
+    if (fs.ensure_dir("") == false) { print("PASS ensure_dir empty path") } else { fails++; print("FAIL ensure_dir empty path") }
+
+    str f1 = base + "/hello.txt"
+    if (fs.write_text(f1, "hello\nworld\n") == true) { print("PASS write_text") } else { fails++; print("FAIL write_text") }
+    if (fs.file_exists(f1) == true) { print("PASS file_exists file") } else { fails++; print("FAIL file_exists file") }
+    if (fs.file_size(f1) == 12) { print("PASS file_size") } else { fails++; print("FAIL file_size", fs.file_size(f1)) }
+    if (fs.read_text(f1) == "hello\nworld\n") { print("PASS read_text") } else { fails++; print("FAIL read_text") }
+    dyn str[] lines1 = fs.read_lines(f1)
+    if (len(lines1) == 2 && lines1[0] == "hello" && lines1[1] == "world") { print("PASS read_lines trailing newline") } else { fails++; print("FAIL read_lines len", len(lines1)) }
+
+    str emptyf = base + "/empty.txt"
+    if (fs.write_text(emptyf, "") == true) { print("PASS write empty") } else { fails++; print("FAIL write empty") }
+    if (fs.file_exists(emptyf) == true) { print("PASS file_exists empty file") } else { fails++; print("FAIL file_exists empty file") }
+    if (fs.file_size(emptyf) == 0) { print("PASS file_size empty") } else { fails++; print("FAIL file_size empty") }
+    dyn str[] linesEmpty = fs.read_lines(emptyf)
+    if (len(linesEmpty) == 0) { print("PASS read_lines empty file") } else { fails++; print("FAIL read_lines empty file") }
+
+    str f2 = base + "/list.txt"
+    dyn str[] lines
+    push(lines, "one")
+    push(lines, "two")
+    if (fs.write_lines(f2, lines) == true) { print("PASS write_lines") } else { fails++; print("FAIL write_lines") }
+    if (fs.read_text(f2) == "one\ntwo\n") { print("PASS write_lines content") } else { fails++; print("FAIL write_lines content", fs.read_text(f2)) }
+    if (fs.append_file(f2, "three\n") == true) { print("PASS append_file") } else { fails++; print("FAIL append_file") }
+    if (fs.append_line(f2, "four") == true) { print("PASS append_line") } else { fails++; print("FAIL append_line") }
+    dyn str[] lines2 = fs.read_lines(f2)
+    if (len(lines2) == 4 && lines2[2] == "three" && lines2[3] == "four") { print("PASS read_lines after appends") } else { fails++; print("FAIL read_lines after appends len", len(lines2)) }
+
+    str crlf = base + "/crlf.txt"
+    if (fs.write_text(crlf, "a\r\nb\r\n") == true) { print("PASS write crlf") } else { fails++; print("FAIL write crlf") }
+    dyn str[] linesCrlf = fs.read_lines(crlf)
+    if (len(linesCrlf) == 2 && linesCrlf[0] == "a" && linesCrlf[1] == "b") { print("PASS read_lines crlf") } else { fails++; print("FAIL read_lines crlf") }
+
+    str notrail = base + "/notrail.txt"
+    fs.write_text(notrail, "x\ny")
+    dyn str[] linesNt = fs.read_lines(notrail)
+    if (len(linesNt) == 2 && linesNt[0] == "x" && linesNt[1] == "y") { print("PASS read_lines no trailing newline") } else { fails++; print("FAIL read_lines no trailing") }
+
+    str onlynl = base + "/onlynl.txt"
+    fs.write_text(onlynl, "\n")
+    dyn str[] linesNl = fs.read_lines(onlynl)
+    if (len(linesNl) == 1 && linesNl[0] == "") { print("PASS read_lines only newline") } else { fails++; print("FAIL read_lines only newline len", len(linesNl)) }
+
+    str created = base + "/created.txt"
+    if (fs.append_file(created, "first\n") == true) { print("PASS append creates file") } else { fails++; print("FAIL append creates") }
+    dyn str[] linesCreated = fs.read_lines(created)
+    if (len(linesCreated) == 1 && linesCreated[0] == "first") { print("PASS append created content") } else { fails++; print("FAIL append created content") }
+
+    if (fs.make_dir(base + "/one_level") == true) { print("PASS make_dir") } else { fails++; print("FAIL make_dir") }
+    if (fs.make_dir(base + "/one_level") == false) { print("PASS make_dir existing fails") } else { fails++; print("FAIL make_dir existing") }
+    if (fs.make_dir(base + "/missing_parent/child") == false) { print("PASS make_dir missing parent fails") } else { fails++; print("FAIL make_dir missing parent") }
+    if (fs.ensure_dir(base + "/missing_parent/child") == true) { print("PASS ensure_dir creates parents") } else { fails++; print("FAIL ensure_dir parents") }
+
+    str missing = base + "/no_such_file.txt"
+    if (fs.file_exists(missing) == false) { print("PASS file_exists missing") } else { fails++; print("FAIL file_exists missing") }
+    if (fs.exists(missing) == false) { print("PASS exists missing") } else { fails++; print("FAIL exists missing") }
+    if (fs.is_dir(missing) == false) { print("PASS is_dir missing") } else { fails++; print("FAIL is_dir missing") }
+    if (fs.file_size(missing) == 0) { print("PASS file_size missing") } else { fails++; print("FAIL file_size missing") }
+    dyn str[] linesMissing = fs.read_lines(missing)
+    if (len(linesMissing) == 0) { print("PASS read_lines missing") } else { fails++; print("FAIL read_lines missing") }
+
+    if (fs.remove(f1) == true) { print("PASS remove file") } else { fails++; print("FAIL remove file") }
+    if (fs.file_exists(f1) == false) { print("PASS file gone after remove") } else { fails++; print("FAIL file gone") }
+    if (fs.remove(missing) == false) { print("PASS remove missing fails") } else { fails++; print("FAIL remove missing") }
+
+    sys_exec("rm -rf \"" + base + "\"")
+    print("RESULT fails=", fails)
+    if (fails > 0) { return 1 }
+    return 0
+}

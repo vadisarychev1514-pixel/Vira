@@ -1,0 +1,27 @@
+# 28: const-выражения, sizeof, nameof, default
+
+const i32 LIMIT = 6 * 7
+const i64 BIG = 1000000000000
+
+int main() {
+    i64 sz_i32 = sizeof(i32)
+    i64 sz_i64 = sizeof(i64)
+    i64 sz_u8 = sizeof(u8)
+    print(sz_i32, sz_i64, sz_u8)
+
+    i32 sample = 5
+    print(nameof(sample))
+
+    i32 zero = default
+    print(zero, LIMIT, BIG)
+
+    fix i32[3] trio = [10, 20, 30]
+    print(len(trio), trio[1])
+
+    if (LIMIT != 42) { return 1 }
+    if (sz_i32 != 4) { return 2 }
+    if (sz_i64 != 8) { return 3 }
+    if (nameof(sample) != "sample") { return 4 }
+    if (BIG != 1000000000000) { return 5 }
+    return 0
+}

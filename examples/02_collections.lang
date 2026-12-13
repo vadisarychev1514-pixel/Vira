@@ -1,0 +1,12 @@
+int main() {
+    dyn i64[] a = [5, 3, 8, 1]
+    push(a, 4)
+    sort(a)
+    print(arr_join(a, ","))
+    print(a.sum(x => x > 3), a.count(x => x > 3))
+    var m = map_new()
+    map_set(m, 1, 100)
+    map_set(m, 2, 200)
+    print(map_get(m, 2), map_has(m, 5))
+    return 0
+}

@@ -1,0 +1,41 @@
+int main() {
+    dyn str[] a = ["cherry", "apple", "banana"]
+    sort(a)
+    print(a)
+    dyn double[] d = [3.5, 1.25, 2.75]
+    sort(d)
+    print(d)
+    bi big = 100000000000000000000
+    big %= 7
+    print(big)
+    bi c = 8
+    c |= 3
+    print(c)
+    bi e = 3
+    e <<= 10
+    print(e)
+    bi f = 1024
+    f >>= 4
+    print(f)
+    bi g = 12
+    bi h = 10
+    print(g & h)
+    print(g | h)
+    print(g ^ h)
+    print(g << 2)
+    print(g >> 2)
+    dyn x = 100
+    x %= 7
+    print(x)
+    dyn y = 100
+    y &= 12
+    print(y)
+    dyn z = 8
+    z <<= 3
+    print(z)
+    dyn w = 100
+    dyn v = 12
+    print(w & v)
+    print(w << 2)
+    return 0
+}

@@ -1,0 +1,38 @@
+# Регламент VA-кодов: ./lang check печатает ошибки как "VA###: ...".
+# Проверяем первые VA-коды для: синтаксис (VA101), undefined variable
+# (VA201), abstract class (VA218), запрещённые импорты (VA231/VA235).
+
+str va_case(str tag, str src) {
+    str sp = "/tmp/va67_" + tag + ".va"
+    str op = "/tmp/va67_" + tag + ".out"
+    file_write(sp, src)
+    str bin = "./lang"
+    if (len(file_read(bin)) == 0) { bin = "lang" }
+    i32 rrc = sys_exec("\"" + bin + "\" check \"" + sp + "\" > \"" + op + "\" 2>&1")
+    i32 code = rrc / 256
+    if (code == 0 && rrc != 0) { code = rrc }
+    str out = file_read(op)
+    dyn str[] lines = str_split(out, "\n")
+    str found = "none"
+    i32 i = 0
+    while (i < len(lines)) {
+        str ln = lines[i]
+        if (len(ln) > 5 && ln[0] == 86 && ln[1] == 65 && ln[5] == 58) {
+            found = str_sub(ln, 0, 5)
+            break
+        }
+        i++
+    }
+    remove_file(sp)
+    remove_file(op)
+    return tag + " " + found + " rc=" + str_from_i64(code)
+}
+
+int main() {
+    print(va_case("undef", "int main() {\n    i32 x = 1\n    y = 2\n    return 0\n}\n"))
+    print(va_case("syntax", "int main() {\n    i32 x = 1\n"))
+    print(va_case("abs", "abstract class A { }\nint main() {\n    A a = A()\n    return 0\n}\n"))
+    print(va_case("slow", "import slow\nint main() { return 0 }\n"))
+    print(va_case("pep8", "import pep8\nint main() { return 0 }\n"))
+    return 0
+}

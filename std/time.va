@@ -1,0 +1,15 @@
+# std/time.va — Время и таймеры на Vira
+
+module time {
+    pub i64 now() {
+        return now_ms()
+    }
+
+    pub i64 elapsed(i64 start_ms) {
+        return now_ms() - start_ms
+    }
+
+    pub void sleep(i32 ms) {
+        wait(ms)
+    }
+}

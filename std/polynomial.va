@@ -1,0 +1,70 @@
+# std/polynomial.va — модуль polynomial (import "std/polynomial.va"), сгенерирован из
+# runtime/prelude/polynomial.lang скриптом tools/gen_std_modules.py.
+# Не править вручную: правки вносить в прелюдию и перегенерировать.
+
+module polynomial {
+# Библиотека прелюдии Vira: polynomial (5 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+    pub i64 polynomial_eval_i64(dyn i64[] c, i64 x) {
+        i64 r = 0
+        i64 i = len(c) - 1
+        while (i >= 0) { r = r * x + c[i]; i-- }
+        return r
+    
+}
+
+    pub dyn i64[] polynomial_derivative_copy_i64(dyn i64[] c) {
+        dyn i64[] out
+        if (len(c) <= 1) { push(out, 0); return out }
+        i64 i = 1
+        while (i < len(c)) { push(out, c[i] * i); i++ }
+        return out
+    
+}
+
+    pub dyn i64[] polynomial_add_copy_i64(dyn i64[] a, dyn i64[] b) {
+        dyn i64[] out
+        i64 n = len(a)
+        if (len(b) > n) { n = len(b) }
+        i64 i = 0
+        while (i < n) {
+            i64 av = 0
+            i64 bv = 0
+            if (i < len(a)) { av = a[i] }
+            if (i < len(b)) { bv = b[i] }
+            push(out, av + bv)
+            i++
+        }
+        return out
+    
+}
+
+    pub dyn i64[] polynomial_mul_copy_i64(dyn i64[] a, dyn i64[] b) {
+        dyn i64[] out
+        if (len(a) == 0 || len(b) == 0) { push(out, 0); return out }
+        i64 i = 0
+        while (i < len(a) + len(b) - 1) { push(out, 0); i++ }
+        i = 0
+        while (i < len(a)) {
+            i64 j = 0
+            while (j < len(b)) { out[i + j] = out[i + j] + a[i] * b[j]; j++ }
+            i++
+        }
+        return out
+    
+}
+
+    pub dyn i64[] polynomial_trim_copy_i64(dyn i64[] c) {
+        dyn i64[] out
+        if (len(c) == 0) { push(out, 0); return out }
+        i64 top = len(c) - 1
+        while (top > 0 && c[top] == 0) { top-- }
+        i64 i = 0
+        while (i <= top) { push(out, c[i]); i++ }
+        return out
+    
+}
+
+
+}

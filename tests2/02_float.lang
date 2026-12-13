@@ -1,0 +1,24 @@
+# 02: double, накопление, сравнение
+
+int main() {
+    double x = 1.5
+    x += 2.25
+    double y = x * 2.0
+    double z = y / 3.0
+    print(x)
+    print(y)
+    print(z)
+
+    double s = 0.0
+    for i in range(1000) {
+        s += 0.001
+    }
+    print(s)
+
+    if (x != 3.75) { return 1 }
+    if (y != 7.5) { return 2 }
+    if (z != 2.5) { return 3 }
+    if (s < 0.999) { return 4 }
+    if (s > 1.001) { return 5 }
+    return 0
+}

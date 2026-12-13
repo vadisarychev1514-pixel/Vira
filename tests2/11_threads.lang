@@ -1,0 +1,33 @@
+# 11: потоки — два воркера пишут непересекающиеся глобалы
+
+global i32 g_left = 0
+global i32 g_right = 0
+
+void left_worker() {
+    i32 s = 0
+    for i in range(1000) {
+        s += i
+    }
+    g_left = s
+}
+
+void right_worker() {
+    i32 s = 1
+    for i in range(100) {
+        s = s * 2
+    }
+    g_right = s
+}
+
+int main() {
+    Thread t1 = Thread(left_worker)
+    Thread t2 = Thread(right_worker)
+    t1.start()
+    t2.start()
+    t1.join()
+    t2.join()
+    print(g_left)
+    print(g_right == 0)
+    if (g_left != 499500) { return 1 }
+    return 0
+}

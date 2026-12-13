@@ -1,0 +1,10 @@
+# str_sub с выходом за пределы/отрицательными границами: детерминированно пустая
+# строка, а не чтение по мусорному указателю (раньше str_sub("hello",-1,3) давал "").
+i32 main() {
+    print("[" + str_sub("hello", -1, 3) + "]")
+    print("[" + str_sub("hello", 2, -1) + "]")
+    print("[" + str_sub("hello", 1, 3) + "]")
+    print("[" + str_sub("hello", 5, 2) + "]")
+    print("[" + str_sub("hello", 0, len("hello")) + "]")
+    return 0
+}

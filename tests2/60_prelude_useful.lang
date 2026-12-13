@@ -1,0 +1,434 @@
+# Замена бесполезных conv_*/clock_*: 63 полезные функции прелюдии (зеркала — gen_b10.py).
+import arr_i64;
+import date;
+import frac;
+import graph;
+import icplx;
+import mat;
+import polynomial;
+import prob;
+import scalar;
+import stats;
+import str;
+int main() {
+    print(frac_make_i64(6, -8))
+    print(frac_make_i64(-6, -8))
+    print(frac_make_i64(0, 5))
+    print(frac_make_i64(7, 0))
+    print(frac_make_i64(100, 250))
+    dyn i64[] v1 = frac_make_i64(1, 2)
+    dyn i64[] v2 = frac_make_i64(1, 3)
+    print(frac_add_i64(v1, v2))
+    dyn i64[] v3 = frac_make_i64(1, 2)
+    dyn i64[] v4 = frac_make_i64(-1, 2)
+    print(frac_add_i64(v3, v4))
+    dyn i64[] v5 = frac_make_i64(3, 4)
+    dyn i64[] v6 = frac_make_i64(1, 4)
+    print(frac_sub_i64(v5, v6))
+    dyn i64[] v7 = frac_make_i64(1, 3)
+    dyn i64[] v8 = frac_make_i64(1, 2)
+    print(frac_sub_i64(v7, v8))
+    dyn i64[] v9 = frac_make_i64(2, 3)
+    dyn i64[] v10 = frac_make_i64(9, 4)
+    print(frac_mul_i64(v9, v10))
+    dyn i64[] v11 = frac_make_i64(-2, 5)
+    dyn i64[] v12 = frac_make_i64(5, 3)
+    print(frac_mul_i64(v11, v12))
+    dyn i64[] v13 = frac_make_i64(1, 2)
+    dyn i64[] v14 = frac_make_i64(3, 4)
+    print(frac_div_i64(v13, v14))
+    dyn i64[] v15 = frac_make_i64(1, 2)
+    dyn i64[] v16 = frac_make_i64(0, 7)
+    print(frac_div_i64(v15, v16))
+    dyn i64[] v17 = frac_make_i64(2, 3)
+    dyn i64[] v18 = frac_make_i64(-4, 5)
+    print(frac_div_i64(v17, v18))
+    dyn i64[] v19 = frac_make_i64(1, 2)
+    dyn i64[] v20 = frac_make_i64(2, 3)
+    print(frac_cmp_i64(v19, v20))
+    dyn i64[] v21 = frac_make_i64(2, 4)
+    dyn i64[] v22 = frac_make_i64(1, 2)
+    print(frac_cmp_i64(v21, v22))
+    dyn i64[] v23 = frac_make_i64(3, 4)
+    dyn i64[] v24 = frac_make_i64(1, 4)
+    print(frac_cmp_i64(v23, v24))
+    dyn i64[] v25 = []
+    dyn i64[] v26 = frac_make_i64(1, 2)
+    dyn i64[] v27 = frac_make_i64(1, 3)
+    print(frac_add_i64(v25, v27))
+    dyn i64[] v28 = [1, 2]
+    dyn i64[] v29 = [3, -4]
+    print(icplx_add_i64(v28, v29))
+    dyn i64[] v30 = [0, 0]
+    dyn i64[] v31 = [5, -7]
+    print(icplx_add_i64(v30, v31))
+    dyn i64[] v32 = [5, 7]
+    dyn i64[] v33 = [2, 3]
+    print(icplx_sub_i64(v32, v33))
+    dyn i64[] v34 = [1, -2]
+    dyn i64[] v35 = [0, 5]
+    print(icplx_sub_i64(v34, v35))
+    dyn i64[] v36 = [1, 2]
+    dyn i64[] v37 = [3, 4]
+    print(icplx_mul_i64(v36, v37))
+    dyn i64[] v38 = [0, 1]
+    dyn i64[] v39 = [0, 1]
+    print(icplx_mul_i64(v38, v39))
+    dyn i64[] v40 = [3, -4]
+    print(icplx_conj_i64(v40))
+    dyn i64[] v41 = []
+    print(icplx_conj_i64(v41))
+    dyn i64[] v42 = [1, 1]
+    print(icplx_pow_i64(v42, 3))
+    dyn i64[] v43 = [2, -1]
+    print(icplx_pow_i64(v43, 0))
+    dyn i64[] v44 = [1, 1]
+    print(icplx_pow_i64(v44, -2))
+    dyn i64[] v45 = [3, 0]
+    print(icplx_pow_i64(v45, 4))
+    dyn i64[] v46 = [1, 2, 3]
+    print(polynomial_eval_i64(v46, 2))
+    dyn i64[] v47 = [1, 2, 3]
+    print(polynomial_eval_i64(v47, 0))
+    dyn i64[] v48 = [1, 2, 3]
+    print(polynomial_eval_i64(v48, -1))
+    dyn i64[] v49 = []
+    print(polynomial_eval_i64(v49, 5))
+    dyn i64[] v50 = [1, 2, 3]
+    print(polynomial_derivative_copy_i64(v50))
+    dyn i64[] v51 = [5]
+    print(polynomial_derivative_copy_i64(v51))
+    dyn i64[] v52 = []
+    print(polynomial_derivative_copy_i64(v52))
+    dyn i64[] v53 = [0, 0, 7]
+    print(polynomial_derivative_copy_i64(v53))
+    dyn i64[] v54 = [1, 2]
+    dyn i64[] v55 = [10, 20, 30]
+    print(polynomial_add_copy_i64(v54, v55))
+    dyn i64[] v56 = [5]
+    dyn i64[] v57 = [-5]
+    print(polynomial_add_copy_i64(v56, v57))
+    dyn i64[] v58 = []
+    dyn i64[] v59 = []
+    print(polynomial_add_copy_i64(v58, v59))
+    dyn i64[] v60 = [1, 2]
+    dyn i64[] v61 = [3, 4]
+    print(polynomial_mul_copy_i64(v60, v61))
+    dyn i64[] v62 = [1, 1]
+    dyn i64[] v63 = [1, -1]
+    print(polynomial_mul_copy_i64(v62, v63))
+    dyn i64[] v64 = []
+    dyn i64[] v65 = [1, 2]
+    print(polynomial_mul_copy_i64(v64, v65))
+    dyn i64[] v66 = [1, 2, 0, 0]
+    print(polynomial_trim_copy_i64(v66))
+    dyn i64[] v67 = [0, 0]
+    print(polynomial_trim_copy_i64(v67))
+    dyn i64[] v68 = []
+    print(polynomial_trim_copy_i64(v68))
+    dyn i64[] v69 = [5]
+    print(polynomial_trim_copy_i64(v69))
+    dyn i64[] v70 = [1, 1, 2, 2]
+    print(stats_entropy_bits_x1000_i64(v70))
+    dyn i64[] v71 = [1, 2, 3, 4]
+    print(stats_entropy_bits_x1000_i64(v71))
+    dyn i64[] v72 = [5, 5, 5]
+    print(stats_entropy_bits_x1000_i64(v72))
+    dyn i64[] v73 = []
+    print(stats_entropy_bits_x1000_i64(v73))
+    dyn i64[] v74 = [1, 2, 4]
+    print(stats_harmonic_mean_x1000_i64(v74))
+    dyn i64[] v75 = [2, 2, 2]
+    print(stats_harmonic_mean_x1000_i64(v75))
+    dyn i64[] v76 = [0, 1]
+    print(stats_harmonic_mean_x1000_i64(v76))
+    dyn i64[] v77 = []
+    print(stats_harmonic_mean_x1000_i64(v77))
+    dyn i64[] v78 = [1, 2, 4]
+    print(stats_geometric_mean_x1000_i64(v78))
+    dyn i64[] v79 = [3, 3]
+    print(stats_geometric_mean_x1000_i64(v79))
+    dyn i64[] v80 = [0, 5]
+    print(stats_geometric_mean_x1000_i64(v80))
+    dyn i64[] v81 = []
+    print(stats_geometric_mean_x1000_i64(v81))
+    dyn i64[] v82 = [1, 2, 3, 4, 5]
+    print(stats_skewness_x1000_i64(v82))
+    dyn i64[] v83 = [1, 1, 1, 10]
+    print(stats_skewness_x1000_i64(v83))
+    dyn i64[] v84 = [7, 7, 7]
+    print(stats_skewness_x1000_i64(v84))
+    dyn i64[] v85 = []
+    print(stats_skewness_x1000_i64(v85))
+    dyn i64[] v86 = [1, 2, 3, 4, 5]
+    print(stats_kurtosis_excess_x1000_i64(v86))
+    dyn i64[] v87 = [7, 7, 7]
+    print(stats_kurtosis_excess_x1000_i64(v87))
+    dyn i64[] v88 = [1, 1, 1, 10]
+    print(stats_kurtosis_excess_x1000_i64(v88))
+    dyn i64[] v89 = [3, 1, 9, 2]
+    print(stats_range_i64(v89))
+    dyn i64[] v90 = [-5, 5]
+    print(stats_range_i64(v90))
+    dyn i64[] v91 = []
+    print(stats_range_i64(v91))
+    dyn i64[] v92 = [42]
+    print(stats_range_i64(v92))
+    dyn i64[] v93 = [1, 9]
+    print(stats_midrange_x1000_i64(v93))
+    dyn i64[] v94 = [-4, 3]
+    print(stats_midrange_x1000_i64(v94))
+    dyn i64[] v95 = [0, 7]
+    print(stats_midrange_x1000_i64(v95))
+    dyn i64[] v96 = [2, 2, 1, 1, 3]
+    print(stats_mode_smallest_i64(v96))
+    dyn i64[] v97 = [5, 5, 5, 2, 2]
+    print(stats_mode_smallest_i64(v97))
+    dyn i64[] v98 = []
+    print(stats_mode_smallest_i64(v98))
+    dyn i64[] v99 = [7]
+    print(stats_mode_smallest_i64(v99))
+    print(prob_hypergeometric_expected_x1000_i64(20, 5, 4))
+    print(prob_hypergeometric_expected_x1000_i64(10, 3, 5))
+    print(prob_hypergeometric_expected_x1000_i64(10, 11, 5))
+    print(prob_hypergeometric_expected_x1000_i64(0, 0, 0))
+    print(prob_negative_binomial_expected_x1000_i64(3, 1, 2))
+    print(prob_negative_binomial_expected_x1000_i64(2, 1, 4))
+    print(prob_negative_binomial_expected_x1000_i64(5, 0, 2))
+    print(prob_negative_binomial_expected_x1000_i64(0, 1, 2))
+    dyn i64[] v100 = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
+    print(graph_bfs_path_i64(v100, 4, 0, 3))
+    dyn i64[] v101 = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
+    print(graph_bfs_path_i64(v101, 4, 3, 0))
+    dyn i64[] v102 = [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0]
+    print(graph_bfs_path_i64(v102, 4, 0, 3))
+    dyn i64[] v103 = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
+    print(graph_bfs_path_i64(v103, 4, 9, 0))
+    dyn i64[] v104 = [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0]
+    print(graph_component_labels_i64(v104, 4))
+    dyn i64[] v105 = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
+    print(graph_component_labels_i64(v105, 4))
+    dyn i64[] v106 = [0, 1, 1, 1, 0, 1, 1, 1, 0]
+    print(graph_component_labels_i64(v106, 3))
+    dyn i64[] v107 = []
+    print(graph_component_labels_i64(v107, 0))
+    dyn i64[] v108 = [0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+    print(graph_min_degree_vertex_i64(v108, 5))
+    dyn i64[] v109 = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
+    print(graph_min_degree_vertex_i64(v109, 4))
+    dyn i64[] v110 = []
+    print(graph_min_degree_vertex_i64(v110, 0))
+    dyn i64[] v111 = [0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+    print(graph_max_degree_vertex_i64(v111, 5))
+    dyn i64[] v112 = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
+    print(graph_max_degree_vertex_i64(v112, 4))
+    dyn i64[] v113 = []
+    print(graph_max_degree_vertex_i64(v113, 0))
+    dyn i64[] v114 = [0, 1, 1, 1, 0, 1, 1, 1, 0]
+    print(graph_is_complete_undirected_i64(v114, 3))
+    dyn i64[] v115 = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
+    print(graph_is_complete_undirected_i64(v115, 4))
+    dyn i64[] v116 = [0]
+    print(graph_is_complete_undirected_i64(v116, 1))
+    dyn i64[] v117 = [0, 1, 1, 1, 0, 1, 1, 1, 0]
+    print(graph_edges_flat_i64(v117, 3))
+    dyn i64[] v118 = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
+    print(graph_edges_flat_i64(v118, 4))
+    dyn i64[] v119 = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+    print(graph_edges_flat_i64(v119, 3))
+    dyn i64[] v120 = [1, 2, 2, 1]
+    print(mat_count_distinct_i64(v120, 2, 2))
+    dyn i64[] v121 = [5, 5, 5, 5]
+    print(mat_count_distinct_i64(v121, 2, 2))
+    dyn i64[] v122 = [-1, 0, 7, -1]
+    print(mat_count_distinct_i64(v122, 2, 2))
+    dyn i64[] v123 = [1, 2]
+    print(mat_count_distinct_i64(v123, 2, 2))
+    dyn i64[] v124 = [1, 0, 0, 1]
+    print(mat_is_orthogonal_i64(v124, 2))
+    dyn i64[] v125 = [0, -1, 1, 0]
+    print(mat_is_orthogonal_i64(v125, 2))
+    dyn i64[] v126 = [1, 1, 0, 1]
+    print(mat_is_orthogonal_i64(v126, 2))
+    dyn i64[] v127 = [0, 1, 1, 0]
+    print(mat_is_permutation_matrix_i64(v127, 2))
+    dyn i64[] v128 = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+    print(mat_is_permutation_matrix_i64(v128, 3))
+    dyn i64[] v129 = [1, 1, 0, 0]
+    print(mat_is_permutation_matrix_i64(v129, 2))
+    dyn i64[] v130 = [0, 2, 1, 0]
+    print(mat_is_permutation_matrix_i64(v130, 2))
+    dyn i64[] v131 = [-1, 2, -3, 4]
+    print(mat_sum_abs_i64(v131, 2, 2))
+    dyn i64[] v132 = [0, -5]
+    print(mat_sum_abs_i64(v132, 1, 2))
+    dyn i64[] v133 = []
+    print(mat_sum_abs_i64(v133, 0, 0))
+    dyn i64[] v134 = [1, 2, 3, 4]
+    print(mat_count_odd_i64(v134, 2, 2))
+    dyn i64[] v135 = [-3, -2, 0, 7]
+    print(mat_count_odd_i64(v135, 2, 2))
+    dyn i64[] v136 = [1, -2, 3, 0]
+    print(mat_negate_copy_i64(v136, 2, 2))
+    dyn i64[] v137 = [5]
+    print(mat_negate_copy_i64(v137, 1, 1))
+    dyn i64[] v138 = []
+    print(mat_negate_copy_i64(v138, 0, 0))
+    dyn i64[] v139 = [4, 1, 2, 5]
+    print(mat_is_strictly_diagonally_dominant_i64(v139, 2))
+    dyn i64[] v140 = [2, 2, 0, 3]
+    print(mat_is_strictly_diagonally_dominant_i64(v140, 2))
+    dyn i64[] v141 = [-5, 1, 0, 0, 4, 1, 1, 0, 3]
+    print(mat_is_strictly_diagonally_dominant_i64(v141, 3))
+    dyn str[] v142 = ["flower", "flow", "flight"]
+    print(str_longest_common_prefix_many(v142))
+    dyn str[] v143 = ["dog", "racecar", "car"]
+    print(str_longest_common_prefix_many(v143))
+    dyn str[] v144 = ["alone"]
+    print(str_longest_common_prefix_many(v144))
+    dyn str[] v145 = []
+    print(str_longest_common_prefix_many(v145))
+    dyn str[] v146 = ["running", "jogging", "walking"]
+    print(str_longest_common_suffix_many(v146))
+    dyn str[] v147 = ["abc", "def"]
+    print(str_longest_common_suffix_many(v147))
+    dyn str[] v148 = ["test"]
+    print(str_longest_common_suffix_many(v148))
+    dyn str[] v149 = []
+    print(str_longest_common_suffix_many(v149))
+    print(str_is_identifier_i64("abc_1"))
+    print(str_is_identifier_i64("_x9"))
+    print(str_is_identifier_i64("9x"))
+    print(str_is_identifier_i64(""))
+    print(str_is_identifier_i64("a-b"))
+    print(str_extract_ints_i64("a12b-3c45"))
+    print(str_extract_ints_i64("7-2"))
+    print(str_extract_ints_i64("no digits"))
+    print(str_extract_ints_i64("-5x--7"))
+    print(str_sum_ints_i64("a12b-3c45"))
+    print(str_sum_ints_i64("7-2"))
+    print(str_sum_ints_i64("x"))
+    print(str_natural_cmp_i64("a2", "a10"))
+    print(str_natural_cmp_i64("a10", "a2"))
+    print(str_natural_cmp_i64("a10", "a10x"))
+    print(str_natural_cmp_i64("x01", "x1"))
+    print(str_natural_cmp_i64("b", "a"))
+    print(str_natural_cmp_i64("same", "same"))
+    print(str_longest_palindromic_substring_len_i64("abba"))
+    print(str_longest_palindromic_substring_len_i64("abc"))
+    print(str_longest_palindromic_substring_len_i64(""))
+    print(str_longest_palindromic_substring_len_i64("racecar"))
+    print(str_longest_palindromic_substring_len_i64("aabbaa"))
+    print(str_count_distinct_chars_i64("aabbc"))
+    print(str_count_distinct_chars_i64(""))
+    print(str_count_distinct_chars_i64("abcabc"))
+    print(str_count_distinct_chars_i64("aA"))
+    print(str_first_non_repeated_char_i64("aabbcdd"))
+    print(str_first_non_repeated_char_i64("aabb"))
+    print(str_first_non_repeated_char_i64("xyz"))
+    print(str_first_non_repeated_char_i64(""))
+    dyn i64[] v150 = [1, 2, 3]
+    dyn i64[] v151 = [3, 1, 2]
+    print(i64arr_is_permutation_of_i64(v150, v151))
+    dyn i64[] v152 = [1, 2, 2]
+    dyn i64[] v153 = [1, 1, 2]
+    print(i64arr_is_permutation_of_i64(v152, v153))
+    dyn i64[] v154 = []
+    dyn i64[] v155 = []
+    print(i64arr_is_permutation_of_i64(v154, v155))
+    dyn i64[] v156 = [1, 2]
+    dyn i64[] v157 = [1, 2, 3]
+    print(i64arr_is_permutation_of_i64(v156, v157))
+    dyn i64[] v158 = [1, 2, 3]
+    print(i64arr_all_distinct_i64(v158))
+    dyn i64[] v159 = [1, 2, 2]
+    print(i64arr_all_distinct_i64(v159))
+    dyn i64[] v160 = []
+    print(i64arr_all_distinct_i64(v160))
+    dyn i64[] v161 = [3, 1, 3, 2, 1]
+    print(i64arr_dedupe_sorted_copy_i64(v161))
+    dyn i64[] v162 = []
+    print(i64arr_dedupe_sorted_copy_i64(v162))
+    dyn i64[] v163 = [5, 5, 5]
+    print(i64arr_dedupe_sorted_copy_i64(v163))
+    dyn i64[] v164 = [1, 3, 5]
+    dyn i64[] v165 = [2, 4]
+    print(i64arr_interleave_copy_i64(v164, v165))
+    dyn i64[] v166 = []
+    dyn i64[] v167 = [7]
+    print(i64arr_interleave_copy_i64(v166, v167))
+    dyn i64[] v168 = []
+    dyn i64[] v169 = []
+    print(i64arr_interleave_copy_i64(v168, v169))
+    dyn i64[] v170 = [1, 2, 3]
+    dyn i64[] v171 = [10, 20]
+    print(i64arr_zip_sum_copy_i64(v170, v171))
+    dyn i64[] v172 = []
+    dyn i64[] v173 = [1]
+    print(i64arr_zip_sum_copy_i64(v172, v173))
+    dyn i64[] v174 = [2, 3, 4]
+    dyn i64[] v175 = [5, 6]
+    print(i64arr_zip_product_copy_i64(v174, v175))
+    dyn i64[] v176 = [-2, 3]
+    dyn i64[] v177 = [4, -5]
+    print(i64arr_zip_product_copy_i64(v176, v177))
+    dyn i64[] v178 = [5, 1, 4, 2]
+    print(i64arr_kth_smallest_i64(v178, 3))
+    dyn i64[] v179 = [5, 1, 4, 2]
+    print(i64arr_kth_smallest_i64(v179, 1))
+    dyn i64[] v180 = [5, 1, 4, 2]
+    print(i64arr_kth_smallest_i64(v180, 0))
+    dyn i64[] v181 = [5, 1, 4, 2]
+    print(i64arr_kth_smallest_i64(v181, 9))
+    dyn i64[] v182 = [1, 3, 5]
+    dyn i64[] v183 = [2, 4, 6]
+    print(i64arr_median2_two_sorted_i64(v182, v183))
+    dyn i64[] v184 = [1, 2]
+    dyn i64[] v185 = [3, 4]
+    print(i64arr_median2_two_sorted_i64(v184, v185))
+    dyn i64[] v186 = []
+    dyn i64[] v187 = [5]
+    print(i64arr_median2_two_sorted_i64(v186, v187))
+    dyn i64[] v188 = []
+    dyn i64[] v189 = []
+    print(i64arr_median2_two_sorted_i64(v188, v189))
+    dyn i64[] v190 = [1]
+    dyn i64[] v191 = []
+    print(i64arr_median2_two_sorted_i64(v190, v191))
+    dyn i64[] v192 = [1, 10, 3, 7]
+    print(i64arr_max_gap_sorted_i64(v192))
+    dyn i64[] v193 = []
+    print(i64arr_max_gap_sorted_i64(v193))
+    dyn i64[] v194 = [9]
+    print(i64arr_max_gap_sorted_i64(v194))
+    dyn i64[] v195 = [-5, 5]
+    print(i64arr_max_gap_sorted_i64(v195))
+    print(collatz_sequence_i64(6))
+    print(collatz_sequence_i64(1))
+    print(collatz_sequence_i64(0))
+    print(collatz_sequence_i64(5))
+    print(aliquot_sequence_i64(12, 10))
+    print(aliquot_sequence_i64(6, 3))
+    print(aliquot_sequence_i64(1, 10))
+    print(aliquot_sequence_i64(0, 10))
+    print(aliquot_sequence_i64(12, 0))
+    print(digit_occurrences_upto_i64(20, 1))
+    print(digit_occurrences_upto_i64(100, 0))
+    print(digit_occurrences_upto_i64(5, 9))
+    print(digit_occurrences_upto_i64(-3, 0))
+    print(digit_occurrences_upto_i64(9, 9))
+    print(sum_digit_sums_upto_i64(9))
+    print(sum_digit_sums_upto_i64(20))
+    print(sum_digit_sums_upto_i64(0))
+    print(sum_digit_sums_upto_i64(-1))
+    print(date_is_business_day_iso("2024-01-06"))
+    print(date_is_business_day_iso("2024-01-08"))
+    print(date_is_business_day_iso("bad"))
+    print(date_is_business_day_iso("2024-01-07"))
+    print(date_add_business_days_iso("2024-01-05", 1))
+    print(date_add_business_days_iso("2024-01-08", -1))
+    print(date_add_business_days_iso("2024-01-06", 1))
+    print(date_add_business_days_iso("bad", 1))
+    print(date_add_business_days_iso("2024-01-08", 0))
+    return 0
+}

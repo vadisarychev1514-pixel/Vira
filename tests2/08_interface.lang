@@ -1,0 +1,28 @@
+# 08: интерфейс с единственным реализующим классом (девиртуализация)
+
+interface IGreeter {
+    str greet()
+    i32 score()
+}
+
+class Bot implements IGreeter {
+    i32 base
+    Bot(i32 b) {
+        base = b
+    }
+    str greet() {
+        return "hi-from-bot"
+    }
+    i32 score() {
+        return base * 3
+    }
+}
+
+int main() {
+    Bot b = Bot(14)
+    print(b.greet())
+    print(b.score())
+    if (b.score() != 42) { return 1 }
+    if (b.greet() != "hi-from-bot") { return 2 }
+    return 0
+}

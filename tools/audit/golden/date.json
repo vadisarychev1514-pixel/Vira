@@ -1,0 +1,11 @@
+[
+  {"fn": "is_leap_year", "args": [2024], "expected": "1"},
+  {"fn": "is_leap_year", "args": [1900], "expected": "0"},
+  {"fn": "is_leap_year", "args": [2000], "expected": "1"},
+  {"fn": "days_in_month", "args": [2024, 2], "expected": "29"},
+  {"fn": "days_in_month", "args": [1900, 2], "expected": "28"},
+  {"fn": "days_in_month", "args": [2026, 12], "expected": "31"},
+  {"fn": "days_from_civil", "args": [1970, 1, 1], "expected": "0"},
+  {"fn": "days_from_civil", "args": [2026, 12, 13], "expected": "20800"},
+  {"fn": "weekday_from_days", "args": [0], "expected": "4"}
+]

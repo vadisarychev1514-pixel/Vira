@@ -1,0 +1,1138 @@
+# === compiler/00_state.lang — Глобальное состояние компилятора и базовые утилиты. ===
+
+global dyn i32[] tk_kind = []
+
+global dyn str[] tk_val = []
+
+global dyn i32[] tk_line = []
+
+global i32 cur_lex_line = 1
+
+global i32 tk_pos = 0
+
+global i32 cur_fn_ir_pos = -1
+
+global ptr current_arena = null
+
+global i32 parse_depth = 0
+
+global dyn str[] imp_seen = []
+
+global dyn str[] pkg_names = []
+
+global dyn str[] pkg_dirs = []
+
+global str cur_src_dir = ""
+
+# Имя файла (с расширением) текущей единицы компиляции — для диагностики
+# вида "файл:строка". Пусто вне compile_file/check (драйверные коды).
+global str cur_src_file = ""
+
+# Состояние кодогенератора
+
+global dyn str[] ir = []
+
+global dyn str[] strs = []
+
+i32 str_intern(str v) {
+    i32 i = 0
+    while (i < len(strs)) {
+        if (strs[i] == v) { return i }
+        i++
+    }
+    push(strs, v)
+    return i
+}
+
+global dyn str[] var_names = []
+
+global dyn str[] var_regs = []
+
+global dyn str[] var_tys = []
+
+global dyn i32[] var_is_dyn = []
+
+global dyn str[] var_elem_tys = []
+
+global dyn i32[] var_is_2d = []
+
+global dyn str[] scope_frees = []
+
+global dyn i32[] blk_var_bases = []
+
+global dyn i32[] scope_depths = []
+
+global dyn i32[] defer_pos = []
+
+global dyn i32[] defer_depths = []
+
+global dyn str[] mod_names = []
+
+global dyn str[] pub_members = []
+
+global str cur_mod = ""
+
+global i32 lam_id = 0
+
+global dyn str[] lam_ir = []
+
+global dyn str[] gen_cls_names = []
+
+global dyn str[] gen_cls_params = []
+
+global dyn i32[] gen_cls_start = []
+
+global dyn str[] gen_cls_where = []
+
+global dyn str[] gen_fn_names = []
+
+global dyn str[] gen_fn_params = []
+
+global dyn i32[] gen_fn_start = []
+
+global dyn str[] gen_fn_where = []
+
+global dyn str[] gen_sub_k = []
+
+global dyn str[] gen_sub_v = []
+
+global dyn str[] gen_ir = []
+
+global i32 in_gen_inst = 0
+
+global dyn str[] g_names = []
+
+global dyn str[] g_tys = []
+
+global dyn i32[] g_is_dyn = []
+
+global dyn str[] g_elem_tys = []
+
+global dyn i32[] g_init_pos = []
+
+global dyn str[] fn_names = []
+
+global dyn str[] fn_rets = []
+
+global dyn str[] fn_elems = []
+
+global dyn str[] st_names = []
+
+global dyn i32[] st_raw = []
+
+global dyn str[] st_llvm = []
+
+global dyn str[] st_base = []
+
+global dyn str[] en_names = []
+
+global dyn i32[] en_vals = []
+
+global dyn str[] cls_if_cls = []
+
+global dyn str[] cls_if_nm = []
+
+global dyn str[] iface_names = []
+global dyn str[] iface_m_if = []
+
+global dyn str[] iface_m_nm = []
+
+# поля классов, имеющие interface-тип (слот ptr на heap-бокс)
+global dyn str[] iface_fld_cls = []
+global dyn str[] iface_fld_nm = []
+
+global dyn str[] uns_vars = []
+
+global dyn str[] g_uns_vars = []
+
+global dyn str[] uns_fns = []
+
+global dyn str[] uns_vals = []
+
+global i32 last_ty_uns = 0
+
+global dyn str[] extern_decls = []
+
+global dyn str[] extern_fn_names = []
+
+global dyn str[] adt_names = []
+
+global dyn str[] adt_var_enum = []
+
+global dyn str[] adt_var_name = []
+
+global dyn i32[] adt_var_tag = []
+
+global dyn str[] adt_var_tys = []
+
+global dyn str[] fn_p_fn = []
+
+global dyn str[] fn_p_nm = []
+
+global dyn str[] fn_p_ty = []
+
+global dyn str[] fn_p_ety = []
+
+global dyn i32[] fn_p_def = []
+
+global dyn i32[] fn_p_ref = []
+
+global dyn i32[] fn_p_par = []
+
+global str yield_reg = ""
+
+global dyn str[] del_names = []
+
+global dyn str[] del_rets = []
+
+# Сигнатуры делегатов: ключ типов параметров (формат ovl_key: типы через
+# запятую) и число параметров. Заполняются при разборе `delegate` в обоих
+# проходах; по ним VA325 сверяет присваивание и вызов.
+global dyn str[] del_keys = []
+
+global dyn i32[] del_np = []
+
+global dyn str[] cls_attr_cls = []
+
+global dyn str[] cls_attr_val = []
+
+global str last_attr = ""
+
+global dyn str[] enum_type_names = []
+
+global dyn str[] sealed_cls = []
+
+global dyn str[] abs_cls = []
+
+global dyn str[] union_names = []
+
+global dyn str[] union_f_st = []
+
+global dyn str[] union_f_nm = []
+
+global dyn str[] union_f_ty = []
+
+global i32 anon_id = 0
+
+global i32 in_checked = 0
+
+global dyn str[] const_names = []
+
+global dyn i64[] const_vals = []
+
+global dyn str[] static_ctors = []
+
+global dyn str[] init_only_fields = []
+
+global dyn str[] rec_names = []
+
+global dyn str[] volatile_vars = []
+
+global dyn str[] raw_ptr_vars = []
+
+global dyn str[] in_ro_params = []
+
+global dyn i32[] g_is_tls = []
+
+# Перегрузка функций: base -> список (sym, ret, key)
+global dyn str[] ovl_base = []
+global dyn str[] ovl_sym = []
+global dyn str[] ovl_ret = []
+global dyn str[] ovl_args = []
+global dyn i32[] ovl_p0 = []
+global dyn i32[] ovl_np = []
+global str cur_fn_sym = ""
+global dyn str[] scope_arenas = []
+global dyn i32[] scope_arena_depths = []
+global dyn str[] top_ir = []
+global i32 g_script_top = 0
+global i32 ir_target = 0
+global i32 main_body_pos = -1
+
+global dyn str[] priv_members = []
+
+global dyn str[] fld_st = []
+
+global dyn str[] fld_nm = []
+
+global dyn str[] fld_ty = []
+
+global dyn i32[] fld_idx = []
+
+global dyn str[] fld_elem = []
+
+global dyn str[] evt_fields = []
+
+global str g_lv_st = ""
+
+global str g_lv_fn = ""
+
+global str g_lv_elem = ""
+
+global str g_dt_vp = ""
+
+global i32 g_dt_lazy = 1
+
+global str g_dt_ety = ""
+
+global dyn str[] cls_methods = []
+
+global i32 tmp_id = 0
+
+global i32 lbl_id = 0
+
+global str cur_ret_ty = "i32"
+
+global str cur_class = ""
+
+global dyn str[] brk_lbls = []
+
+global dyn str[] cnt_lbls = []
+
+global dyn i32[] loop_depths = []
+
+global i32 blk_term = 0
+
+global i32 if_suppr_also = 0
+
+global i32 cur_depth = 0
+
+global i32 try_depth = 0
+
+global i32 g_opt_lvl = 0
+
+global i32 g_emit_obj = 0
+
+global dyn str[] memo_fns = []
+
+# Строгий импорт: какие библиотеки прелюдии реально импортированы в файле
+# пользователя (любой `import`/`lazy import` без кавычек). Библиотека считается
+# доступной, если она явно импортирована, либо — для обратной совместимости —
+# если включён soft-режим (g_strict_import == 0).
+global dyn str[] g_imp_libs = []
+global i32 g_strict_import = 1
+global dyn str[] g_lib_names = []
+global dyn str[] g_lib_of = []
+global dyn str[] g_lib_texts = []
+global dyn i64[] g_lib_lens = []
+global dyn i64[] g_lib_need = []
+global dyn i64[] g_lib_stack = []
+global i32 g_lib_tried = 0
+global i32 g_lib_loaded = 0
+global i32 g_pl_ok = 0
+
+global dyn str[] g_lsp_pl_names = []
+global dyn str[] g_lsp_pl_sigs = []
+global i32 g_lsp_pl_ready = 0
+global i32 g_lsp_seq = 0
+global i32 g_lsp_last_diag_n = 0
+
+# Индекс std-модулей для LSP: файлы std/*.va, их модули и члены (pub).
+global dyn str[] g_lsp_f_ipath = []
+global dyn str[] g_lsp_f_fspath = []
+global dyn str[] g_lsp_mod_name = []
+global dyn str[] g_lsp_mod_ipath = []
+global dyn str[] g_lsp_mod_fspath = []
+global dyn i64[] g_lsp_mod_line = []
+global dyn i64[] g_lsp_mod_col = []
+global dyn str[] g_lsp_m_mod = []
+global dyn str[] g_lsp_m_name = []
+global dyn str[] g_lsp_m_sig = []
+global dyn i64[] g_lsp_m_kind = []
+global dyn i64[] g_lsp_m_pub = []
+global dyn i64[] g_lsp_m_line = []
+global dyn i64[] g_lsp_m_col = []
+global dyn str[] g_lsp_m_ipath = []
+global dyn str[] g_lsp_m_fspath = []
+global i32 g_lsp_md_ready = 0
+global dyn str[] g_lsp_imp_alias = []
+global dyn str[] g_lsp_imp_real = []
+# Текущий квалифицированный контекст (mod.member) у курсора.
+global str g_lsp_q_kind = ""
+global str g_lsp_q_mod = ""
+global str g_lsp_q_mem = ""
+global i64 g_lsp_q_ws = 0
+global i64 g_lsp_q_we = 0
+global i64 g_lsp_q_memcol = 0
+# Состояние сборщика импортов для диагностики LSP.
+global dyn str[] g_lsp_coll_seen = []
+global str g_lsp_coll_text = ""
+global str g_lsp_res_text = ""
+global str g_lsp_res_dir = ""
+global i64 g_lsp_res_depth = 0
+
+global str g_argv0 = ""
+
+global dyn str[] pp_names = []
+
+global dyn str[] pp_vals = []
+
+global i32 parse_errs = 0
+
+str find_del_ret(str nm) {
+    i32 i = 0
+    while (i < len(del_names)) {
+        if (del_names[i] == nm) { return del_rets[i] }
+        i++
+    }
+    return ""
+}
+
+i32 find_del_idx(str nm) {
+    i32 i = 0
+    while (i < len(del_names)) {
+        if (del_names[i] == nm) { return i }
+        i++
+    }
+    return -1
+}
+
+# Ключ сигнатуры "i32,str" в читаемый вид "i32, str".
+str del_key_pretty(str key) {
+    if (len(key) == 0) { return "" }
+    dyn str[] ps = str_split(key, ",")
+    str out = ""
+    i32 i = 0
+    while (i < len(ps)) {
+        if (i > 0) { out = out + ", " }
+        out = out + ps[i]
+        i++
+    }
+    return out
+}
+
+# VA325: сверить сигнатуру функции с делегатом.
+# marker — elem-метка переменной: "del:RET:NAME" у именованного делегата,
+# "del:RET" у лямбд (без имени — проверка неприменима, как и раньше).
+# fname — имя присваиваемой/вызываемой функции (без "@").
+# Проверка применяется только к именованным функциям с реестром параметров
+# (fn_p_*); лямбды и функции без реестра проходят как прежде.
+# Возвращает 1, если всё хорошо (или проверка неприменима), 0 — если ошибка
+# уже выведена через va_err.
+i32 check_del_fn_sig(str marker, str fname, str what, i32 show_got_ret) {
+    if (len(marker) < 5 || str_sub(marker, 0, 4) != "del:") { return 1 }
+    str dtail = str_sub(marker, 4, len(marker))
+    i32 dc = str_find(dtail, ":")
+    if (dc < 0) { return 1 }
+    str dnm = str_sub(dtail, dc + 1, len(dtail))
+    if (len(dnm) == 0) { return 1 }
+    i32 di = find_del_idx(dnm)
+    if (di < 0) { return 1 }
+    if (len(fname) > 4 && str_sub(fname, 0, 4) == "__la") { return 1 }
+    # Истинная сигнатура функции: у обычных функций — ovl-таблица (она
+    # заполняется один раз в 1-м проходе), т.к. плоский реестр fn_p_* копится
+    # из обоих проходов и fn_np_of для них завышен вдвое. Для функций вне ovl
+    # (extern, операторы, методы) — прямой реестр.
+    i32 p0 = -1
+    i32 np = 0
+    i32 onp = ovl_np_of(fname)
+    if (onp > 0) {
+        p0 = ovl_p0_of(fname)
+        np = onp
+    } else {
+        p0 = fn_p0_of(fname)
+        if (p0 < 0) { return 1 }
+        np = fn_np_of(fname)
+    }
+    dyn str[] gat = []
+    i32 gi = 0
+    while (gi < np) { push(gat, fn_p_ty[p0 + gi]); gi++ }
+    str msg = what + ": expected (" + del_key_pretty(del_keys[di]) + ") -> " + del_rets[di] + ", got (" + del_key_pretty(ovl_key(gat)) + ")"
+    if (show_got_ret == 1) { msg = msg + " -> " + find_fn_ret(fname) }
+    if (np != del_np[di]) {
+        va_err("VA325", msg)
+        return 0
+    }
+    dyn str[] pty = []
+    if (del_np[di] > 0) { pty = str_split(del_keys[di], ",") }
+    i32 j = 0
+    while (j < del_np[di]) {
+        if (ovl_arg_match(fn_p_ty[p0 + j], pty[j]) == 0) {
+            va_err("VA325", msg)
+            return 0
+        }
+        j++
+    }
+    # Тип возврата — часть сигнатуры: чужой ret ломает ABI так же,
+    # как чужие параметры.
+    if (find_fn_ret(fname) != del_rets[di]) {
+        va_err("VA325", msg)
+        return 0
+    }
+    return 1
+}
+
+# Разобрать заголовок атрибута (токены после "["): Ид (. Ид)* [ ( ... ) ].
+# Возвращает 1 и имя (части) в out_name, если стоим ровно на "]".
+i32 parse_attr_name(dyn str[] out_name) {
+    if (pk_kind(0) != 3) { return 0 }
+    push(out_name, pk_val(0))
+    tk_pos++
+    while (accept(".") == 1) {
+        if (pk_kind(0) != 3) { return 0 }
+        push(out_name, pk_val(0))
+        tk_pos++
+    }
+    if (accept("(") == 1) {
+        i32 pd = 1
+        while (pd > 0 && pk_kind(0) != 0) {
+            if (at("(") == 1) { pd++ }
+            if (at(")") == 1) { pd-- }
+            tk_pos++
+        }
+        if (pd != 0) { return 0 }
+    }
+    if (at("]") == 1) { return 1 }
+    return 0
+}
+
+# Пропустить блок атрибутов [...] с диагностикой: семантики у атрибутов нет,
+# поэтому синтаксически валидный — warning VA115, кривой — ошибка VA115.
+# Потребление токенов совпадает со старым немым skip: до первой "]" включительно.
+# diag=0 — тихий пропуск (1-й проход: атрибуты ещё раз встретятся во 2-м,
+# чтобы предупреждение было одно на атрибут), diag=1 — с диагностикой.
+void skip_attrs(i32 diag) {
+    while (at("[") == 1) {
+        tk_pos++
+        dyn str[] anm = []
+        i32 aok = parse_attr_name(anm)
+        if (pk_kind(0) == 0) {
+            if (diag == 1) { va_err("VA115", "malformed attribute: missing ]") }
+            return
+        }
+        if (aok == 1) {
+            str nm = ""
+            i32 qi = 0
+            while (qi < len(anm)) {
+                if (qi > 0) { nm = nm + "." }
+                nm = nm + anm[qi]
+                qi++
+            }
+            if (diag == 1) { va_warn("VA115", "attribute ignored: " + nm) }
+        } else {
+            if (diag == 1) { va_err("VA115", "malformed attribute") }
+        }
+        while (at("]") == 0 && pk_kind(0) != 0) { tk_pos++ }
+        accept("]")
+    }
+}
+
+i32 is_in_list(dyn str[] arr, str val) {
+    i32 i = 0
+    while (i < len(arr)) {
+        if (arr[i] == val) { return 1 }
+        i++
+    }
+    return 0
+}
+
+i32 is_raw_ptr_var(str name) {
+    if (len(name) == 0) { return 0 }
+    return is_in_list(raw_ptr_vars, name)
+}
+
+str find_union_field_ty(str un, str fnm) {
+    i32 i = 0
+    while (i < len(union_f_st)) {
+        if (union_f_st[i] == un && union_f_nm[i] == fnm) { return union_f_ty[i] }
+        i++
+    }
+    return "i32"
+}
+
+str clean_ty(str t) {
+    if (len(t) > 0 && t[0] == 37) { t = str_sub(t, 1, len(t)) }
+    if (len(t) > 0 && t[len(t) - 1] == 42) { t = str_sub(t, 0, len(t) - 1) }
+    return t
+}
+
+i32 find_const_idx(str nm) {
+    i32 i = len(const_names) - 1
+    while (i >= 0) {
+        if (const_names[i] == nm) { return i }
+        i--
+    }
+    return -1
+}
+
+i64 eval_const_prim() {
+    if (accept("(") == 1) {
+        i64 v = eval_const_add()
+        expect(")")
+        return v
+    }
+    if (accept("-") == 1) { return 0 - eval_const_prim() }
+    if (pk_kind(0) == 1) {
+        str vs = pk_val(0); tk_pos++
+        i64 r = 0; i64 i = 0
+        while (i < len(vs)) { r = r * 10 + (vs[i] - 48); i++ }
+        return r
+    }
+    if (pk_kind(0) == 3) {
+        i32 ci = find_const_idx(pk_val(0)); tk_pos++
+        if (ci >= 0) { return const_vals[ci] }
+    }
+    return 0
+}
+
+i64 eval_const_mul() {
+    i64 v = eval_const_prim()
+    while (at("*") == 1 || at("/") == 1 || at("%") == 1) {
+        str op = pk_val(0); tk_pos++
+        i64 r = eval_const_prim()
+        if (op == "*") { v = v * r }
+        elif (op == "/" && r != 0) { v = v / r }
+        elif (op == "%" && r != 0) { v = v % r }
+    }
+    return v
+}
+
+i64 eval_const_add() {
+    i64 v = eval_const_mul()
+    while (at("+") == 1 || at("-") == 1) {
+        str op = pk_val(0); tk_pos++
+        i64 r = eval_const_mul()
+        if (op == "+") { v = v + r } else { v = v - r }
+    }
+    return v
+}
+
+i32 is_iface(str name) {
+    i32 i = 0
+    while (i < len(iface_names)) {
+        if (iface_names[i] == name) { return 1 }
+        i++
+    }
+    return 0
+}
+
+# объявляет ли интерфейс метод с данным именем
+i32 iface_declares(str ifn, str m) {
+    i32 i = 0
+    while (i < len(iface_m_if)) {
+        if (iface_m_if[i] == ifn && iface_m_nm[i] == m) { return 1 }
+        i++
+    }
+    return 0
+}
+
+i32 find_fn_exists(str name) {
+    i32 i = 0
+    while (i < len(fn_names)) {
+        if (fn_names[i] == name) { return 1 }
+        i++
+    }
+    return 0
+}
+
+i32 va_line() {
+    i32 ln = 1
+    if (tk_pos >= 0 && tk_pos < len(tk_line)) { ln = tk_line[tk_pos] }
+    elif (tk_pos > 0 && tk_pos - 1 < len(tk_line)) { ln = tk_line[tk_pos - 1] }
+    if (ln < 1) { ln = 1 }
+    return ln
+}
+
+# Локация для диагностики: "файл:строка", а без имени файла — прежний
+# формат "line N" (драйверные коды без лексического потока).
+str va_loc(i32 ln) {
+    if (ln < 1) { ln = va_line() }
+    if (len(cur_src_file) > 0) { return cur_src_file + ":" + str_from_i64(ln) }
+    return "line " + str_from_i64(ln)
+}
+
+void va_err(str code, str msg) {
+    parse_errs++
+    print(code + ": " + msg + " at " + va_loc(0))
+}
+
+void va_err_ln(str code, str msg, i32 ln) {
+    parse_errs++
+    print(code + ": " + msg + " at " + va_loc(ln))
+}
+
+void va_err_no_line(str code, str msg) {
+    parse_errs++
+    print(code + ": " + msg)
+}
+
+# Предупреждение с явной локацией (когда к моменту печати парсер уже
+# ушёл с интересующей строки, как у Thread в 03_expr).
+
+# Предупреждения: не растят parse_errs, считаются и выводятся сводкой
+# "N warning(s)" в конце compile_file.
+global i32 warn_count = 0
+
+void va_warn(str code, str msg) {
+    warn_count++
+    print("warning " + code + ": " + msg + " at " + va_loc(0))
+}
+
+void va_warn_ln(str code, str msg, i32 ln) {
+    warn_count++
+    print("warning " + code + ": " + msg + " at " + va_loc(ln))
+}
+
+i32 va_is_ptr_like(str t) {
+    if (t == "ptr") { return 1 }
+    if (len(t) > 0 && t[len(t) - 1] == 42) { return 1 }
+    if (len(t) > 0 && t[0] == 37) { return 1 }
+    return 0
+}
+
+i32 va_is_num_like(str t) {
+    if (t == "i1" || t == "i8" || t == "i16" || t == "i24" || t == "i32" || t == "i48" || t == "i64" || t == "i96" || t == "i128") { return 1 }
+    if (t == "float" || t == "double") { return 1 }
+    return 0
+}
+
+i32 va_is_str_ty(str t) {
+    if (t == "i8*") { return 1 }
+    return 0
+}
+
+str agg_trim(str s) {
+    i32 a = 0
+    while (a < len(s) && s[a] == 32) { a++ }
+    i32 b = len(s)
+    while (b > a && s[b - 1] == 32) { b-- }
+    return str_sub(s, a, b)
+}
+
+# Элементы анонимного кортежа "{ T1, T2, ... }" с учётом вложенных скобок.
+dyn str[] agg_elem_tys(str t) {
+    dyn str[] out = []
+    if (len(t) < 2 || t[0] != 123 || t[len(t) - 1] != 125) { return out }
+    str inner = str_sub(t, 1, len(t) - 1)
+    i32 depth = 0
+    i32 start = 0
+    i32 i = 0
+    while (i < len(inner)) {
+        i32 c = inner[i]
+        if (c == 123 || c == 91 || c == 40) { depth++ }
+        elif (c == 125 || c == 93 || c == 41) { depth-- }
+        elif (c == 44 && depth == 0) {
+            push(out, agg_trim(str_sub(inner, start, i)))
+            start = i + 1
+        }
+        i++
+    }
+    str last = agg_trim(str_sub(inner, start, len(inner)))
+    if (len(last) > 0) { push(out, last) }
+    return out
+}
+
+i32 va_compat_ty(str from_ty, str to_ty, str val) {
+    if (len(from_ty) == 0 || len(to_ty) == 0) { return 1 }
+    if (from_ty == "void") { return 0 }
+    if (from_ty == to_ty) { return 1 }
+    if (len(from_ty) > 1 && from_ty[0] == 123 && from_ty[len(from_ty) - 1] == 125 && len(to_ty) > 1 && to_ty[0] == 123 && to_ty[len(to_ty) - 1] == 125) {
+        dyn str[] fes = agg_elem_tys(from_ty)
+        dyn str[] tes = agg_elem_tys(to_ty)
+        if (len(fes) != len(tes)) { return 0 }
+        i32 ai = 0
+        while (ai < len(fes)) {
+            if (va_compat_ty(fes[ai], tes[ai], "%agg") == 0) { return 0 }
+            ai++
+        }
+        return 1
+    }
+    if (len(val) > 0 && val[0] == 123) { return 1 }
+    if (val == "0" || val == "null" || val == "zeroinitializer") {
+        if (va_is_ptr_like(to_ty) == 1 || va_is_num_like(to_ty) == 1) { return 1 }
+        if (to_ty == "%__Dyn") { return 1 }
+        return 1
+    }
+    if (len(to_ty) > 8 && str_sub(to_ty, 0, 6) == "{ i1, " && to_ty[len(to_ty) - 2] == 32 && to_ty[len(to_ty) - 1] == 125) {
+        str va_inner = str_sub(to_ty, 6, len(to_ty) - 2)
+        return va_compat_ty(from_ty, va_inner, val)
+    }
+    if (from_ty == "%__Dyn" || to_ty == "%__Dyn") { return 1 }
+    if (va_is_num_like(from_ty) == 1 && va_is_num_like(to_ty) == 1) { return 1 }
+    if (va_is_ptr_like(from_ty) == 1 && va_is_ptr_like(to_ty) == 1) { return 1 }
+    if (len(from_ty) > 0 && from_ty[0] == 123 && len(to_ty) > 0 && to_ty[0] == 123) { return 1 }
+    if (find_fn_exists("__conv_" + clean_ty(from_ty) + "_to_" + clean_ty(to_ty)) == 1) { return 1 }
+    if (from_ty == "%__Bi*" && va_is_num_like(to_ty) == 1) { return 1 }
+    if (to_ty == "%__Bi*" && va_is_num_like(from_ty) == 1) { return 1 }
+    if (from_ty == "%Dec*" && va_is_num_like(to_ty) == 1) { return 1 }
+    if (to_ty == "%Dec*" && va_is_num_like(from_ty) == 1) { return 1 }
+    return 0
+}
+
+str op_tag(str op) {
+    if (op == "+") { return "add" }
+    if (op == "-") { return "sub" }
+    if (op == "*") { return "mul" }
+    if (op == "/") { return "div" }
+    if (op == "%") { return "mod" }
+    if (op == "==") { return "eq" }
+    if (op == "!=") { return "ne" }
+    if (op == "<") { return "lt" }
+    if (op == ">") { return "gt" }
+    if (op == "<=") { return "le" }
+    if (op == ">=") { return "ge" }
+    return "op"
+}
+
+i32 is_priv_member(str cname, str mname) {
+    str key = cname + "__" + mname
+    i32 i = 0
+    while (i < len(priv_members)) {
+        if (priv_members[i] == key) { return 1 }
+        i++
+    }
+    return 0
+}
+
+str fresh_tmp() {
+    tmp_id++
+    return "t" + str_from_i64(tmp_id)
+}
+
+str fresh_lbl(str p) {
+    lbl_id++
+    return p + str_from_i64(lbl_id)
+}
+
+void emit(str s) {
+    if (ir_target == 1) {
+        push(top_ir, s)
+    } elif (in_gen_inst == 1) {
+        push(gen_ir, s)
+    } else {
+        push(ir, s)
+    }
+}
+
+str ch_to_str(i8 c) {
+    i8* p = mall(i8, 2)
+    p[0] = c
+    p[1] = 0
+    return p
+}
+
+str hex_byte(i8 c) {
+    i32 v = c
+    if (v < 0) { v += 256 }
+    str digits = "0123456789ABCDEF"
+    i32 hi = v / 16
+    i32 lo = v % 16
+    return "\\" + ch_to_str(digits[hi]) + ch_to_str(digits[lo])
+}
+
+str llvm_escape(str s) {
+    i64 n = len(s)
+    i8* buf = mall(i8, n * 3 + 4)
+    i64 out_i = 0
+    i64 i = 0
+    while (i < n) {
+        i8 c = s[i]
+        i32 code = c
+        if (code >= 32 && code < 127 && code != 34 && code != 92) {
+            buf[out_i] = c
+            out_i++
+        } else {
+            str hx = hex_byte(c)
+            buf[out_i] = hx[0]
+            buf[out_i + 1] = hx[1]
+            buf[out_i + 2] = hx[2]
+            out_i += 3
+        }
+        i++
+    }
+    buf[out_i] = 0
+    return buf
+}
+
+i32 is_space(i8 c) {
+    if (c == 32 || c == 9 || c == 13 || c == 10) { return 1 }
+    return 0
+}
+
+i32 is_digit(i8 c) {
+    if (c >= 48 && c <= 57) { return 1 }
+    return 0
+}
+
+i32 is_alpha(i8 c) {
+    if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95) { return 1 }
+    return 0
+}
+
+i32 is_alnum(i8 c) {
+    if (is_alpha(c) == 1 || is_digit(c) == 1) { return 1 }
+    return 0
+}
+
+i32 pp_find(str nm) {
+    i32 i = len(pp_names) - 1
+    while (i >= 0) {
+        if (pp_names[i] == nm) { return i }
+        i--
+    }
+    return -1
+}
+
+i64 str_from_i64_to_num(str v) {
+    i64 r = 0
+    i64 i = 0
+    while (i < len(v)) { r = r * 10 + (v[i] - 48); i++ }
+    return r
+}
+
+str get_base(str path) {
+    i64 i = len(path) - 1
+    i64 slash = -1
+    i64 dot = len(path)
+    while (i >= 0) {
+        if (path[i] == 47 && slash < 0) { slash = i }
+        if (path[i] == 46 && dot == len(path) && slash < 0) { dot = i }
+        i--
+    }
+    return str_sub(path, slash + 1, dot)
+}
+
+# Имя файла с расширением (последний сегмент пути) — для диагностики
+# вида "lab.lang:12"; get_base отбрасывает расширение.
+str file_name_of(str path) {
+    i64 i = len(path) - 1
+    while (i >= 0) {
+        if (path[i] == 47) { return str_sub(path, i + 1, len(path)) }
+        i--
+    }
+    return path
+}
+
+str get_dir(str path) {
+    i64 i = len(path) - 1
+    while (i >= 0) {
+        if (path[i] == 47) { return str_sub(path, 0, i + 1) }
+        i--
+    }
+    return ""
+}
+
+i32 str_ends(str s, str suf) {
+    i64 ls = len(s)
+    i64 lf = len(suf)
+    if (ls < lf) { return 0 }
+    if (str_sub(s, ls - lf, ls) == suf) { return 1 }
+    return 0
+}
+
+str read_rt(str name) {
+    str r = file_read(name)
+    if (len(r) > 0) { return r }
+    r = file_read("runtime/" + name)
+    if (len(r) > 0) { return r }
+    str bdir = get_dir(g_argv0)
+    if (len(bdir) > 0) {
+        r = file_read(bdir + name)
+        if (len(r) > 0) { return r }
+        r = file_read(bdir + "runtime/" + name)
+        if (len(r) > 0) { return r }
+        r = file_read(bdir + "share/vira/" + name)
+        if (len(r) > 0) { return r }
+    }
+    r = file_read("/usr/local/share/vira/" + name)
+    if (len(r) > 0) { return r }
+    return file_read("/usr/local/share/ct/" + name)
+}
+
+str str_hash64_hex(str s) {
+    i64 h = -3750763034362895579
+    i64 i = 0
+    i64 n = len(s)
+    # Сырой i8* вместо s[i]: индекс строки платит strlen на каждый байт
+    # (квадратично на длинных текстах). Значения байтов те же.
+    i8* p = s
+    while (i < n) {
+        h = h ^ p[i]
+        h = h * 1099511628211
+        i++
+    }
+    if (h < 0) { h = -h }
+    return str_from_i64(h)
+}
+
+i64 hash64_more(i64 h, str s) {
+    i64 i = 0
+    i64 n = len(s)
+    # Сырой i8* вместо s[i]: индекс строки платит strlen на каждый байт
+    # (квадратично на длинных текстах). Значения байтов те же.
+    i8* p = s
+    while (i < n) {
+        h = h ^ p[i]
+        h = h * 1099511628211
+        i++
+    }
+    return h
+}
+
+str hash64_finish(i64 h) {
+    if (h < 0) { h = -h }
+    return str_from_i64(h)
+}
+
+# === Перегрузка функций по типам аргументов ===
+
+str ovl_key(dyn str[] atys) {
+    str k = ""
+    i32 i = 0
+    while (i < len(atys)) {
+        if (i > 0) { k = k + "," }
+        k = k + atys[i]
+        i++
+    }
+    return k
+}
+
+i32 ovl_find(str base, str key) {
+    i32 i = 0
+    while (i < len(ovl_base)) {
+        if (ovl_base[i] == base && ovl_args[i] == key) { return i }
+        i++
+    }
+    return -1
+}
+
+i32 ovl_count(str base) {
+    i32 n = 0
+    i32 i = 0
+    while (i < len(ovl_base)) {
+        if (ovl_base[i] == base) { n++ }
+        i++
+    }
+    return n
+}
+
+i32 ovl_reg(str base, str sym, str rt, str key, i32 p0, i32 np) {
+    if (ovl_find(base, key) >= 0) { return 0 }
+    push(ovl_base, base); push(ovl_sym, sym); push(ovl_ret, rt); push(ovl_args, key)
+    push(ovl_p0, p0); push(ovl_np, np)
+    return 1
+}
+
+i32 ovl_p0_of(str sym) {
+    i32 i = 0
+    while (i < len(ovl_sym)) {
+        if (ovl_sym[i] == sym) { return ovl_p0[i] }
+        i++
+    }
+    return 0
+}
+
+i32 ovl_np_of(str sym) {
+    i32 i = 0
+    while (i < len(ovl_sym)) {
+        if (ovl_sym[i] == sym) { return ovl_np[i] }
+        i++
+    }
+    return 0
+}
+
+# прямой поиск в fn_p_* (класс-методы не регистрируются в ovl-таблице)
+i32 fn_p0_of(str sym) {
+    i32 i = 0
+    while (i < len(fn_p_fn)) {
+        if (fn_p_fn[i] == sym) { return i }
+        i++
+    }
+    return -1
+}
+
+i32 fn_np_of(str sym) {
+    i32 p0 = fn_p0_of(sym)
+    if (p0 < 0) { return 0 }
+    i32 n = 0
+    while (p0 + n < len(fn_p_fn) && fn_p_fn[p0 + n] == sym) { n++ }
+    return n
+}
+
+# VA412: main с параметрами недопустим, кроме канонической C-сигнатуры
+# main(i32 argc, str* argv) — её использует сам компилятор и инструменты.
+i32 main_sig_bad() {
+    if (find_fn_exists("main") == 0) { return 0 }
+    i32 p0 = fn_p0_of("main")
+    if (p0 < 0) { return 0 }
+    i32 np = fn_np_of("main")
+    if (np == 0) { return 0 }
+    if (np == 2 && fn_p_ty[p0] == "i32" && (fn_p_ty[p0 + 1] == "i8**" || fn_p_ty[p0 + 1] == "i8*" || fn_p_ty[p0 + 1] == "ptr")) { return 0 }
+    return 1
+}
+
+i32 ovl_arg_match(str from, str to) {
+    if (from == to) { return 2 }
+    if (len(from) == 0 || len(to) == 0) { return 0 }
+    if (find_fn_exists("__conv_" + clean_ty(from) + "_to_" + clean_ty(to)) == 1) { return 1 }
+    return 0
+}
+
+str ovl_resolve(str base, dyn str[] atys) {
+    i32 n = ovl_count(base)
+    if (n <= 1) { return base }
+    str key = ovl_key(atys)
+    i32 e = ovl_find(base, key)
+    if (e >= 0) { return ovl_sym[e] }
+    i32 best = -1
+    i32 bestsc = 0
+    i32 i = 0
+    while (i < len(ovl_base)) {
+        if (ovl_base[i] == base) {
+            dyn str[] p = str_split(ovl_args[i], ",")
+            if (len(p) == len(atys)) {
+                i32 sc = 0
+                i32 ok = 1
+                i32 j = 0
+                while (j < len(atys)) {
+                    i32 m = ovl_arg_match(atys[j], p[j])
+                    if (m == 0) { ok = 0 }
+                    sc = sc + m
+                    j++
+                }
+                if (ok == 1 && sc > bestsc) { bestsc = sc; best = i }
+            }
+        }
+        i++
+    }
+    if (best >= 0) { return ovl_sym[best] }
+    return base
+}
+
+str ovl_ret_of(str sym) {
+    i32 i = 0
+    while (i < len(ovl_sym)) {
+        if (ovl_sym[i] == sym) { return ovl_ret[i] }
+        i++
+    }
+    return find_fn_ret(sym)
+}
+
+void ovl_register(str base, str rt, i32 is_uns, i32 np, str elem) {
+    dyn str[] atys = []
+    i32 ai = len(fn_p_fn) - 1
+    i32 stop = len(fn_p_fn) - np
+    while (ai >= stop) {
+        push(atys, fn_p_ty[ai])
+        ai--
+    }
+    dyn str[] r_atys = []
+    i32 aj = len(atys) - 1
+    while (aj >= 0) {
+        push(r_atys, atys[aj])
+        aj--
+    }
+    str key = ovl_key(r_atys)
+    if (ovl_find(base, key) >= 0) { va_err("VA209", "duplicate function " + base + "(" + key + ")") }
+    if (ovl_find(base, key) < 0) {
+        i32 cnt = ovl_count(base)
+        str sym = base
+        if (cnt > 0) { sym = base + "__ovl" + str_from_i64(cnt) }
+        ovl_reg(base, sym, rt, key, stop, np)
+        if (sym != base) {
+            push(fn_names, sym); push(fn_elems, elem)
+            push(fn_rets, rt)
+            if (is_uns == 1) { push(uns_fns, sym) }
+        }
+    }
+}

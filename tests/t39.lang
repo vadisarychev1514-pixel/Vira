@@ -1,0 +1,9 @@
+# Тест sizeof
+
+int main() {
+    i64 s4 = sizeof(i32)
+    i64 s8 = sizeof(i64)
+    print(s4, s8)
+    if (s4 != 4 || s8 != 8) { return 1 }
+    return 0
+}

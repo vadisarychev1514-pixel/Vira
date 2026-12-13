@@ -1,0 +1,16 @@
+record Point(i32 X, i32 Y) {
+    i32 Z { get; init; }
+    i32 W { get; set; }
+}
+int main() {
+    Point p = new Point(10, 20)
+    print(p.X, p.Y, p.Z, p.W)
+    p.W = 99
+    print(p.W)
+    Point q = new Point(10, 20)
+    print(p == q)
+    Point r = new Point(10, 20)
+    r.W = 99
+    print(p == r)
+    return 0
+}

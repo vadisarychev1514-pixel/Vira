@@ -1,0 +1,71 @@
+# std-модули как отдельные import: все 19 сгенерированных модулей
+# (tools/gen_std_modules.py из runtime/prelude/*.lang) подключаются и
+# вызываются квалифицированно mod.fn(...). Отработанные значения — в .expected.
+
+import "std/arr_i64.va";
+import "std/arr_i32.va";
+import "std/strarr.va";
+import "std/mat.va";
+import "std/graph.va";
+import "std/frac.va";
+import "std/icplx.va";
+import "std/polynomial.va";
+import "std/prob.va";
+import "std/stats.va";
+import "std/utf8.va";
+import "std/bytes.va";
+import "std/iset.va";
+import "std/geom.va";
+import "std/date.va";
+import "std/strlib.va";
+import "std/floatlib.va";
+import "std/set.va";
+import "std/scalar.va";
+
+int main() {
+    dyn i64[] a = [1, 2, 3, 4]
+    print(arr_i64.i64arr_sum(a))
+    print(arr_i64.i64arr_max(a))
+    dyn i32[] b = [1, 2, 3]
+    print(arr_i32.i32arr_sum(b))
+    dyn str[] sa = ["a", "bbb", "cc"]
+    print(strarr.strarr_index_of_maxlen(sa))
+    dyn i64[] m1 = [1, 2, 3, 4]
+    dyn i64[] m2 = [10, 20, 30, 40]
+    print(mat.mat_add_i64(m1, m2))
+    dyn i64[] adj = [0, 1, 0, 1, 0, 1, 0, 1, 0]
+    print(graph.graph_bfs_distances_i64(adj, 3, 0))
+    dyn i64[] f1 = frac.frac_make_i64(1, 2)
+    dyn i64[] f2 = frac.frac_make_i64(1, 3)
+    print(frac.frac_add_i64(f1, f2))
+    dyn i64[] c1 = [1, 2]
+    dyn i64[] c2 = [3, 4]
+    print(icplx.icplx_add_i64(c1, c2))
+    print(icplx.icplx_mul_i64(c1, c2))
+    dyn i64[] pc = [1, 2, 3]
+    print(polynomial.polynomial_eval_i64(pc, 2))
+    print(prob.prob_binomial_expected_x1000_i64(10, 1, 2))
+    print(stats.stats_mean_trunc_i64(a))
+    print(utf8.utf8_bytes_len_cp_i64(65))
+    print(utf8.utf8_bytes_len_cp_i64(1040))
+    dyn i64[] bs = [1, 2, 3]
+    print(bytes.bytes_sum_i64(bs))
+    dyn i64[] hx = [255, 16]
+    print(bytes.bytes_to_hex_str_i64(hx))
+    dyn i64[] is1 = [1, 3, 5]
+    print(iset.iset_contains_i64(is1, 3))
+    print(geom.rect_area_i64(3, 4))
+    print(date.is_leap_year(2024))
+    print(date.days_in_month(2023, 2))
+    print(strlib.str_contains("hello", "ell"))
+    print(strlib.str_count_occ("aaa", "a"))
+    print(floatlib.f_is_nan(0.0))
+    print(set.set_bit_i64(0, 3))
+    dyn i64[] s1 = [1, 3]
+    dyn i64[] ss = set.set_from_i64(s1)
+    print(set.set_contains_i64(ss, 3))
+    print(scalar.num_is_prime(17))
+    print(scalar.prime_pi(10))
+    print(scalar.nth_prime(5))
+    return 0
+}

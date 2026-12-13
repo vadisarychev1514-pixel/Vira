@@ -1,0 +1,6 @@
+i32 main() {
+    volatile i32 flag = 1
+    flag = 2
+    print(flag)
+    return 0
+}

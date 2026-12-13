@@ -1,0 +1,26 @@
+# 04: fixed-массивы, dyn-массивы, foreach, push/pop, len
+
+int main() {
+    fix i32[4] f = [5, 9, 2, 7]
+    i32 fsum = 0
+    for v in f {
+        fsum += v
+    }
+    print(len(f), fsum, f[2])
+
+    dyn i32[] d = [3, 1, 4]
+    push(d, 1)
+    push(d, 5)
+    i32 dsum = 0
+    for v in d {
+        dsum += v
+    }
+    print(len(d), dsum)
+    print(pop(d))
+    print(len(d))
+
+    if (fsum != 23) { return 1 }
+    if (dsum != 14) { return 2 }
+    if (len(d) != 4) { return 3 }
+    return 0
+}

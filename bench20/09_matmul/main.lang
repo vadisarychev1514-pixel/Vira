@@ -1,0 +1,30 @@
+int main() {
+    i32 n = 256
+    i32 nn = n * n
+    i32* A = mall(i32, nn)
+    i32* B = mall(i32, nn)
+    i32* C = mall(i32, nn)
+    i32 i = 0
+    while (i < nn) {
+        A[i] = (13 + 7 * i) % 100
+        B[i] = (3 + 11 * i) % 100
+        C[i] = 0
+        i++
+    }
+    i32 x = 0
+    while (x < n) {
+        i32 k = 0
+        while (k < n) {
+            i32 aik = A[x * n + k]
+            i32 y = 0
+            while (y < n) {
+                C[x * n + y] += aik * B[k * n + y]
+                y++
+            }
+            k++
+        }
+        x++
+    }
+    print(C[128 * 256])
+    return 0
+}

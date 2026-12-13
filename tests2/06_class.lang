@@ -1,0 +1,38 @@
+# 06: классы — конструктор, методы, static-счётчик и static-метод
+
+class Rect2 {
+    static i32 made = 0
+    i32 w
+    i32 h
+
+    Rect2(i32 aw, i32 ah) {
+        w = aw
+        h = ah
+        made += 1
+    }
+
+    i32 area() {
+        return w * h
+    }
+
+    i32 perimeter() {
+        return 2 * (w + h)
+    }
+
+    static i32 get_made() {
+        return made
+    }
+}
+
+int main() {
+    Rect2 a = Rect2(6, 7)
+    Rect2 b = new Rect2(3, 4)
+    print(a.area(), a.perimeter())
+    print(b.area(), b.perimeter())
+    print(Rect2.made, Rect2.get_made())
+    if (a.area() != 42) { return 1 }
+    if (a.perimeter() != 26) { return 2 }
+    if (b.perimeter() != 14) { return 3 }
+    if (Rect2.made != 2) { return 4 }
+    return 0
+}

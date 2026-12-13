@@ -1,0 +1,24 @@
+i1 is_big(i64 x) { return x > 15 }
+int main() {
+    dyn i32[] a = [10, 20, 30, 5]
+    dyn i64[] b = [1, 2, 3]
+    print(arr_join(a, ","))
+    print(arr_join(b, ";"))
+    print(a.count(is_big))
+    print(a.sum(is_big))
+    print(a.count(x => x > 15))
+    print(a.sum(x => x > 15))
+    print(a.count())
+    print(a.sum())
+    list xs = [1, 2, 3, 4]
+    print(xs.count(x => x % 2 == 0))
+    print(xs.sum(x => x % 2 == 0))
+    print(str_at("hello", 1))
+    print(str_at("hello", 0))
+    print("hello"[1])
+    u64 m = 18446744073709551615
+    print(m >>> 60)
+    print(i64(2.5))
+    print(i32(7.9))
+    return 0
+}

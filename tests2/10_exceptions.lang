@@ -1,0 +1,35 @@
+# 10: try/catch/throw — i32, str, вложенный переброс
+
+void check_value(i32 x) {
+    if (x < 0) {
+        throw -7
+    }
+    if (x == 0) {
+        throw "zero!"
+    }
+}
+
+int main() {
+    i32 caught = 0
+    try {
+        check_value(-3)
+        print("unreachable")
+    } catch (i32 e) {
+        caught = e
+        print("caught int", e)
+    }
+
+    try {
+        try {
+            check_value(0)
+        } catch (str m) {
+            print("caught str", m)
+            throw 55
+        }
+    } catch (i32 outer) {
+        print("outer", outer)
+    }
+
+    if (caught != -7) { return 1 }
+    return 0
+}

@@ -1,0 +1,27 @@
+str classify(object x) {
+    return match (x) {
+        i32 n when n > 10 => "big",
+        i32 n when n > 0 => "pos",
+        i32 n => "nonpos",
+        str s => s,
+        _ => "other"
+    }
+}
+
+i32 main() {
+    object a = 15
+    object b = 5
+    object c = -2
+    object d = "vira"
+    print(classify(a))
+    print(classify(b))
+    print(classify(c))
+    print(classify(d))
+
+    i32? q1 = null
+    i32? q2 = 42
+    str r1 = match (q1) { null => "none", i32 v => "some", _ => "?" }
+    str r2 = match (q2) { null => "none", i32 v when v > 40 => "big40", _ => "other" }
+    print(r1, r2)
+    return 0
+}

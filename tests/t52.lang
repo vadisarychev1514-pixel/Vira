@@ -1,0 +1,22 @@
+class Celsius {
+    i32 deg
+    Celsius(i32 d) {
+        this.deg = d
+    }
+}
+
+implicit operator Celsius(i32 d) {
+    return new Celsius(d)
+}
+
+explicit operator i32(Celsius c) {
+    return c.deg
+}
+
+i32 main() {
+    Celsius c = 25
+    print(c.deg)
+    i32 d = i32(c)
+    print(d)
+    return 0
+}

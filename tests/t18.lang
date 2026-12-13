@@ -1,0 +1,28 @@
+# Тест async/await и yield итераторов
+
+list gen_evens(i32 n) {
+    for i in range(n) {
+        yield i * 2
+    }
+}
+
+async i64 compute(i64 a, i64 b) {
+    return a * b + 7
+}
+
+int main() {
+    list evs = gen_evens(5)
+    i64 sum = 0
+    for x in evs {
+        sum += x
+    }
+
+    ptr t1 = compute(6, 7)
+    ptr t2 = compute(10, 20)
+    i64 r1 = await t1
+    i64 r2 = await t2
+
+    print(sum, r1, r2)
+    if (sum != 20 || r1 != 49 || r2 != 207) { return 1 }
+    return 0
+}

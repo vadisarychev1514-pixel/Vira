@@ -1,0 +1,36 @@
+import graph;
+import mat;
+int main() {
+    dyn i64[] m = [1, 2, 3, 4, 5, 6]
+    dyn i64[] v3 = [1, 1, 1]
+    print(mat_transpose_i64(m, 2, 3), mat_add_i64(m, m), mat_scale_i64(m, 3))
+    print(mat_mul_vec_i64(m, 2, 3, v3), mat_row_sum_i64(m, 2, 3, 1), mat_col_sum_i64(m, 2, 3, 1))
+    dyn i64[] s3 = [1, 2, 3, 2, 5, 6, 3, 6, 9]
+    print(mat_is_symmetric_i64(s3, 3), mat_diag_sum_i64(s3, 3), mat_trace_i64(s3, 3))
+    print(mat_upper_triangular_sum_i64(s3, 3), mat_lower_triangular_sum_i64(s3, 3))
+    print(mat_identity_i64(3), mat_zero_i64(2, 3))
+    dyn i64[] nine = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    print(mat_rotate_cw_i64(nine, 3), mat_spiral_order_i64(nine, 3, 3))
+    dyn i64[] m24 = [1, 2, 3, 4, 5, 6, 7, 8]
+    print(mat_flip_h_i64(m, 2, 3), mat_flip_v_i64(m, 2, 3), mat_spiral_order_i64(m24, 2, 4))
+    dyn i64[] ma = [1, 2, 3, 4]
+    dyn i64[] mb = [5, 6, 7, 8]
+    print(mat_mul_i64(ma, mb, 2), mat_det2_i64(ma))
+    dyn i64[] d3 = [2, 0, 0, 0, 3, 0, 0, 0, 4]
+    print(mat_det3_i64(d3), mat_det3_i64(nine))
+    dyn i64[] p4 = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
+    print(graph_bfs_distances_i64(p4, 4, 0), graph_bfs_order_i64(p4, 4, 0), graph_dfs_order_i64(p4, 4, 0))
+    print(graph_shortest_path_len_i64(p4, 4, 0, 3), graph_count_components_i64(p4, 4), graph_is_connected_i64(p4, 4))
+    print(graph_edge_count_i64(p4, 4), graph_out_degrees_i64(p4, 4), graph_in_degrees_i64(p4, 4))
+    dyn i64[] dag = [0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0]
+    print(graph_topo_order_i64(dag, 4), graph_has_cycle_directed_i64(dag, 4))
+    dyn i64[] cyc = [0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0]
+    print(graph_has_cycle_directed_i64(cyc, 4))
+    dyn i64[] tri = [0, 1, 1, 1, 0, 1, 1, 1, 0]
+    print(graph_is_bipartite_i64(p4, 4), graph_is_bipartite_i64(tri, 3))
+    print(graph_diameter_i64(p4, 4), graph_reachable_pairs_i64(p4, 4))
+    print(graph_is_tree_i64(p4, 4), graph_has_cycle_undirected_i64(p4, 4))
+    dyn i64[] ring4 = [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0]
+    print(graph_is_tree_i64(ring4, 4), graph_has_cycle_undirected_i64(ring4, 4), graph_diameter_i64(ring4, 4))
+    return 0
+}

@@ -1,0 +1,25 @@
+# Самодостаточный сетевой self-test Vira: epoll + неблокирующий accept
+
+int main() {
+    i32 fd = tcp_listen(0)
+    if (fd < 0) { return 1 }
+
+    i32 nb = net_set_nonblock(fd)
+    if (nb < 0) { return 2 }
+
+    i32 ep = epoll_create()
+    if (ep < 0) { return 3 }
+
+    i32 r = epoll_add(ep, fd, 1)
+    if (r != 0) { return 4 }
+
+    fix i32[4] fds = [0, 0, 0, 0]
+    i32 n = epoll_wait(ep, fds, 4, 0)
+    if (n != 0) { return 5 }
+
+    i32 c = tcp_accept(fd)
+    if (c >= 0) { return 6 }
+
+    print("net selftest ok")
+    return 0
+}

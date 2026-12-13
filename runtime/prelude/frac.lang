@@ -1,0 +1,62 @@
+# Библиотека прелюдии Vira: frac (6 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+#@@fn frac_make_i64
+dyn i64[] frac_make_i64(i64 n, i64 d) {
+        dyn i64[] out
+        if (d == 0) { return out }
+        if (n == 0) { push(out, 0); push(out, 1); return out }
+        i64 g = gcd2_i64(n, d)
+        n = n / g
+        d = d / g
+        if (d < 0) { n = 0 - n; d = 0 - d }
+        push(out, n)
+        push(out, d)
+        return out
+    
+}
+
+#@@fn frac_add_i64
+dyn i64[] frac_add_i64(dyn i64[] a, dyn i64[] b) {
+        dyn i64[] out
+        if (len(a) < 2 || len(b) < 2) { return out }
+        return frac_make_i64(a[0] * b[1] + b[0] * a[1], a[1] * b[1])
+    
+}
+
+#@@fn frac_sub_i64
+dyn i64[] frac_sub_i64(dyn i64[] a, dyn i64[] b) {
+        dyn i64[] out
+        if (len(a) < 2 || len(b) < 2) { return out }
+        return frac_make_i64(a[0] * b[1] - b[0] * a[1], a[1] * b[1])
+    
+}
+
+#@@fn frac_mul_i64
+dyn i64[] frac_mul_i64(dyn i64[] a, dyn i64[] b) {
+        dyn i64[] out
+        if (len(a) < 2 || len(b) < 2) { return out }
+        return frac_make_i64(a[0] * b[0], a[1] * b[1])
+    
+}
+
+#@@fn frac_div_i64
+dyn i64[] frac_div_i64(dyn i64[] a, dyn i64[] b) {
+        dyn i64[] out
+        if (len(a) < 2 || len(b) < 2) { return out }
+        if (b[0] == 0) { return out }
+        return frac_make_i64(a[0] * b[1], a[1] * b[0])
+    
+}
+
+#@@fn frac_cmp_i64
+i64 frac_cmp_i64(dyn i64[] a, dyn i64[] b) {
+        if (len(a) < 2 || len(b) < 2) { return 0 }
+        i64 left = a[0] * b[1]
+        i64 right = b[0] * a[1]
+        if (left < right) { return -1 }
+        if (left > right) { return 1 }
+        return 0
+    
+}
+

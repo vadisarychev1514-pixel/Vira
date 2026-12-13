@@ -1,0 +1,59 @@
+# 24: алгоритмы — сортировка пузырьком, бинарный поиск, Фибоначчи с мемоизацией
+
+int fib_memo(i64 n, i64* memo) {
+    if (n < 2) {
+        return i32(n)
+    }
+    if (memo[n] >= 0) {
+        return i32(memo[n])
+    }
+    i64 v = i64(fib_memo(n - 1, memo)) + i64(fib_memo(n - 2, memo))
+    memo[n] = v
+    return i32(v)
+}
+
+int main() {
+    dyn i32[] a = [98, 23, 7, 65, 1, 42, 500]
+    i32 n = len(a)
+    for i in range(n) {
+        for j in range(n - 1 - i) {
+            if (a[j] > a[j + 1]) {
+                i32 t = a[j]
+                a[j] = a[j + 1]
+                a[j + 1] = t
+            }
+        }
+    }
+    print(a[0], a[3], a[6])
+
+    i32 lo = 0
+    i32 hi = n - 1
+    i32 found = -1
+    while (lo <= hi) {
+        i32 mid = (lo + hi) / 2
+        if (a[mid] == 65) {
+            found = mid
+            break
+        } elif (a[mid] < 65) {
+            lo = mid + 1
+        } else {
+            hi = mid - 1
+        }
+    }
+    print(found)
+
+    heap i64* memo = mall(i64, 64)
+    for i in range(64) {
+        memo[i] = -1
+    }
+    memo[0] = 0
+    memo[1] = 1
+    i32 f = fib_memo(30, memo)
+    print(f)
+    clear(memo)
+
+    if (a[0] != 1) { return 1 }
+    if (found != 4) { return 2 }
+    if (f != 832040) { return 3 }
+    return 0
+}

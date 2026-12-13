@@ -1,0 +1,347 @@
+# std/iset.va — модуль iset (import "std/iset.va"), сгенерирован из
+# runtime/prelude/iset.lang скриптом tools/gen_std_modules.py.
+# Не править вручную: правки вносить в прелюдию и перегенерировать.
+
+import arr_i64;
+
+module iset {
+# Библиотека прелюдии Vira: iset (29 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+    pub dyn i64[] iset_normalize_copy_i64(dyn i64[] a) {
+    return i64arr_dedupe(i64arr_sorted_copy(a))
+    
+}
+
+    pub i32 iset_contains_i64(dyn i64[] a, i64 v) {
+    i64 i = 0
+    while (i < len(a)) {
+        if (a[i] == v) { return 1 }
+        i++
+    }
+    return 0
+    
+}
+
+    pub dyn i64[] iset_union_copy_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] both = iset_normalize_copy_i64(a)
+    dyn i64[] bn = iset_normalize_copy_i64(b)
+    i64 i = 0
+    while (i < len(bn)) { push(both, bn[i]); i++ }
+    return iset_normalize_copy_i64(both)
+    
+}
+
+    pub dyn i64[] iset_intersect_copy_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    dyn i64[] bn = iset_normalize_copy_i64(b)
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(an)) {
+        if (iset_contains_i64(bn, an[i]) == 1) { push(out, an[i]) }
+        i++
+    }
+    return out
+    
+}
+
+    pub dyn i64[] iset_diff_copy_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    dyn i64[] bn = iset_normalize_copy_i64(b)
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(an)) {
+        if (iset_contains_i64(bn, an[i]) == 0) { push(out, an[i]) }
+        i++
+    }
+    return out
+    
+}
+
+    pub dyn i64[] iset_symdiff_copy_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] d1 = iset_diff_copy_i64(a, b)
+    dyn i64[] d2 = iset_diff_copy_i64(b, a)
+    i64 i = 0
+    while (i < len(d2)) { push(d1, d2[i]); i++ }
+    return iset_normalize_copy_i64(d1)
+    
+}
+
+    pub i32 iset_subset_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    dyn i64[] bn = iset_normalize_copy_i64(b)
+    i64 i = 0
+    while (i < len(an)) {
+        if (iset_contains_i64(bn, an[i]) == 0) { return 0 }
+        i++
+    }
+    return 1
+    
+}
+
+    pub i32 iset_superset_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    dyn i64[] bn = iset_normalize_copy_i64(b)
+    i64 i = 0
+    while (i < len(bn)) {
+        if (iset_contains_i64(an, bn[i]) == 0) { return 0 }
+        i++
+    }
+    return 1
+    
+}
+
+    pub i32 iset_equals_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    dyn i64[] bn = iset_normalize_copy_i64(b)
+    if (len(an) != len(bn)) { return 0 }
+    i64 i = 0
+    while (i < len(an)) {
+        if (an[i] != bn[i]) { return 0 }
+        i++
+    }
+    return 1
+    
+}
+
+    pub i32 iset_disjoint_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    dyn i64[] bn = iset_normalize_copy_i64(b)
+    i64 i = 0
+    while (i < len(an)) {
+        if (iset_contains_i64(bn, an[i]) == 1) { return 0 }
+        i++
+    }
+    return 1
+    
+}
+
+    pub dyn i64[] iset_insert_copy_i64(dyn i64[] a, i64 v) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    if (iset_contains_i64(an, v) == 1) { return an }
+    push(an, v)
+    return iset_normalize_copy_i64(an)
+    
+}
+
+    pub dyn i64[] iset_remove_copy_i64(dyn i64[] a, i64 v) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(an)) {
+        if (an[i] != v) { push(out, an[i]) }
+        i++
+    }
+    return out
+    
+}
+
+    pub dyn i64[] iset_toggle_copy_i64(dyn i64[] a, i64 v) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    if (iset_contains_i64(an, v) == 1) {
+        dyn i64[] out
+        i64 i = 0
+        while (i < len(an)) {
+            if (an[i] != v) { push(out, an[i]) }
+            i++
+        }
+        return out
+    }
+    push(an, v)
+    return iset_normalize_copy_i64(an)
+    
+}
+
+    pub dyn i64[] iset_from_range_i64(i64 lo, i64 hi) {
+    dyn i64[] out
+    i64 v = lo
+    while (v <= hi) { push(out, v); v++ }
+    return out
+    
+}
+
+    pub i64 iset_to_bitmask_i64(dyn i64[] a) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    i64 mask = 0
+    i64 i = 0
+    while (i < len(an)) {
+        i64 v = an[i]
+        if (v < 0 || v > 62) { return -1 }
+        i64 p = 1
+        i64 k = 0
+        while (k < v) { p = p * 2; k++ }
+        mask += p
+        i++
+    }
+    return mask
+    
+}
+
+    pub dyn i64[] iset_from_bitmask_i64(i64 mask) {
+    dyn i64[] out
+    if (mask < 0) { return out }
+    i64 p = 1
+    i64 v = 0
+    while (v <= 62) {
+        if ((mask & p) != 0) { push(out, v) }
+        if (v < 62) { p = p * 2 }
+        v++
+    }
+    return out
+    
+}
+
+    pub dyn i64[] iset_complement_copy_i64(dyn i64[] a, dyn i64[] universe) {
+    dyn i64[] un = iset_normalize_copy_i64(universe)
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(un)) {
+        if (iset_contains_i64(an, un[i]) == 0) { push(out, un[i]) }
+        i++
+    }
+    return out
+    
+}
+
+    pub i64 iset_cardinality_i64(dyn i64[] a) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    return len(an)
+    
+}
+
+    pub i64 iset_sum_i64(dyn i64[] a) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    i64 s = 0
+    i64 i = 0
+    while (i < len(an)) { s += an[i]; i++ }
+    return s
+    
+}
+
+    pub i64 iset_min_i64(dyn i64[] a) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    if (len(an) == 0) { return 0 }
+    return an[0]
+    
+}
+
+    pub i64 iset_max_i64(dyn i64[] a) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    if (len(an) == 0) { return 0 }
+    return an[len(an) - 1]
+    
+}
+
+    pub dyn i64[] iset_cartesian_flat_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    dyn i64[] bn = iset_normalize_copy_i64(b)
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(an)) {
+        i64 j = 0
+        while (j < len(bn)) { push(out, an[i]); push(out, bn[j]); j++ }
+        i++
+    }
+    return out
+    
+}
+
+    pub dyn i64[] iset_powerset_flat_i64(dyn i64[] a) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    dyn i64[] out
+    i64 n = len(an)
+    if (n > 20) { return out }
+    i64 total = 1
+    i64 t = 0
+    while (t < n) { total = total * 2; t++ }
+    i64 mask = 0
+    while (mask < total) {
+        i64 sz = 0
+        i64 j = 0
+        while (j < n) {
+            i64 p = 1
+            i64 k = 0
+            while (k < j) { p = p * 2; k++ }
+            if ((mask & p) != 0) { sz++ }
+            j++
+        }
+        push(out, sz)
+        j = 0
+        while (j < n) {
+            i64 p = 1
+            i64 k = 0
+            while (k < j) { p = p * 2; k++ }
+            if ((mask & p) != 0) { push(out, an[j]) }
+            j++
+        }
+        mask++
+    }
+    return out
+    
+}
+
+    pub i64 iset_median_i64(dyn i64[] a) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    if (len(an) == 0) { return 0 }
+    return an[(len(an) - 1) / 2]
+    
+}
+
+    pub i32 iset_is_empty_i64(dyn i64[] a) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    if (len(an) == 0) { return 1 }
+    return 0
+    
+}
+
+    pub i64 iset_count_missing_i64(dyn i64[] a, i64 lo, i64 hi) {
+    if (lo > hi) { return 0 }
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    i64 cnt = 0
+    i64 v = lo
+    while (v <= hi) {
+        if (iset_contains_i64(an, v) == 0) { cnt++ }
+        v++
+    }
+    return cnt
+    
+}
+
+    pub i64 iset_smallest_missing_nonneg_i64(dyn i64[] a) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    i64 v = 0
+    while (iset_contains_i64(an, v) == 1) { v++ }
+    return v
+    
+}
+
+    pub i64 iset_largest_gap_i64(dyn i64[] a) {
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    if (len(an) < 2) { return 0 }
+    i64 best = 0
+    i64 i = 1
+    while (i < len(an)) {
+        i64 g = an[i] - an[i - 1]
+        if (g > best) { best = g }
+        i++
+    }
+    return best
+    
+}
+
+    pub i64 iset_sum_between_i64(dyn i64[] a, i64 lo, i64 hi) {
+    if (lo > hi) { return 0 }
+    dyn i64[] an = iset_normalize_copy_i64(a)
+    i64 s = 0
+    i64 i = 0
+    while (i < len(an)) {
+        if (an[i] >= lo && an[i] <= hi) { s += an[i] }
+        i++
+    }
+    return s
+    
+}
+
+
+}

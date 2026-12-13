@@ -1,0 +1,22 @@
+import "std/path.va";
+import "std/json.va";
+import "std/collections.va";
+import "std/process.va";
+import "std/time.va";
+
+i32 main() {
+    str p = path.join("/tmp/vira", "app.va")
+    print(p, path.basename(p), path.dirname(p), path.ext(p))
+
+    str payload = json.kv("name", "vira")
+    print(json.get(payload, "name"))
+
+    var st = new Stack<i32>()
+    st.push_item(10)
+    st.push_item(20)
+    print(st.size(), st.peek(), st.pop_item(), st.size())
+
+    var pr = process.checked_run("true")
+    print(pr.is_ok(), time.now() >= 0)
+    return 0
+}

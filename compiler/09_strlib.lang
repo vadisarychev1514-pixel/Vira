@@ -1,0 +1,149 @@
+# === compiler/09_strlib.lang — Строковый рантайм, используемый самим компилятором. ===
+
+i64 str_len(str s) {
+    i64 i = 0
+    while (s[i] != 0) { i++ }
+    return i
+}
+
+str str_trim(str s) {
+    i64 n = str_len(s)
+    i64 i = 0
+    while (i < n && (s[i] == 32 || s[i] == 9 || s[i] == 10 || s[i] == 13)) { i++ }
+    i64 j = n - 1
+    while (j > i && (s[j] == 32 || s[j] == 9 || s[j] == 10 || s[j] == 13)) { j-- }
+    i64 len = j - i + 1
+    if (len <= 0) {
+        str r = mall(i8, 1)
+        r[0] = 0
+        return r
+    }
+    str r = mall(i8, len + 1)
+    i64 k = 0
+    while (i <= j) {
+        r[k] = s[i]
+        i++
+        k++
+    }
+    r[k] = 0
+    return r
+}
+
+i64 str_find(str s, str sub) {
+    i64 n = str_len(s)
+    i64 m = str_len(sub)
+    if (m == 0) { return 0 }
+    i64 i = 0
+    while (i <= n - m) {
+        i64 j = 0
+        while (j < m && s[i + j] == sub[j]) { j++ }
+        if (j == m) { return i }
+        i++
+    }
+    return -1
+}
+
+str str_replace(str s, str old, str new) {
+    i64 n = str_len(s)
+    i64 olen = str_len(old)
+    i64 nlen = str_len(new)
+    if (olen == 0) { return s }
+    i64 count = 0
+    i64 i = 0
+    while (i <= n - olen) {
+        i64 j = 0
+        while (j < olen && s[i + j] == old[j]) { j++ }
+        if (j == olen) { count++; i += olen } else { i++ }
+    }
+    i64 newlen = n + count * (nlen - olen)
+    str r = mall(i8, newlen + 1)
+    i = 0
+    i64 k = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < olen && s[i + j] == old[j]) { j++ }
+        if (j == olen) {
+            i64 l = 0
+            while (l < nlen) { r[k] = new[l]; l++; k++ }
+            i += olen
+        } else {
+            r[k] = s[i]
+            i++
+            k++
+        }
+    }
+    r[k] = 0
+    return r
+}
+
+dyn str[] str_split(str s, str sep) {
+    dyn str[] result
+    i64 n = str_len(s)
+    i64 m = str_len(sep)
+    if (m == 0) {
+        i64 i = 0
+        while (i < n) {
+            str part = mall(i8, 2)
+            part[0] = s[i]
+            part[1] = 0
+            push(result, part)
+            i++
+        }
+        return result
+    }
+    i64 i = 0
+    i64 start = 0
+    while (i <= n - m) {
+        i64 j = 0
+        while (j < m && s[i + j] == sep[j]) { j++ }
+        if (j == m) {
+            i64 plen = i - start
+            str part = mall(i8, plen + 1)
+            i64 k = 0
+            while (k < plen) { part[k] = s[start + k]; k++ }
+            part[k] = 0
+            push(result, part)
+            i += m
+            start = i
+        } else {
+            i++
+        }
+    }
+    i64 plen = n - start
+    str part = mall(i8, plen + 1)
+    i64 k = 0
+    while (k < plen) { part[k] = s[start + k]; k++ }
+    part[k] = 0
+    push(result, part)
+    return result
+}
+
+str str_join(dyn str[] parts, str sep) {
+    i64 n = len(parts)
+    if (n == 0) {
+        str r = mall(i8, 1)
+        r[0] = 0
+        return r
+    }
+    i64 total = 0
+    i64 i = 0
+    while (i < n) {
+        total += str_len(parts[i])
+        if (i < n - 1) { total += str_len(sep) }
+        i++
+    }
+    str r = mall(i8, total + 1)
+    i64 k = 0
+    i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < str_len(parts[i])) { r[k] = parts[i][j]; j++; k++ }
+        if (i < n - 1) {
+            j = 0
+            while (j < str_len(sep)) { r[k] = sep[j]; j++; k++ }
+        }
+        i++
+    }
+    r[k] = 0
+    return r
+}

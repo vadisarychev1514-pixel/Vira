@@ -1,0 +1,11 @@
+boolarith VA310 rc=1 
+nullderef rc=1 out=[] err=[RuntimeError: VA419: NullDeref|] 
+nullwrite rc=1 out=[] err=[RuntimeError: VA419: NullDeref|] 
+parsebad rc=1 out=[] err=[RuntimeError: VA502: InvalidInteger|] 
+parseempty rc=1 out=[] err=[RuntimeError: VA502: InvalidInteger|] 
+parsefbad rc=1 out=[] err=[RuntimeError: VA503: InvalidFloat|] 
+parseok rc=0 out=[42 |-7 |3.500000 |] err=[] 
+absmin rc=1 out=[] err=[RuntimeError: VA415: ArithmeticOverflow|] 
+ipowbig rc=1 out=[] err=[RuntimeError: VA415: ArithmeticOverflow|] 
+ipowok rc=0 out=[1024 |] err=[] 
+straybrace VA101 rc=1 

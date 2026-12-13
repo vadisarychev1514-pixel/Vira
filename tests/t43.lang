@@ -1,0 +1,13 @@
+global i32 g_val = 0
+
+void worker() {
+    g_val = 77
+}
+
+i32 main() {
+    Thread t = Thread(worker)
+    t.start()
+    t.join()
+    print(g_val)
+    return 0
+}

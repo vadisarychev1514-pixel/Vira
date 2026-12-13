@@ -1,0 +1,144 @@
+# std/olymp.va — модуль olymp: олимпиадная математика (суммы степеней,
+# пифагоровы тройки, монеты Фробениуса, инверсии перестановок, шестиугольные числа).
+# Подключается: import "std/olymp.va"; вызовы: olymp.<функция>(...)
+# Дополняет scalar.va: там уже есть делители, φ, Мёбиус, биномиальные числа и т.д. —
+# здесь только то, чего в прелюдии/scalar нет.
+
+module olymp {
+
+    # Сумма k-х степеней: 1^k + 2^k + ... + n^k (n <= 0 или k < 0 -> 0)
+    pub i64 sum_k_powers_i64(i64 n, i64 k) {
+        if (n <= 0 || k < 0) { return 0 }
+        i64 s = 0
+        i64 i = 1
+        while (i <= n) { s = s + ipow(i, k); i++ }
+        return s
+    }
+
+    # Сумма арифметической прогрессии из n членов: a1, a1+d, ... (n <= 0 -> 0)
+    pub i64 sum_arith_prog_i64(i64 a1, i64 d, i64 n) {
+        if (n <= 0) { return 0 }
+        i64 s = 0
+        i64 t = a1
+        i64 i = 0
+        while (i < n) { s = s + t; t = t + d; i++ }
+        return s
+    }
+
+    # Сумма геометрической прогрессии из n членов: a1, a1*q, ... (n <= 0 -> 0)
+    pub i64 sum_geom_prog_i64(i64 a1, i64 q, i64 n) {
+        if (n <= 0) { return 0 }
+        i64 s = 0
+        i64 t = a1
+        i64 i = 0
+        while (i < n) { s = s + t; t = t * q; i++ }
+        return s
+    }
+
+    # Число Фробениуса для монет a и b: наибольшее непредставимое в виде
+    # xa + yb (x,y >= 0). При gcd(a,b) != 1 или min(a,b) <= 1 возвращает -1.
+    pub i64 frobenius_number_i64(i64 a, i64 b) {
+        if (a <= 0 || b <= 0) { return -1 }
+        if (gcd(a, b) != 1) { return -1 }
+        if (a == 1 || b == 1) { return -1 }
+        return a * b - a - b
+    }
+
+    # Представимо ли x монетами a и b (x = i*a + j*b, i,j >= 0)?
+    pub i32 is_representable_i64(i64 x, i64 a, i64 b) {
+        if (x < 0) { return 0 }
+        if (x == 0) { return 1 }
+        if (a <= 0 || b <= 0) { return 0 }
+        i64 i = 0
+        while (i * a <= x) {
+            i64 rem = x - i * a
+            if (rem % b == 0) { return 1 }
+            i++
+        }
+        return 0
+    }
+
+    # Число инверсий массива (пары i < j с a[i] > a[j])
+    pub i64 inversion_count_i64(dyn i64[] a) {
+        i64 c = 0
+        i64 n = len(a)
+        i64 i = 0
+        while (i < n) {
+            i64 j = i + 1
+            while (j < n) {
+                if (a[i] > a[j]) { c++ }
+                j++
+            }
+            i++
+        }
+        return c
+    }
+
+    # Знак перестановки p (перестановка чисел 0..n-1): +1 чётная, -1 нечётная.
+    # Если p не является перестановкой 0..n-1 — возвращает 0.
+    pub i64 permutation_sign_i64(dyn i64[] p) {
+        i64 n = len(p)
+        dyn i64[] seen
+        i64 i = 0
+        while (i < n) { push(seen, 0); i++ }
+        i = 0
+        while (i < n) {
+            i64 v = p[i]
+            if (v < 0 || v >= n || seen[v] == 1) { return 0 }
+            seen[v] = 1
+            i++
+        }
+        i64 inv = inversion_count_i64(p)
+        if (inv % 2 == 0) { return 1 }
+        return -1
+    }
+
+    # Шестиугольное число: H(n) = n*(2n-1) = 1, 6, 15, 28, 45, ... (n <= 0 -> 0)
+    pub i64 hexagonal_number_i64(i64 n) {
+        if (n <= 0) { return 0 }
+        return n * (2 * n - 1)
+    }
+
+    # Является ли x шестиугольным числом? (решение 2n^2 - n - x = 0)
+    pub i32 is_hexagonal_i64(i64 x) {
+        if (x < 1) { return 0 }
+        i64 d = 1 + 8 * x
+        i64 s = isqrt(d)
+        if (s * s != d) { return 0 }
+        if ((s + 1) % 4 != 0) { return 0 }
+        i64 n = (s + 1) / 4
+        if (hexagonal_number_i64(n) != x) { return 0 }
+        return 1
+    }
+
+    # Пифагорова тройка: a,b,c > 0 и a^2 + b^2 = c^2?
+    pub i32 is_pythagorean_triple_i64(i64 a, i64 b, i64 c) {
+        if (a <= 0 || b <= 0 || c <= 0) { return 0 }
+        if (a * a + b * b == c * c) { return 1 }
+        return 0
+    }
+
+    # Все пифагоровы тройки с гипотенузой <= limit плоским списком
+    # [a1,b1,c1, a2,b2,c2, ...], a < b, упорядочены по a, затем по b.
+    pub dyn i64[] pythagorean_triples_upto_i64(i64 limit) {
+        dyn i64[] out
+        i64 a = 1
+        while (a <= limit) {
+            i64 b = a + 1
+            while (b <= limit) {
+                i64 c2 = a * a + b * b
+                i64 c = isqrt(c2)
+                if (c * c == c2 && c <= limit) { push(out, a); push(out, b); push(out, c) }
+                b++
+            }
+            a++
+        }
+        return out
+    }
+
+    # Сколько пифагоровых троек с гипотенузой <= limit?
+    pub i64 count_pythagorean_triples_i64(i64 limit) {
+        dyn i64[] t = pythagorean_triples_upto_i64(limit)
+        return len(t) / 3
+    }
+}

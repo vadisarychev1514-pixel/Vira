@@ -1,0 +1,69 @@
+import arr_i32;
+import arr_i64;
+import strarr;
+int main() {
+    dyn i64[] a = [5, 1, 4, 1, 5, 9, 2]
+    print(i64arr_second_max(a), i64arr_second_min(a), i64arr_kth_smallest(a, 0), i64arr_kth_largest(a, 0))
+    dyn i64[] p234 = [2, 3, 4]
+    print(i64arr_sum_sq(a), i64arr_prod(p234), i64arr_count_even(a), i64arr_count_odd(a))
+    dyn i64[] ev = [2, 4]
+    dyn i64[] od = [3, 5]
+    print(i64arr_all_even(ev), i64arr_all_odd(od), i64arr_has_duplicate(a), i64arr_first_repeated_index(a))
+    dyn i64[] inc = [1, 2, 3, 1, 2]
+    dyn i64[] dec = [5, 4, 3, 9]
+    print(i64arr_longest_increasing_run(inc), i64arr_longest_decreasing_run(dec))
+    dyn i64[] b = [-2, 3, -1, 4]
+    dyn i64[] mp = [2, -3, 4]
+    print(i64arr_max_subarray_sum(b), i64arr_min_subarray_sum(b), i64arr_max_product_subarray(mp))
+    dyn i64[] ts = [2, 7, 11]
+    dyn i64[] ps = [1, 1, 1, 2]
+    print(i64arr_two_sum_index(ts, 9), i64arr_pairs_with_sum_count(ps, 2))
+    dyn i64[] mj = [2, 2, 1, 2]
+    dyn i64[] mj2 = [2, 2, 1]
+    dyn i64[] mj3 = [1, 2, 3]
+    print(i64arr_majority_element(mj), i64arr_has_majority(mj2), i64arr_has_majority(mj3))
+    dyn i64[] pal = [1, 2, 1]
+    dyn i64[] r4 = [1, 2, 3, 4]
+    print(i64arr_is_palindrome_arr(pal), i64arr_rotate_right_copy(r4, 1))
+    dyn i64[] z1 = [1, 2, 3]
+    dyn i64[] z2 = [4, 5]
+    dyn i64[] cm = [1, 3, 2]
+    dyn i64[] cn = [3, 1, 2]
+    print(i64arr_zip_product(z1, z2), i64arr_cumulative_max(cm), i64arr_cumulative_min(cn))
+    print(i64arr_count_distinct(a), i64arr_range_sum(a, 1, 3), i64arr_subarray_copy(a, 2, 5))
+    dyn i64[] ins = [1, 3]
+    dyn i64[] rem = [1, 2, 3]
+    dyn i64[] rep = [1, 1, 2]
+    print(i64arr_insert_at(ins, 1, 2), i64arr_remove_at(rem, 1), i64arr_replace_all(rep, 1, 9))
+    dyn i64[] px = [1, 2, 3]
+    print(i64arr_prefix_xor(px), i64arr_suffix_sums(px))
+    dyn i64[] rs = [1, 2, 3, 4, 5]
+    dyn i64[] sw = [1, 2, 3, 4, 5]
+    print(i64arr_reverse_segment(rs, 1, 4), i64arr_swap_adjacent_pairs(sw))
+    dyn i64[] pe = [1, 2, 3, 4]
+    dyn i64[] ab = [3, -1, 2, -5]
+    print(i64arr_partition_even_first(pe), i64arr_sorted_by_abs_copy(ab))
+    dyn i32[] c = [3, 1, 2]
+    dyn i32[] neg = [-5, 2, 3]
+    dyn i32[] ab32 = [-5, 1, -2]
+    print(i32arr_second_max(c), i32arr_kth_smallest(c, 2), i32arr_max_subarray_sum(neg), i32arr_sorted_by_abs_copy(ab32))
+    dyn str[] w = ["pear", "fig", "banana", "fig"]
+    print(strarr_contains_str(w, "fig"), strarr_count_value(w, "fig"), strarr_longest_value(w), strarr_shortest_value(w))
+    dyn str[] sa = ["a"]
+    dyn str[] sb = ["b", "c"]
+    print(strarr_concat(sa, sb), strarr_slice_copy(w, 1, 3))
+    print(strarr_prefix_filter(w, "fi"), strarr_len_ge_filter(w, 4))
+    dyn str[] up = ["ab", "C"]
+    dyn str[] lo = ["AB", "c"]
+    dyn str[] tr = ["  x ", "y"]
+    print(strarr_upper_all(up), strarr_lower_all(lo), strarr_trim_all(tr))
+    dyn str[] sd = ["b", "a", "c"]
+    print(strarr_sort_desc_copy(sd), strarr_first_with_prefix(w, "ba"), strarr_count_with_prefix(w, "fi"))
+    dyn str[] nac = ["a", "c"]
+    print(strarr_remove_value(w, "fig"), strarr_insert_at(nac, 1, "b"), strarr_replace_at(nac, 1, "b"))
+    dyn str[] sorted_lex = ["a", "b"]
+    dyn str[] unsorted_lex = ["b", "a"]
+    print(strarr_word_lengths(w), strarr_total_chars(w), strarr_is_sorted_lex(sorted_lex), strarr_is_sorted_lex(unsorted_lex))
+    print(strarr_max_lex(w), strarr_min_lex(w))
+    return 0
+}

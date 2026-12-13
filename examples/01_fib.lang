@@ -1,0 +1,19 @@
+# Пример: числа Фибоначчи на итерации (O(n), без рекурсии).
+# Синтаксис сверен с tests2/24_algorithms.lang (цикл for-in range,
+# объявление переменных внутри тела цикла) и examples/02_collections.lang
+# (int main(), print, return 0).
+# Прогон требует собранного компилятора ./lang (см. bash selfbuild.sh);
+# в этой среде bootstrap-бинаря нет, поэтому запуск примера не выполнялся —
+# требует проверки прогоном.
+
+int main() {
+    i64 a = 0
+    i64 b = 1
+    for i in range(10) {
+        i64 next = a + b
+        a = b
+        b = next
+    }
+    print(a)
+    return 0
+}

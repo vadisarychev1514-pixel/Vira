@@ -1,2 +1,52 @@
-_site/
-.venv/
+# Скомпилированные бинарники и объектные файлы
+lang
+langc
+lang_new
+lang19_static
+ct
+examples/hello
+bin/
+build/
+*.o
+*.out
+
+# Сгенерированный LLVM IR (кроме рантаймов в runtime/)
+*.ll
+!runtime/*.ll
+
+# Кэш сборки
+.vira_cache/
+.vira_book_tmp/
+tests2/.vira_test2_tmp/
+.vira_ipynb_tmp/
+__pycache__/
+*.py[cod]
+
+# Служебные файлы редакторов
+tempCodeRunnerFile*
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+
+# Бенчмарки
+bench20/*/*_bin
+bench20/*/*_build.log
+bench20/*/cs_out/
+bench20/*/obj/
+bench20/*/bin/
+bench20/*/.vira_cache/
+
+# Дампы падений (valgrind/gdb)
+vgcore.*
+
+# Пробные бинарники в корне (артефакты ./lang run)
+# Намеренно без активных паттернов: имена проб произвольны и без расширения,
+# поэтому любой корневой glob (/!*) мог бы скрыть будущие исходники/файлы.
+# Убирать вручную: git status --porcelain (?? имя без /) -> перемещение в /tmp/opencode/probes_root_backup/
+
+# Временные артефакты прогонов аудита (репро-бинарники в корне, блоки книги)
+/brute_*
+/audit_prog
+*.recs.json
+docs/.vira_book_tmp/
+bench20/results_*/bins/

@@ -1,0 +1,252 @@
+# std/bytes.va — модуль bytes (import "std/bytes.va"), сгенерирован из
+# runtime/prelude/bytes.lang скриптом tools/gen_std_modules.py.
+# Не править вручную: правки вносить в прелюдию и перегенерировать.
+
+import scalar;
+
+module bytes {
+# Библиотека прелюдии Vira: bytes (22 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+    pub i64 bytes_sum_i64(dyn i64[] a) {
+    i64 s = 0
+    i64 i = 0
+    while (i < len(a)) { s += a[i]; i++ }
+    return s
+    
+}
+
+    pub i64 bytes_xor_all_i64(dyn i64[] a) {
+    i64 x = 0
+    i64 i = 0
+    while (i < len(a)) { x = x ^ a[i]; i++ }
+    return x
+    
+}
+
+    pub str bytes_to_hex_str_i64(dyn i64[] a) {
+    str hexd = "0123456789abcdef"
+    str r = ""
+    i64 i = 0
+    while (i < len(a)) { i64 v = a[i] & 255; r = r + chr(hexd[v / 16]) + chr(hexd[v % 16]); i++ }
+    return r
+    
+}
+
+    pub dyn i64[] bytes_from_hex_str_i64(str s) {
+    dyn i64[] out
+    if (len(s) % 2 == 1) { return out }
+    i64 i = 0
+    while (i < len(s)) {
+        i64 hi = hex_digit_val_i64(s[i])
+        i64 lo = hex_digit_val_i64(s[i + 1])
+        if (hi < 0 || lo < 0) { dyn i64[] bad; return bad }
+        push(out, hi * 16 + lo)
+        i += 2
+    }
+    return out
+    
+}
+
+    pub dyn i64[] bytes_histogram_i64(dyn i64[] a) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < 256) { push(out, 0); i++ }
+    i = 0
+    while (i < len(a)) {
+        if (a[i] >= 0 && a[i] <= 255) { out[a[i]] = out[a[i]] + 1 }
+        i++
+    }
+    return out
+    
+}
+
+    pub i64 bytes_count_distinct_i64(dyn i64[] a) {
+    dyn i64[] hist = bytes_histogram_i64(a)
+    i64 cnt = 0
+    i64 i = 0
+    while (i < 256) {
+        if (hist[i] > 0) { cnt++ }
+        i++
+    }
+    return cnt
+    
+}
+
+    pub i64 bytes_most_frequent_i64(dyn i64[] a) {
+    dyn i64[] hist = bytes_histogram_i64(a)
+    i64 best = -1
+    i64 bestc = 0
+    i64 i = 0
+    while (i < 256) {
+        if (hist[i] > bestc) { bestc = hist[i]; best = i }
+        i++
+    }
+    return best
+    
+}
+
+    pub dyn i64[] bytes_rle_encode_i64(dyn i64[] a) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a)) {
+        if (a[i] < 0 || a[i] > 255) { dyn i64[] bad; return bad }
+        i++
+    }
+    i = 0
+    while (i < len(a)) {
+        i64 v = a[i]
+        i64 c = 1
+        i++
+        while (i < len(a) && a[i] == v) { c++; i++ }
+        push(out, c)
+        push(out, v)
+    }
+    return out
+    
+}
+
+    pub dyn i64[] bytes_rle_decode_i64(dyn i64[] a) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a)) {
+        if (i + 1 >= len(a)) { dyn i64[] bad; return bad }
+        i64 cnt = a[i]
+        i64 v = a[i + 1]
+        if (cnt <= 0 || v < 0 || v > 255) { dyn i64[] bad; return bad }
+        i64 j = 0
+        while (j < cnt) { push(out, v); j++ }
+        i += 2
+    }
+    return out
+    
+}
+
+    pub dyn i64[] bytes_rotate_left_copy_i64(dyn i64[] a, i64 k) {
+    dyn i64[] out
+    i64 n = len(a)
+    if (n == 0) { return out }
+    i64 sh = k % n
+    if (sh < 0) { sh += n }
+    i64 i = 0
+    while (i < n) { push(out, a[(i + sh) % n]); i++ }
+    return out
+    
+}
+
+    pub dyn i64[] bytes_rotate_right_copy_i64(dyn i64[] a, i64 k) {
+    return bytes_rotate_left_copy_i64(a, -k)
+    
+}
+
+    pub dyn i64[] bytes_reverse_copy_i64(dyn i64[] a) {
+    dyn i64[] out
+    i64 i = len(a) - 1
+    while (i >= 0) { push(out, a[i]); i-- }
+    return out
+    
+}
+
+    pub i64 bytes_count_byte_i64(dyn i64[] a, i64 v) {
+    i64 cnt = 0
+    i64 i = 0
+    while (i < len(a)) {
+        if (a[i] == v) { cnt++ }
+        i++
+    }
+    return cnt
+    
+}
+
+    pub i64 bytes_index_of_i64(dyn i64[] a, i64 v) {
+    i64 i = 0
+    while (i < len(a)) {
+        if (a[i] == v) { return i }
+        i++
+    }
+    return -1
+    
+}
+
+    pub i64 bytes_last_index_of_i64(dyn i64[] a, i64 v) {
+    i64 i = len(a) - 1
+    while (i >= 0) {
+        if (a[i] == v) { return i }
+        i--
+    }
+    return -1
+    
+}
+
+    pub dyn i64[] bytes_take_i64(dyn i64[] a, i64 n) {
+    dyn i64[] out
+    if (n <= 0) { return out }
+    i64 i = 0
+    while (i < len(a) && i < n) { push(out, a[i]); i++ }
+    return out
+    
+}
+
+    pub dyn i64[] bytes_drop_i64(dyn i64[] a, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    if (n > 0) { i = n }
+    while (i < len(a)) { push(out, a[i]); i++ }
+    return out
+    
+}
+
+    pub dyn i64[] bytes_take_last_i64(dyn i64[] a, i64 n) {
+    dyn i64[] out
+    if (n <= 0) { return out }
+    i64 start = 0
+    if (n < len(a)) { start = len(a) - n }
+    i64 i = start
+    while (i < len(a)) { push(out, a[i]); i++ }
+    return out
+    
+}
+
+    pub dyn i64[] bytes_drop_last_i64(dyn i64[] a, i64 n) {
+    dyn i64[] out
+    i64 end = len(a)
+    if (n <= 0) { end = len(a) } elif (n >= len(a)) { end = 0 } else { end = len(a) - n }
+    i64 i = 0
+    while (i < end) { push(out, a[i]); i++ }
+    return out
+    
+}
+
+    pub dyn i64[] bytes_concat_i64(dyn i64[] a, dyn i64[] b) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < len(a)) { push(out, a[i]); i++ }
+    i = 0
+    while (i < len(b)) { push(out, b[i]); i++ }
+    return out
+    
+}
+
+    pub dyn i64[] bytes_slice_i64(dyn i64[] a, i64 x, i64 y) {
+    dyn i64[] out
+    if (x < 0) { x = 0 }
+    if (y > len(a)) { y = len(a) }
+    if (y <= x) { return out }
+    i64 i = x
+    while (i < y) { push(out, a[i]); i++ }
+    return out
+    
+}
+
+    pub i32 bytes_is_valid_i64(dyn i64[] a) {
+    i64 i = 0
+    while (i < len(a)) {
+        if (a[i] < 0 || a[i] > 255) { return 0 }
+        i++
+    }
+    return 1
+    
+}
+
+
+}

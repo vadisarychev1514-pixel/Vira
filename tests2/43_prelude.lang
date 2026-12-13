@@ -1,0 +1,90 @@
+# Прелюдия: строки, математика, массивы, множества, даты, хэши, кодировки, RNG.
+import arr_i32;
+import arr_i64;
+import date;
+import float;
+import scalar;
+import set;
+import str;
+import strarr;
+int main() {
+    print(str_contains("hello world", "wor"), str_rfind("abcabc", "bc"), str_count_occ("aaa", "aa"))
+    print(str_slice("hello", 1, 4), str_take_last("hello", 2), str_drop("hello", 2))
+    print(str_trim_char("xxhixx", 120), str_center_c("hi", 8, 42))
+    print(str_cmp("abc", "abd"), str_cmp_ci("AbC", "aBc"))
+    print(str_word_count("  one  two three "), str_nth_word("  one  two three ", 1), str_reverse_words("one two three"))
+    print(str_title("hello WORLD"), str_trunc("hello world", 8))
+    print(str_hex_encode("Hi"), str_hex_decode("4869"))
+    print(str_base64_encode("Man"), str_base64_encode("Ma"), str_base64_decode("TWFu"))
+    print(str_rot13("Hello"), str_caesar("Zebra", 1))
+    print(str_percent_encode("a b&c"), str_percent_decode("a%20b%26c"))
+    str esc_src = "a\"b\nc\\d"
+    print(str_unescape(str_escape(esc_src)) == esc_src)
+    print(str_is_palindrome("level"), str_count_char("banana", 97), str_index_char("hello", 108))
+    print(num_is_prime(97), num_is_prime(91), prime_pi(100), nth_prime(10))
+    print(primes_upto(20))
+    print(fib_i64(20), fib_mod(20, 100), binomial_i64(10, 3), catalan_i64(5))
+    print(modpow_i64(2, 10, 1000), modinv_i64(3, 7))
+    dyn i64[] bz = bezout_i64(30, 18)
+    print(bz[0], 30 * bz[1] + 18 * bz[2])
+    dyn i64[] ga
+    push(ga, 12)
+    push(ga, 18)
+    push(ga, 30)
+    print(gcd_arr_i64(ga), lcm_arr_i64(ga))
+    print(icbrt_i64(999), digit_reverse_i64(12300), num_is_palindrome(121))
+    print(divisors_i64(28))
+    print(divisor_sum_i64(28), num_is_perfect(28))
+    print(perfects_upto_i64(30))
+    print(collatz_steps_i64(27), collatz_peak_i64(27))
+    print(num_is_armstrong(153), factorial_zeros(100))
+    print(log2_floor_i64(1023), next_pow2_i64(17), reverse_bits_i64(13, 4))
+    print(gray_decode_i64(gray_encode_i64(42)), morton_decode_x(morton_encode(5, 3)), morton_decode_y(morton_encode(5, 3)))
+    dyn i64[] a
+    push(a, 5)
+    push(a, 2)
+    push(a, 9)
+    push(a, 2)
+    push(a, 7)
+    print(i64arr_sum(a), i64arr_min(a), i64arr_max(a), i64arr_avg_floor(a), i64arr_median(a), i64arr_mode(a))
+    print(i64arr_prefix_sums(a))
+    print(i64arr_window_sums(a, 3))
+    print(i64arr_sort_desc(a))
+    print(i64arr_dedupe(a))
+    print(i64arr_index_max(a), i64arr_longest_nondecr_run(a), i64arr_count_runs(a))
+    dyn i32[] b3
+    push(b3, 3)
+    push(b3, 1)
+    push(b3, 2)
+    print(i32arr_sum(b3), i32arr_median(b3))
+    print(i32arr_sort_desc(b3))
+    dyn i64[] s1 = set_from_i64(a)
+    print(s1)
+    dyn i64[] s2
+    push(s2, 3)
+    push(s2, 4)
+    print(set_union_i64(s1, s2))
+    print(set_intersect_i64(s1, s2))
+    print(set_diff_i64(s2, s1))
+    print(days_from_civil(1970, 1, 1), days_from_civil(2000, 1, 1), weekday_name(0))
+    print(civil_from_days(10957))
+    print(is_leap_year(2000), is_leap_year(1900), days_in_month(2024, 2))
+    print(date_add_days(2023, 12, 31, 1))
+    print(format_iso_date(2024, 2, 9), day_of_year(2024, 12, 31))
+    print(str_crc32("123456789"))
+    print(str_adler32("Wikipedia"))
+    print(str_fnv1a32("hello"))
+    print(format_int_commas(1234567), int_to_hex_str(255), hex_str_to_int("FF"))
+    print(join_i64_list(parse_i64_list("1, 2,3"), "-"))
+    dyn str[] sa
+    push(sa, "a")
+    push(sa, "bb")
+    push(sa, "a")
+    print(strarr_dedupe(sa))
+    print(strarr_index_of_maxlen(sa))
+    dyn i64[] box = rng_create(42)
+    print(rng_int(box, 1, 100), rng_int(box, 1, 100), rng_int(box, 1, 100))
+    print(f_sigmoid(0.0), f_dist(0.0, 0.0, 3.0, 4.0))
+    print(f_quadratic_disc(1.0, 2.0, 1.0))
+    return 0
+}

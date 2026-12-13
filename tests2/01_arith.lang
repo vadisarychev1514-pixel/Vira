@@ -1,0 +1,36 @@
+# 01: целочисленная арифметика, циклы, евклид
+
+i64 fact(i64 n) {
+    i64 r = 1
+    i64 i = 2
+    while (i <= n) {
+        r = r * i
+        i++
+    }
+    return r
+}
+
+i64 gcd(i64 a, i64 b) {
+    while (b != 0) {
+        i64 t = a % b
+        a = b
+        b = t
+    }
+    return a
+}
+
+int main() {
+    i64 sum = 0
+    for i in range(100) {
+        sum += i + 1
+    }
+    i64 f = fact(10)
+    i64 g = gcd(48, 36)
+    print(sum, f, g)
+    if (sum != 5050) { return 1 }
+    if (f != 3628800) { return 2 }
+    if (g != 12) { return 3 }
+    if (17 % 5 != 2) { return 4 }
+    if (17 / 5 != 3) { return 5 }
+    return 0
+}

@@ -1,0 +1,17 @@
+# Тест partial классов
+
+partial class Pair {
+    i32 a;
+}
+
+partial class Pair {
+    i32 b;
+    i32 sum() { return a + b }
+}
+
+int main() {
+    Pair p = [15, 27]
+    print(p.sum())
+    if (p.sum() != 42) { return 1 }
+    return 0
+}

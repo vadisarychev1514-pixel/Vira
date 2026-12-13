@@ -1,0 +1,23 @@
+# 13: match-выражение и switch-выражение
+
+int main() {
+    i32 code = 3
+    str label = match code {
+        1 => "one",
+        2 => "two",
+        3 => "three",
+        _ => "other"
+    }
+
+    i32 points = switch (label) {
+        case "one": 10
+        case "two": 20
+        case "three": 30
+        else: 0
+    }
+
+    print(label, points)
+    if (label != "three") { return 1 }
+    if (points != 30) { return 2 }
+    return 0
+}

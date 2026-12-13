@@ -1,0 +1,127 @@
+# std/http.va — keep-alive HTTP-сервер + пулированный клиент для Vira.
+# Самодостаточный модуль (без module-обёртки): обёртка над tcp_* / http_* builtins.
+# Требует builtins (реализованы в runtime/net_runtime.ll):
+#   tcp_recv_request(i32 fd, i32 max) -> str   # сырой запрос/ответ, "" при разрыве
+#   http_reply_keepalive(i32 fd, i32 status, str content_type, str body) -> i32
+
+class Request {
+    str method;
+    str path;
+    str body;
+    i32 content_length;
+    i32 keep_alive;
+}
+
+class Response {
+    i32 status;
+    str content_type;
+    str body;
+    i32 keep_alive;
+}
+
+interface IHandler {
+    Response handle(Request req);
+}
+
+class Server {
+    i32 port;
+    IHandler h;
+    i32 srv;
+
+    static Server listen(i32 port, IHandler h) {
+        Server s = new Server()
+        s.port = port
+        s.h = h
+        s.srv = tcp_listen(port)
+        return s
+    }
+
+    void serve() {
+        while (true) {
+            i32 fd = tcp_accept(srv)
+            if (fd < 0) { break }
+            while (true) {
+                str raw = tcp_recv_request(fd, 8192)
+                if (len(raw) <= 0) { break }
+                Request req = new Request()
+                req.method = http_method(raw)
+                req.path = http_path(raw)
+                req.body = http_body(raw)
+                req.content_length = 0
+                req.keep_alive = 0
+                str lr = str_to_lower(raw)
+                if (str_find(lr, "keep-alive") >= 0) { req.keep_alive = 1 }
+                Response resp = h.handle(req)
+                http_reply_keepalive(fd, resp.status, resp.content_type, resp.body)
+                if (resp.keep_alive == 0) { break }
+            }
+            tcp_close(fd)
+        }
+    }
+}
+
+Response ok(str body) {
+    Response r = new Response()
+    r.status = 200
+    r.content_type = "text/html; charset=utf-8"
+    r.body = body
+    r.keep_alive = 1
+    return r
+}
+
+Response not_found() {
+    Response r = new Response()
+    r.status = 404
+    r.content_type = "text/html; charset=utf-8"
+    r.body = "404 Not Found"
+    r.keep_alive = 0
+    return r
+}
+
+i32 parse_status(str raw) {
+    dyn str[] parts = str_split(raw, " ")
+    if (len(parts) < 2) { return 0 }
+    return str_to_i(parts[1])
+}
+
+Response parse_response(str raw) {
+    Response r = new Response()
+    r.status = parse_status(raw)
+    r.content_type = "text/html; charset=utf-8"
+    r.body = http_body(raw)
+    r.keep_alive = 0
+    if (str_find(str_to_lower(raw), "keep-alive") >= 0) { r.keep_alive = 1 }
+    return r
+}
+
+class Client {
+    str host;
+    i32 port;
+    i32 fd;
+
+    static Client open(str host, i32 port) {
+        Client c = new Client()
+        c.host = host
+        c.port = port
+        c.fd = tcp_connect(host, port)
+        return c
+    }
+
+    Response get(str path) {
+        str req = "GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\nConnection: keep-alive\r\n\r\n"
+        tcp_send(fd, req)
+        str raw = tcp_recv_request(fd, 8192)
+        return parse_response(raw)
+    }
+
+    Response post(str path, str body) {
+        str req = "POST " + path + " HTTP/1.1\r\nHost: " + host + "\r\nContent-Length: " + str_from_i64(len(body)) + "\r\nConnection: keep-alive\r\n\r\n" + body
+        tcp_send(fd, req)
+        str raw = tcp_recv_request(fd, 8192)
+        return parse_response(raw)
+    }
+
+    void close() {
+        tcp_close(fd)
+    }
+}

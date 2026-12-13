@@ -1,0 +1,22 @@
+global i32 acc = 0
+void on_a(i32 v) { acc += v }
+void on_b(i32 v) { acc += v * 10 }
+delegate void Handler(i32);
+class Button {
+    event Handler OnClick;
+    void Click() { OnClick(5) }
+}
+int main() {
+    Button b
+    b.OnClick += on_a
+    b.OnClick += on_b
+    b.Click()
+    print(acc)
+    b.OnClick -= on_a
+    b.Click()
+    print(acc)
+    b.OnClick -= on_b
+    b.Click()
+    print(acc)
+    return 0
+}

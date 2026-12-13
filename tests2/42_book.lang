@@ -1,0 +1,24 @@
+# Регрессия ./lang book: --write подставляет Output, --block печатает вывод.
+int main() {
+    str lang = ""
+    if (len(file_read("lang")) > 0) { lang = "./lang" }
+    elif (len(file_read("../lang")) > 0) { lang = "../lang" }
+    elif (len(file_read("../../lang")) > 0) { lang = "../../lang" }
+    if (len(lang) == 0) { print("no lang binary"); return 1 }
+    str md = "vira_book_test_tmp.md"
+    str doc = "# T\n\n```lang\nint main() {\n    print(\"Hello\", 40 + 2)\n    return 0\n}\n```\n\nend\n"
+    file_write(md, doc)
+    i32 rc = sys_exec(lang + " book " + md + " --write > vira_book_test_log.txt 2>&1")
+    if (rc != 0) { print("book write rc", rc); print(file_read("vira_book_test_log.txt")); return 1 }
+    str after = file_read(md)
+    if (str_find(after, "<!-- vira:output -->") < 0) { print("no output marker"); return 1 }
+    if (str_find(after, "Hello 42") < 0) { print("no Hello 42 in doc"); print(after); return 1 }
+    i32 rc2 = sys_exec(lang + " book " + md + " --write > vira_book_test_log.txt 2>&1")
+    if (rc2 != 0) { print("book rewrite rc", rc2); return 1 }
+    str after2 = file_read(md)
+    if (str_count(after, "vira:output") != str_count(after2, "vira:output")) { print("markers duplicated"); return 1 }
+    remove_file(md)
+    remove_file("vira_book_test_log.txt")
+    print("BOOK_OK")
+    return 0
+}

@@ -1,0 +1,15 @@
+# Тест enum
+
+enum Color {
+    Red,
+    Green = 5,
+    Blue
+}
+
+int main() {
+    Color c = Color::Green
+    Color b = Color::Blue
+    print(Color::Red, c, b)
+    if (Color::Red != 0 || c != 5 || b != 6) { return 1 }
+    return 0
+}

@@ -1,0 +1,26 @@
+# 05: list и dict, foreach по ним
+
+int main() {
+    list xs = [7, 8, 9]
+    push(xs, 10)
+    i64 lsum = 0
+    for x in xs {
+        lsum += x
+    }
+
+    dict d = dict_new()
+    d["one"] = 1
+    d["two"] = 2
+    d["one"] = 11
+    i64 dsum = 0
+    for k, v in d {
+        dsum += v
+    }
+
+    print(lsum, dsum, len(d), d["one"], d["two"])
+    if (lsum != 34) { return 1 }
+    if (dsum != 13) { return 2 }
+    if (len(d) != 2) { return 3 }
+    if (d["one"] != 11) { return 4 }
+    return 0
+}

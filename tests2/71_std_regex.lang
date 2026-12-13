@@ -1,0 +1,66 @@
+import "std/regex.va";
+
+int main() {
+    i64 fails = 0
+
+    if (regex.find_first("hello world hello", "hello") == 0) { print("PASS find_first at0") } else { fails++; print("FAIL find_first at0", regex.find_first("hello world hello", "hello")) }
+    if (regex.find_first("abc", "x") == -1) { print("PASS find_first absent") } else { fails++; print("FAIL find_first absent") }
+    if (regex.find_first("abc", "") == 0) { print("PASS find_first empty needle") } else { fails++; print("FAIL find_first empty needle") }
+    if (regex.find_last("a.b.c.b", "b") == 6) { print("PASS find_last") } else { fails++; print("FAIL find_last", regex.find_last("a.b.c.b", "b")) }
+    if (regex.find_last("abc", "") == 3) { print("PASS find_last empty needle") } else { fails++; print("FAIL find_last empty needle") }
+    if (regex.find_last("abc", "z") == -1) { print("PASS find_last absent") } else { fails++; print("FAIL find_last absent") }
+
+    if (regex.count_all("hello", "l") == 2) { print("PASS count_all") } else { fails++; print("FAIL count_all") }
+    if (regex.count_all("aaa", "aa") == 1) { print("PASS count_all non-overlapping") } else { fails++; print("FAIL count_all non-overlapping") }
+    if (regex.count_all("abc", "") == 0) { print("PASS count_all empty needle") } else { fails++; print("FAIL count_all empty needle") }
+    if (regex.count_overlapping("aaa", "aa") == 2) { print("PASS count_overlapping") } else { fails++; print("FAIL count_overlapping") }
+    if (regex.count_overlapping("ababab", "aba") == 2) { print("PASS count_overlapping abab") } else { fails++; print("FAIL count_overlapping abab") }
+    if (regex.count_overlapping("abc", "") == 0) { print("PASS count_overlapping empty") } else { fails++; print("FAIL count_overlapping empty") }
+
+    dyn i64[] pos = regex.find_all_positions("aaa", "aa")
+    if (len(pos) == 2 && pos[0] == 0 && pos[1] == 1) { print("PASS find_all_positions overlapping") } else { fails++; print("FAIL find_all_positions len", len(pos)) }
+    dyn i64[] pos2 = regex.find_all_positions("abc", "")
+    if (len(pos2) == 0) { print("PASS find_all_positions empty needle") } else { fails++; print("FAIL find_all_positions empty needle") }
+    dyn str[] all = regex.find_all("aaa", "aa")
+    if (len(all) == 2 && all[0] == "aa" && all[1] == "aa") { print("PASS find_all overlapping") } else { fails++; print("FAIL find_all") }
+
+    dyn str[] parts = regex.split_by_pattern("a,b,c", ",")
+    if (len(parts) == 3 && parts[0] == "a" && parts[1] == "b" && parts[2] == "c") { print("PASS split_by_pattern") } else { fails++; print("FAIL split_by_pattern") }
+    dyn str[] parts2 = regex.split_by_pattern("aXXbXXc", "XX")
+    if (len(parts2) == 3 && parts2[1] == "b") { print("PASS split_by_pattern multi") } else { fails++; print("FAIL split_by_pattern multi") }
+    dyn str[] parts3 = regex.split_by_pattern("abc", "")
+    if (len(parts3) == 1 && parts3[0] == "abc") { print("PASS split_by_pattern empty needle") } else { fails++; print("FAIL split_by_pattern empty needle") }
+
+    if (regex.matches("hello", "ell") == true) { print("PASS matches true") } else { fails++; print("FAIL matches true") }
+    if (regex.matches("hello", "z") == false) { print("PASS matches false") } else { fails++; print("FAIL matches false") }
+    if (regex.matches("abc", "") == true) { print("PASS matches empty needle") } else { fails++; print("FAIL matches empty needle") }
+
+    if (regex.replace_all("hello", "l", "L") == "heLLo") { print("PASS replace_all") } else { fails++; print("FAIL replace_all", regex.replace_all("hello", "l", "L")) }
+    if (regex.replace_all("aaa", "a", "bb") == "bbbbbb") { print("PASS replace_all grow") } else { fails++; print("FAIL replace_all grow") }
+    if (regex.replace_all("abc", "", "x") == "abc") { print("PASS replace_all empty needle") } else { fails++; print("FAIL replace_all empty needle") }
+    if (regex.replace_first("aaa", "a", "b") == "baa") { print("PASS replace_first") } else { fails++; print("FAIL replace_first") }
+    if (regex.replace_first("abc", "z", "x") == "abc") { print("PASS replace_first absent") } else { fails++; print("FAIL replace_first absent") }
+    if (regex.replace_first("abc", "", "x") == "abc") { print("PASS replace_first empty needle") } else { fails++; print("FAIL replace_first empty needle") }
+
+    if (regex.find_first_wildcard("hello", "h.llo") == 0) { print("PASS wildcard at0") } else { fails++; print("FAIL wildcard at0") }
+    if (regex.find_first_wildcard("xabcy", "a.c") == 1) { print("PASS wildcard dot any") } else { fails++; print("FAIL wildcard dot any", regex.find_first_wildcard("xabcy", "a.c")) }
+    if (regex.find_first_wildcard("abc", "d.") == -1) { print("PASS wildcard absent") } else { fails++; print("FAIL wildcard absent") }
+    if (regex.find_first_wildcard("abc", "") == 0) { print("PASS wildcard empty pattern") } else { fails++; print("FAIL wildcard empty pattern") }
+    if (regex.find_first_wildcard("a.c", "a.c") == 0) { print("PASS wildcard dot matches literal dot too") } else { fails++; print("FAIL wildcard literal dot") }
+    if (regex.matches_wildcard("hello", "h.llo") == true) { print("PASS matches_wildcard true") } else { fails++; print("FAIL matches_wildcard true") }
+    if (regex.matches_wildcard("hello", "z.") == false) { print("PASS matches_wildcard false") } else { fails++; print("FAIL matches_wildcard false") }
+    if (regex.count_wildcard("aaaa", "a.") == 2) { print("PASS count_wildcard non-overlapping") } else { fails++; print("FAIL count_wildcard") }
+    if (regex.count_wildcard("abc", "") == 0) { print("PASS count_wildcard empty pattern") } else { fails++; print("FAIL count_wildcard empty") }
+
+    if (regex.find_first_of("hello", "ol") == 2) { print("PASS find_first_of") } else { fails++; print("FAIL find_first_of", regex.find_first_of("hello", "ol")) }
+    if (regex.find_first_of("hello", "z") == -1) { print("PASS find_first_of absent") } else { fails++; print("FAIL find_first_of absent") }
+    if (regex.find_first_of("hello", "") == -1) { print("PASS find_first_of empty chars") } else { fails++; print("FAIL find_first_of empty chars") }
+    if (regex.count_any("hello", "l") == 2) { print("PASS count_any") } else { fails++; print("FAIL count_any") }
+    if (regex.count_any("hello", "lo") == 3) { print("PASS count_any set") } else { fails++; print("FAIL count_any set") }
+    if (regex.count_any("hello", "ll") == 2) { print("PASS count_any dup chars") } else { fails++; print("FAIL count_any dup chars") }
+    if (regex.count_any("hello", "") == 0) { print("PASS count_any empty chars") } else { fails++; print("FAIL count_any empty chars") }
+
+    print("RESULT fails=", fails)
+    if (fails > 0) { return 1 }
+    return 0
+}

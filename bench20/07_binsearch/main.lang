@@ -1,0 +1,36 @@
+global u64 xst = 88172645463325252
+
+u64 rnd() {
+    xst = xst ^ (xst << 13)
+    xst = xst ^ (xst >>> 7)
+    xst = xst ^ (xst << 17)
+    return xst
+}
+
+int main() {
+    i32 n = 1000000
+    i64[] a = []
+    for i in (i32 k = 0; k < n; k++) {
+        push(a, k * 2)
+    }
+    i32 found = 0
+    for i in (i32 q = 0; q < 2000000; q++) {
+        i64 key = rnd() % (2 * n)
+        i64 lo = 0
+        i64 hi = n - 1
+        while (lo <= hi) {
+            i64 mid = (lo + hi) / 2
+            if (a[mid] == key) {
+                found++
+                break
+            }
+            if (a[mid] < key) {
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+    }
+    print(found)
+    return 0
+}

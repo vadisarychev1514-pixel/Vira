@@ -1,0 +1,28 @@
+import scalar;
+int main() {
+    print(euler_phi_i64(9), euler_phi_i64(36), mobius_i64(30), mobius_i64(4))
+    print(rad_i64(72), is_squarefree_i64(30), is_squarefree_i64(12))
+    print(prime_factorization_flat_i64(360))
+    print(smallest_prime_factor_i64(91), largest_prime_factor_i64(360))
+    print(big_omega_i64(360), little_omega_i64(360), sopfr_i64(360), is_semiprime_i64(9))
+    print(next_prime_i64(14), prev_prime_i64(14), nth_composite_i64(5))
+    print(is_emirp_i64(13), is_emirp_i64(11))
+    print(digit_factorial_sum_i64(145), is_harshad_i64(18), is_kaprekar_i64(9), is_kaprekar_i64(45))
+    print(is_abundant_i64(12), is_deficient_i64(8))
+    print(jacobi_symbol_i64(2, 15), jacobi_symbol_i64(5, 11), legendre_symbol_i64(2, 7), legendre_symbol_i64(3, 7))
+    print(is_quadratic_residue_i64(2, 7), smallest_primitive_root_i64(7), multiplicative_order_i64(2, 7))
+    print(is_prime_power_i64(27), is_prime_power_i64(12), is_mersenne_prime_i64(31), is_mersenne_prime_i64(15))
+    dyn i64[] cnt = [2, 1]
+    print(multinomial_i64(cnt), stirling2_i64(5, 2), bell_number_i64(4), derangements_i64(4))
+    print(partitions_i64(5), partitions_distinct_i64(5))
+    print(fib_array_i64(7), tribonacci_i64(6), lucas_i64(5), pell_i64(4), jacobsthal_i64(5))
+    print(pentagonal_i64(3), tri_number_i64(4), tetrahedral_i64(3), pascal_row_i64(5))
+    print(central_binomial_i64(4), falling_factorial_i64(6, 3), rising_factorial_i64(3, 3), double_factorial_i64(7))
+    print(popcount_i64(255), leading_zero_bits_i64(1), leading_zero_bits_i64(256), trailing_one_bits_i64(7))
+    print(bit_length_i64(256), bit_length_i64(0))
+    print(byteswap_i64(1), rotate_left_bits_i64(1, 3), rotate_right_bits_i64(8, 1))
+    print(isolate_lowest_bit_i64(12), clear_lowest_bit_i64(12), bit_smear_i64(9))
+    print(next_combination_bits_i64(11), reverse_nibbles_i64(18), swap_halves_i64(1))
+    print(highest_bit_mask_i64(12), bit_is_sparse_i64(10), bit_is_sparse_i64(12))
+    return 0
+}

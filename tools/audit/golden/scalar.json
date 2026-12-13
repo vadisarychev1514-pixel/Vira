@@ -1,0 +1,16 @@
+[
+  {"fn": "fib_i64", "args": [30], "expected": "832040"},
+  {"fn": "fib_i64", "args": [90], "expected": "2880067194370816120"},
+  {"fn": "primes_upto", "args": [30], "expected": "[2, 3, 5, 7, 11, 13, 17, 19, 23, 29]"},
+  {"fn": "binomial_i64", "args": [52, 5], "expected": "2598960"},
+  {"fn": "binomial_i64", "args": [20, 10], "expected": "184756"},
+  {"fn": "catalan_i64", "args": [10], "expected": "16796"},
+  {"fn": "catalan_i64", "args": [15], "expected": "9694845"},
+  {"fn": "stirling2_i64", "args": [8, 3], "expected": "966"},
+  {"fn": "stirling2_i64", "args": [10, 4], "expected": "34105"},
+  {"fn": "central_binomial_i64", "args": [10], "expected": "184756"},
+  {"fn": "num_is_prime", "args": [97], "expected": "1"},
+  {"fn": "num_is_prime", "args": [91], "expected": "0"},
+  {"fn": "num_is_prime", "args": [2], "expected": "1"},
+  {"fn": "num_is_prime", "args": [1], "expected": "0"}
+]

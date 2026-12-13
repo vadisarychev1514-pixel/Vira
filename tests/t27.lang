@@ -1,0 +1,14 @@
+# Тест union
+
+union Val {
+    i32 i;
+    float f;
+}
+
+int main() {
+    Val u;
+    u.i = 1065353216
+    print(u.i, u.f)
+    if (u.i != 1065353216) { return 1 }
+    return 0
+}

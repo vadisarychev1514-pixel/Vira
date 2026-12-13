@@ -1,0 +1,13 @@
+# Тест кортежей и деконструкции
+
+(i32, str) make_pair(i32 a, str s) {
+    return (a * 2, s)
+}
+
+int main() {
+    (i32, str) t = make_pair(21, "ok")
+    let (x, msg) = t
+    print(t.0, t.1, x, msg)
+    if (t.0 != 42 || x != 42 || msg != "ok") { return 1 }
+    return 0
+}

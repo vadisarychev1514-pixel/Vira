@@ -1,0 +1,28 @@
+# 07: raw struct, packed-структура, доступ к полям
+
+raw struct Pt {
+    i32 x
+    i32 y
+}
+
+struct Packed {
+    i24 a
+    i24 b
+    i16 c
+}
+
+int main() {
+    Pt p = [11, 22]
+    print(p.x, p.y, p.x + p.y)
+
+    Packed q = [100, 200, 3]
+    print(q.a + q.b + q.c)
+
+    p.x = 1
+    p.y = 2
+    print(p.x + p.y)
+
+    if (p.x + p.y != 3) { return 1 }
+    if (q.a + q.b + q.c != 303) { return 2 }
+    return 0
+}

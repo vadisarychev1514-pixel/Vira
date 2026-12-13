@@ -1,0 +1,66 @@
+# std/icplx.va — модуль icplx (import "std/icplx.va"), сгенерирован из
+# runtime/prelude/icplx.lang скриптом tools/gen_std_modules.py.
+# Не править вручную: правки вносить в прелюдию и перегенерировать.
+
+module icplx {
+# Библиотека прелюдии Vira: icplx (5 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+
+    pub dyn i64[] icplx_add_i64(dyn i64[] a, dyn i64[] b) {
+        dyn i64[] out
+        if (len(a) < 2 || len(b) < 2) { return out }
+        push(out, a[0] + b[0])
+        push(out, a[1] + b[1])
+        return out
+    
+}
+
+    pub dyn i64[] icplx_sub_i64(dyn i64[] a, dyn i64[] b) {
+        dyn i64[] out
+        if (len(a) < 2 || len(b) < 2) { return out }
+        push(out, a[0] - b[0])
+        push(out, a[1] - b[1])
+        return out
+    
+}
+
+    pub dyn i64[] icplx_mul_i64(dyn i64[] a, dyn i64[] b) {
+        dyn i64[] out
+        if (len(a) < 2 || len(b) < 2) { return out }
+        push(out, a[0] * b[0] - a[1] * b[1])
+        push(out, a[0] * b[1] + a[1] * b[0])
+        return out
+    
+}
+
+    pub dyn i64[] icplx_conj_i64(dyn i64[] a) {
+        dyn i64[] out
+        if (len(a) < 2) { return out }
+        push(out, a[0])
+        push(out, 0 - a[1])
+        return out
+    
+}
+
+    pub dyn i64[] icplx_pow_i64(dyn i64[] a, i64 k) {
+        dyn i64[] out
+        if (len(a) < 2) { return out }
+        if (k < 0) { return out }
+        i64 re = 1
+        i64 im = 0
+        i64 i = 0
+        while (i < k) {
+            i64 nre = re * a[0] - im * a[1]
+            i64 nim = re * a[1] + im * a[0]
+            re = nre
+            im = nim
+            i++
+        }
+        push(out, re)
+        push(out, im)
+        return out
+    
+}
+
+
+}

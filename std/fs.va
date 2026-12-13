@@ -1,0 +1,130 @@
+# std/fs.va — Filesystem helpers for Vira, wrapping the file_read /
+# file_write / remove_file / sys_exec / mkdir_one builtins.
+#
+# Honest limitations:
+# * file_exists / exists / is_dir / ensure_dir shell out via sys_exec
+#   ("test -f/-e/-d ...", "mkdir -p ..."), the same pattern the compiler
+#   driver itself uses (compiler/08_driver.lang: sys_exec("test -f ...")).
+#   There is no stat/access builtin. Paths are interpolated into a shell
+#   command inside double quotes, so a path containing '"', '$', '`' or
+#   '\' will misbehave (and '$'/'`' inside double quotes still execute).
+#   Use only trusted, simple paths here. In exchange, file_exists is
+#   correct for empty files, unlike a len(file_read(p)) > 0 test.
+# * There is no append builtin (no file_append in the runtime), so
+#   append_file / append_line read the whole file, concatenate in memory
+#   and rewrite it. Correct, but O(file size) per append.
+# * read_text returns "" both for a missing file and for an empty file;
+#   use file_exists to distinguish. file_size has the same ambiguity
+#   (missing file -> 0), and strings are NUL-terminated, so sizes and
+#   contents assume text files without embedded NUL bytes.
+# * sys_exec returns the raw system() wait status (0 == success,
+#   non-zero otherwise); the i1 results below map exactly that.
+# * read_lines is declared with a dyn str[] return type (module
+#   dyn-return support in the compiler parser):
+#     dyn str[] lines = fs.read_lines(path)
+
+module fs {
+    # Whole file contents ("" if missing/empty — see header). Text only.
+    pub str read_text(str p) {
+        return file_read(p)
+    }
+
+    # Overwrite path with text exactly (no trailing newline added).
+    # Returns true on success, false if the file cannot be opened.
+    pub i1 write_text(str p, str text) {
+        return file_write(p, text) == 0
+    }
+
+    # True iff a regular file exists at p (empty files count).
+    # Shells out to: test -f "<p>". See header limitations.
+    pub i1 file_exists(str p) {
+        return sys_exec("test -f \"" + p + "\"") == 0
+    }
+
+    # True iff anything (file or directory) exists at p.
+    # Shells out to: test -e "<p>". See header limitations.
+    pub i1 exists(str p) {
+        return sys_exec("test -e \"" + p + "\"") == 0
+    }
+
+    # True iff a directory exists at p.
+    # Shells out to: test -d "<p>". See header limitations.
+    pub i1 is_dir(str p) {
+        return sys_exec("test -d \"" + p + "\"") == 0
+    }
+
+    # File length in bytes as seen through read_text (len of contents).
+    # Missing file returns 0, same as an empty file. Text files only.
+    pub i64 file_size(str p) {
+        return len(file_read(p))
+    }
+
+    # Lines of the file, split on '\n', with trailing '\r' bytes stripped
+    # from each line (CRLF tolerated). A final trailing '\n' does NOT
+    # create an extra empty line; an empty or missing file returns an
+    # empty array; a file containing only "\n" returns [""].
+    pub dyn str[] read_lines(str p) {
+        dyn str[] out
+        str content = file_read(p)
+        if (len(content) == 0) { return out }
+        dyn str[] parts = str_split(content, "\n")
+        i64 total = len(parts)
+        if (content[len(content) - 1] == 10) { total-- }
+        i64 k = 0
+        while (k < total) {
+            str line = parts[k]
+            while (len(line) > 0 && line[len(line) - 1] == 13) { line = str_sub(line, 0, len(line) - 1) }
+            push(out, line)
+            k++
+        }
+        return out
+    }
+
+    # Write lines joined with '\n', each line terminated by '\n'
+    # (including the last). An empty array writes an empty file.
+    # Round-trips with read_lines. Returns true on success.
+    pub i1 write_lines(str p, dyn str[] lines) {
+        str text = ""
+        i64 i = 0
+        while (i < len(lines)) {
+            text = text + lines[i] + "\n"
+            i++
+        }
+        return file_write(p, text) == 0
+    }
+
+    # Append text to path, creating the file if needed, by reading the
+    # current contents, concatenating and rewriting (no append builtin
+    # exists; see header). Returns true on success.
+    pub i1 append_file(str p, str text) {
+        return file_write(p, file_read(p) + text) == 0
+    }
+
+    # Append one line (line + '\n') to path. Returns true on success.
+    pub i1 append_line(str p, str line) {
+        return append_file(p, line + "\n")
+    }
+
+    # Delete path (the remove_file builtin; on POSIX the C remove()
+    # also removes an empty directory). Returns true on success,
+    # false if path does not exist or cannot be removed.
+    pub i1 remove(str p) {
+        return remove_file(p) == 0
+    }
+
+    # Create exactly this one directory (the mkdir_one builtin, mode
+    # 0755). Fails (false) if the parent does not exist or if p already
+    # exists. For nested creation use ensure_dir.
+    pub i1 make_dir(str p) {
+        return mkdir_one(p) == 0
+    }
+
+    # Create p as a directory including missing parents, succeeding
+    # silently if it already exists ("mkdir -p"). Returns false for an
+    # empty path or if a non-directory exists at p. Shells out via
+    # sys_exec; see header limitations.
+    pub i1 ensure_dir(str p) {
+        if (len(p) == 0) { return false }
+        return sys_exec("mkdir -p \"" + p + "\"") == 0
+    }
+}

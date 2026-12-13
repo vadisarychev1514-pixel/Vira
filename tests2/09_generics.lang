@@ -1,0 +1,35 @@
+# 09: generics — класс Box<T>, функция id<T>, List<i32>, Dict
+
+class Crate<T> {
+    T item
+    Crate(T v) {
+        this.item = v
+    }
+    T get() {
+        return this.item
+    }
+}
+
+T twice_val<T>(T x) {
+    return x
+}
+
+int main() {
+    var ci = new Crate<i32>(123)
+    var cs = new Crate<str>("packed")
+    print(ci.get(), cs.get())
+    print(twice_val<i32>(7), twice_val<str>("ok"))
+
+    List<i32> nums = new List<i32>()
+    push(nums, 40)
+    push(nums, 2)
+    print(len(nums), nums[0] + nums[1])
+
+    Dict<str, i32> m = new Dict<str, i32>()
+    m["answer"] = 42
+    print(m["answer"])
+
+    if (ci.get() != 123) { return 1 }
+    if (cs.get() != "packed") { return 2 }
+    return 0
+}

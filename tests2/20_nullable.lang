@@ -1,0 +1,27 @@
+# 20: Nullable — T?, ?. и ??
+
+class Wrap {
+    i32 v
+    Wrap(i32 av) {
+        v = av
+    }
+    i32 get() {
+        return v
+    }
+}
+
+int main() {
+    i32? none = null
+    i32? some = 33
+    print(none ?? -1)
+    print(some ?? -1)
+
+    Wrap? absent = null
+    Wrap? present = Wrap(21)
+    print(absent?.get() ?? 0)
+    print(present?.get() ?? 0)
+
+    if ((none ?? 5) != 5) { return 1 }
+    if ((some ?? 5) != 33) { return 2 }
+    return 0
+}

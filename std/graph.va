@@ -1,0 +1,1983 @@
+# std/graph.va — модуль graph (import "std/graph.va"), сгенерирован из
+# runtime/prelude/graph.lang скриптом tools/gen_std_modules.py.
+# Не править вручную: правки вносить в прелюдию и перегенерировать.
+
+module graph {
+# Библиотека прелюдии Vira: graph (85 функций). Генерируется tools/gen_prelude.py;
+# драйвер подмешивает только используемые функции (ленивая прелюдия).
+#
+# КОНТРАКТ: adj — плоская матрица смежности n x n,
+#   len(adj) == n*n, вершины 0..n-1, adj[v*n+w] != 0 <=> ребро v->w.
+# На рассогласованных размерах/номерах — IndexOutOfBounds (VA414):
+# это предусловие вызывающего, проверка не дублируется в каждой функции.
+
+    pub dyn i64[] graph_bfs_distances_i64(dyn i64[] adj, i64 n, i64 src) {
+    dyn i64[] dist
+    i64 i = 0
+    while (i < n) { push(dist, -1); i++ }
+    if (src < 0 || src >= n) { return dist }
+    dyn i64[] q
+    push(q, src)
+    dist[src] = 0
+    i64 head = 0
+    while (head < len(q)) {
+        i64 v = q[head]
+        head++
+        i64 j = 0
+        while (j < n) {
+            if (adj[v * n + j] != 0 && dist[j] < 0) { dist[j] = dist[v] + 1; push(q, j) }
+            j++
+        }
+    }
+    return dist
+}
+
+    pub dyn i64[] graph_bfs_order_i64(dyn i64[] adj, i64 n, i64 start) {
+    dyn i64[] out
+    dyn i64[] vis
+    i64 i = 0
+    while (i < n) { push(vis, 0); i++ }
+    if (start < 0 || start >= n) { return out }
+    dyn i64[] q
+    push(q, start)
+    vis[start] = 1
+    i64 head = 0
+    while (head < len(q)) {
+        i64 v = q[head]
+        head++
+        push(out, v)
+        i64 j = 0
+        while (j < n) {
+            if (adj[v * n + j] != 0 && vis[j] == 0) { vis[j] = 1; push(q, j) }
+            j++
+        }
+    }
+    return out
+}
+
+    pub dyn i64[] graph_dfs_order_i64(dyn i64[] adj, i64 n, i64 start) {
+    dyn i64[] out
+    dyn i64[] vis
+    dyn i64[] st
+    i64 i = 0
+    while (i < n) { push(vis, 0); push(st, 0); i++ }
+    if (start < 0 || start >= n) { return out }
+    i64 sp = 0
+    st[sp] = start
+    sp++
+    vis[start] = 1
+    while (sp > 0) {
+        sp--
+        i64 v = st[sp]
+        push(out, v)
+        i64 j = n - 1
+        while (j >= 0) {
+            if (adj[v * n + j] != 0 && vis[j] == 0) { vis[j] = 1; st[sp] = j; sp++ }
+            j--
+        }
+    }
+    return out
+}
+
+    pub i64 graph_shortest_path_len_i64(dyn i64[] adj, i64 n, i64 src, i64 dst) {
+    dyn i64[] d = graph_bfs_distances_i64(adj, n, src)
+    if (dst < 0 || dst >= n) { return -1 }
+    return d[dst]
+}
+
+    pub i64 graph_count_components_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] vis
+    dyn i64[] st
+    i64 i = 0
+    while (i < n) { push(vis, 0); push(st, 0); i++ }
+    i64 comp = 0
+    i64 s = 0
+    while (s < n) {
+        if (vis[s] == 0) {
+            comp++
+            i64 sp = 0
+            st[sp] = s
+            sp++
+            vis[s] = 1
+            while (sp > 0) {
+                sp--
+                i64 v = st[sp]
+                i64 j = 0
+                while (j < n) {
+                    if (adj[v * n + j] != 0 && vis[j] == 0) { vis[j] = 1; st[sp] = j; sp++ }
+                    j++
+                }
+            }
+        }
+        s++
+    }
+    return comp
+}
+
+    pub i32 graph_is_connected_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    if (graph_count_components_i64(adj, n) == 1) { return 1 }
+    return 0
+}
+
+    pub i64 graph_edge_count_i64(dyn i64[] adj, i64 n) {
+    i64 cnt = 0
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) { if (adj[i * n + j] != 0) { cnt++ } j++ }
+        i++
+    }
+    return cnt
+}
+
+    pub dyn i64[] graph_out_degrees_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        i64 s = 0
+        i64 j = 0
+        while (j < n) { if (adj[i * n + j] != 0) { s++ } j++ }
+        push(out, s)
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] graph_in_degrees_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    i64 j = 0
+    while (j < n) {
+        i64 s = 0
+        i64 i = 0
+        while (i < n) { if (adj[i * n + j] != 0) { s++ } i++ }
+        push(out, s)
+        j++
+    }
+    return out
+}
+
+    pub dyn i64[] graph_topo_order_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] indeg
+    dyn i64[] q
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) { push(indeg, 0); i++ }
+    i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) { if (adj[i * n + j] != 0) { indeg[j]++ } j++ }
+        i++
+    }
+    i = 0
+    while (i < n) { if (indeg[i] == 0) { push(q, i) } i++ }
+    i64 head = 0
+    while (head < len(q)) {
+        i64 v = q[head]
+        head++
+        push(out, v)
+        i64 j = 0
+        while (j < n) {
+            if (adj[v * n + j] != 0) {
+                indeg[j]--
+                if (indeg[j] == 0) { push(q, j) }
+            }
+            j++
+        }
+    }
+    return out
+}
+
+    pub i32 graph_has_cycle_directed_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] t = graph_topo_order_i64(adj, n)
+    if (len(t) < n) { return 1 }
+    return 0
+}
+
+    pub i32 graph_is_bipartite_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] color
+    i64 i = 0
+    while (i < n) { push(color, -1); i++ }
+    dyn i64[] q
+    i64 s = 0
+    while (s < n) {
+        if (color[s] < 0) {
+            color[s] = 0
+            i64 qh = len(q)
+            push(q, s)
+            i64 head = qh
+            while (head < len(q)) {
+                i64 v = q[head]
+                head++
+                i64 j = 0
+                while (j < n) {
+                    if (adj[v * n + j] != 0) {
+                        if (color[j] < 0) { color[j] = 1 - color[v]; push(q, j) }
+                        elif (color[j] == color[v]) { return 0 }
+                    }
+                    j++
+                }
+            }
+        }
+        s++
+    }
+    return 1
+}
+
+    pub i64 graph_diameter_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return -1 }
+    i64 best = 0
+    i64 s = 0
+    while (s < n) {
+        dyn i64[] d = graph_bfs_distances_i64(adj, n, s)
+        i64 t = 0
+        while (t < n) {
+            if (d[t] < 0) { return -1 }
+            if (d[t] > best) { best = d[t] }
+            t++
+        }
+        s++
+    }
+    return best
+}
+
+    pub i64 graph_reachable_pairs_i64(dyn i64[] adj, i64 n) {
+    i64 total = 0
+    i64 s = 0
+    while (s < n) {
+        dyn i64[] d = graph_bfs_distances_i64(adj, n, s)
+        i64 t = 0
+        while (t < n) { if (t != s && d[t] >= 0) { total++ } t++ }
+        s++
+    }
+    return total
+}
+
+    pub i32 graph_is_tree_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    if (graph_is_connected_i64(adj, n) == 0) { return 0 }
+    if (graph_edge_count_i64(adj, n) == n - 1) { return 1 }
+    return 0
+}
+
+    pub i32 graph_has_cycle_undirected_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    i64 comp = graph_count_components_i64(adj, n)
+    i64 edges = graph_edge_count_i64(adj, n)
+    if (edges > n - comp) { return 1 }
+    return 0
+}
+
+    pub dyn i64[] graph_dijkstra_distances_i64(dyn i64[] wmat, i64 n, i64 src) {
+    dyn i64[] dist
+    dyn i64[] used
+    i64 i = 0
+    while (i < n) { push(dist, -1); push(used, 0); i++ }
+    if (src < 0 || src >= n) { return dist }
+    dist[src] = 0
+    i64 iter = 0
+    while (iter < n) {
+        i64 u = -1
+        i64 best = 0
+        i64 k = 0
+        while (k < n) {
+            if (used[k] == 0 && dist[k] >= 0 && (u < 0 || dist[k] < best)) { u = k; best = dist[k] }
+            k++
+        }
+        if (u < 0) { break }
+        used[u] = 1
+        i64 v = 0
+        while (v < n) {
+            i64 w = wmat[u * n + v]
+            if (w > 0) {
+                i64 nd = dist[u] + w
+                if (dist[v] < 0 || nd < dist[v]) { dist[v] = nd }
+            }
+            v++
+        }
+        iter++
+    }
+    return dist
+}
+
+    pub dyn i64[] graph_dijkstra_path_i64(dyn i64[] wmat, i64 n, i64 src, i64 dst) {
+    dyn i64[] out
+    dyn i64[] dist
+    dyn i64[] used
+    dyn i64[] parent
+    i64 i = 0
+    while (i < n) { push(dist, -1); push(used, 0); push(parent, -1); i++ }
+    if (src < 0 || src >= n || dst < 0 || dst >= n) { return out }
+    dist[src] = 0
+    i64 iter = 0
+    while (iter < n) {
+        i64 u = -1
+        i64 best = 0
+        i64 k = 0
+        while (k < n) {
+            if (used[k] == 0 && dist[k] >= 0 && (u < 0 || dist[k] < best)) { u = k; best = dist[k] }
+            k++
+        }
+        if (u < 0) { break }
+        used[u] = 1
+        i64 v = 0
+        while (v < n) {
+            i64 w = wmat[u * n + v]
+            if (w > 0) {
+                i64 nd = dist[u] + w
+                if (dist[v] < 0 || nd < dist[v]) { dist[v] = nd; parent[v] = u }
+            }
+            v++
+        }
+        iter++
+    }
+    if (dist[dst] < 0) { return out }
+    dyn i64[] rev
+    i64 cur = dst
+    while (cur >= 0) {
+        push(rev, cur)
+        if (cur == src) { break }
+        cur = parent[cur]
+    }
+    i64 j = len(rev) - 1
+    while (j >= 0) { push(out, rev[j]); j-- }
+    return out
+}
+
+    pub dyn i64[] graph_bellman_ford_i64(dyn i64[] wmat, i64 n, i64 src) {
+    dyn i64[] dist
+    i64 i = 0
+    while (i < n) { push(dist, -1); i++ }
+    if (src < 0 || src >= n) { return dist }
+    dist[src] = 0
+    i64 iter = 0
+    while (iter < n) {
+        i64 u = 0
+        while (u < n) {
+            if (dist[u] >= 0) {
+                i64 v = 0
+                while (v < n) {
+                    i64 w = wmat[u * n + v]
+                    if (w != 0 && u != v) {
+                        i64 nd = dist[u] + w
+                        if (dist[v] < 0 || nd < dist[v]) { dist[v] = nd }
+                    }
+                    v++
+                }
+            }
+            u++
+        }
+        iter++
+    }
+    return dist
+}
+
+    pub dyn i64[] graph_floyd_warshall_i64(dyn i64[] wmat, i64 n) {
+    dyn i64[] dist
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) {
+            if (i == j) { push(dist, 0) }
+            elif (wmat[i * n + j] != 0) { push(dist, wmat[i * n + j]) }
+            else { push(dist, -1) }
+            j++
+        }
+        i++
+    }
+    i64 k = 0
+    while (k < n) {
+        i = 0
+        while (i < n) {
+            if (dist[i * n + k] >= 0) {
+                i64 j = 0
+                while (j < n) {
+                    if (dist[k * n + j] >= 0) {
+                        i64 nd = dist[i * n + k] + dist[k * n + j]
+                        if (dist[i * n + j] < 0 || nd < dist[i * n + j]) { dist[i * n + j] = nd }
+                    }
+                    j++
+                }
+            }
+            i++
+        }
+        k++
+    }
+    return dist
+}
+
+    pub i64 graph_floyd_distance_i64(dyn i64[] wmat, i64 n, i64 src, i64 dst) {
+    if (src < 0 || src >= n || dst < 0 || dst >= n) { return -1 }
+    dyn i64[] d = graph_floyd_warshall_i64(wmat, n)
+    return d[src * n + dst]
+}
+
+    pub dyn i64[] graph_prim_parents_i64(dyn i64[] wmat, i64 n) {
+    dyn i64[] parent
+    dyn i64[] best
+    dyn i64[] used
+    i64 i = 0
+    while (i < n) { push(parent, -1); push(best, -1); push(used, 0); i++ }
+    if (n <= 0) { return parent }
+    best[0] = 0
+    i64 iter = 0
+    while (iter < n) {
+        i64 u = -1
+        i64 bv = 0
+        i64 k = 0
+        while (k < n) {
+            if (used[k] == 0 && best[k] >= 0 && (u < 0 || best[k] < bv)) { u = k; bv = best[k] }
+            k++
+        }
+        if (u < 0) { break }
+        used[u] = 1
+        i64 v = 0
+        while (v < n) {
+            i64 w = wmat[u * n + v]
+            if (w > 0 && used[v] == 0 && (best[v] < 0 || w < best[v])) { best[v] = w; parent[v] = u }
+            v++
+        }
+        iter++
+    }
+    return parent
+}
+
+    pub i64 graph_prim_mst_cost_i64(dyn i64[] wmat, i64 n) {
+    if (n <= 1) { return 0 }
+    dyn i64[] parent = graph_prim_parents_i64(wmat, n)
+    i64 total = 0
+    i64 roots = 0
+    i64 i = 0
+    while (i < n) {
+        if (parent[i] < 0) { roots++ } else { total += wmat[parent[i] * n + i] }
+        i++
+    }
+    if (roots != 1) { return -1 }
+    return total
+}
+
+    pub i64 graph_kruskal_mst_cost_i64(dyn i64[] wmat, i64 n) {
+    if (n <= 1) { return 0 }
+    dyn i64[] eu
+    dyn i64[] ev
+    dyn i64[] ew
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            if (wmat[i * n + j] > 0) { push(eu, i); push(ev, j); push(ew, wmat[i * n + j]) }
+            j++
+        }
+        i++
+    }
+    i64 m = len(ew)
+    i64 a = 0
+    while (a < m) {
+        i64 b = a + 1
+        while (b < m) {
+            if (ew[b] < ew[a]) {
+                i64 tw = ew[a]; ew[a] = ew[b]; ew[b] = tw
+                i64 tu = eu[a]; eu[a] = eu[b]; eu[b] = tu
+                i64 tv = ev[a]; ev[a] = ev[b]; ev[b] = tv
+            }
+            b++
+        }
+        a++
+    }
+    dyn i64[] dsu
+    i = 0
+    while (i < n) { push(dsu, i); i++ }
+    i64 total = 0
+    i64 taken = 0
+    i64 e = 0
+    while (e < m) {
+        i64 ru = eu[e]
+        while (dsu[ru] != ru) { dsu[ru] = dsu[dsu[ru]]; ru = dsu[ru] }
+        i64 rv = ev[e]
+        while (dsu[rv] != rv) { dsu[rv] = dsu[dsu[rv]]; rv = dsu[rv] }
+        if (ru != rv) { dsu[ru] = rv; total += ew[e]; taken++ }
+        e++
+    }
+    if (taken != n - 1) { return -1 }
+    return total
+}
+
+    pub i64 graph_weighted_edge_sum_i64(dyn i64[] wmat, i64 n) {
+    i64 total = 0
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) { total += wmat[i * n + j]; j++ }
+        i++
+    }
+    return total
+}
+
+    pub i64 graph_min_edge_weight_i64(dyn i64[] wmat, i64 n) {
+    i64 best = -1
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            i64 w = wmat[i * n + j]
+            if (w > 0 && (best < 0 || w < best)) { best = w }
+            j++
+        }
+        i++
+    }
+    return best
+}
+
+    pub i64 graph_max_edge_weight_i64(dyn i64[] wmat, i64 n) {
+    i64 best = -1
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            i64 w = wmat[i * n + j]
+            if (w > best) { best = w }
+            j++
+        }
+        i++
+    }
+    return best
+}
+
+    pub i32 graph_is_strongly_connected_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    i64 s = 0
+    while (s < n) {
+        dyn i64[] d = graph_bfs_distances_i64(adj, n, s)
+        i64 t = 0
+        while (t < n) { if (d[t] < 0) { return 0 } t++ }
+        s++
+    }
+    return 1
+}
+
+    pub dyn i64[] graph_transitive_closure_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n * n) { push(out, 0); i++ }
+    i64 s = 0
+    while (s < n) {
+        dyn i64[] d = graph_bfs_distances_i64(adj, n, s)
+        i64 t = 0
+        while (t < n) {
+            if (t != s && d[t] >= 0) { out[s * n + t] = 1 }
+            t++
+        }
+        s++
+    }
+    return out
+}
+
+    pub i64 graph_shortest_path_count_i64(dyn i64[] adj, i64 n, i64 src, i64 dst) {
+    dyn i64[] dist
+    dyn i64[] cnt
+    i64 i = 0
+    while (i < n) { push(dist, -1); push(cnt, 0); i++ }
+    if (src < 0 || src >= n || dst < 0 || dst >= n) { return 0 }
+    dyn i64[] q
+    push(q, src)
+    dist[src] = 0
+    cnt[src] = 1
+    i64 head = 0
+    while (head < len(q)) {
+        i64 u = q[head]
+        head++
+        i64 v = 0
+        while (v < n) {
+            if (adj[u * n + v] != 0) {
+                if (dist[v] < 0) { dist[v] = dist[u] + 1; cnt[v] = cnt[u]; push(q, v) }
+                elif (dist[v] == dist[u] + 1) { cnt[v] += cnt[u] }
+            }
+            v++
+        }
+    }
+    return cnt[dst]
+}
+
+    pub dyn i64[] graph_multi_bfs_distances_i64(dyn i64[] adj, i64 n, dyn i64[] sources) {
+    dyn i64[] dist
+    i64 i = 0
+    while (i < n) { push(dist, -1); i++ }
+    dyn i64[] q
+    i = 0
+    while (i < len(sources)) {
+        i64 s = sources[i]
+        if (s >= 0 && s < n && dist[s] < 0) { dist[s] = 0; push(q, s) }
+        i++
+    }
+    i64 head = 0
+    while (head < len(q)) {
+        i64 u = q[head]
+        head++
+        i64 v = 0
+        while (v < n) {
+            if (adj[u * n + v] != 0 && dist[v] < 0) { dist[v] = dist[u] + 1; push(q, v) }
+            v++
+        }
+    }
+    return dist
+}
+
+    pub i64 graph_longest_path_dag_i64(dyn i64[] wmat, i64 n, i64 src) {
+    dyn i64[] indeg
+    dyn i64[] dist
+    i64 i = 0
+    while (i < n) { push(indeg, 0); push(dist, -1); i++ }
+    if (src < 0 || src >= n) { return -1 }
+    i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) { if (wmat[i * n + j] != 0) { indeg[j]++ } j++ }
+        i++
+    }
+    dyn i64[] q
+    i = 0
+    while (i < n) { if (indeg[i] == 0) { push(q, i) } i++ }
+    dist[src] = 0
+    i64 head = 0
+    while (head < len(q)) {
+        i64 u = q[head]
+        head++
+        i64 v = 0
+        while (v < n) {
+            i64 w = wmat[u * n + v]
+            if (w != 0) {
+                indeg[v]--
+                if (dist[u] >= 0) {
+                    i64 nd = dist[u] + w
+                    if (nd > dist[v]) { dist[v] = nd }
+                }
+                if (indeg[v] == 0) { push(q, v) }
+            }
+            v++
+        }
+    }
+    i64 best = 0
+    i = 0
+    while (i < n) { if (dist[i] > best) { best = dist[i] } i++ }
+    return best
+}
+
+    pub dyn i64[] graph_reverse_edges_copy_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) { push(out, adj[j * n + i]); j++ }
+        i++
+    }
+    return out
+}
+
+    pub i32 graph_is_symmetric_adj_i64(dyn i64[] adj, i64 n) {
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            i64 a1 = 0
+            if (adj[i * n + j] != 0) { a1 = 1 }
+            i64 a2 = 0
+            if (adj[j * n + i] != 0) { a2 = 1 }
+            if (a1 != a2) { return 0 }
+            j++
+        }
+        i++
+    }
+    return 1
+}
+
+    pub i32 graph_has_self_loop_i64(dyn i64[] adj, i64 n) {
+    i64 i = 0
+    while (i < n) { if (adj[i * n + i] != 0) { return 1 } i++ }
+    return 0
+}
+
+    pub i64 graph_self_loop_count_i64(dyn i64[] adj, i64 n) {
+    i64 cnt = 0
+    i64 i = 0
+    while (i < n) { if (adj[i * n + i] != 0) { cnt++ } i++ }
+    return cnt
+}
+
+    pub dyn i64[] graph_leaves_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        i64 deg = 0
+        i64 j = 0
+        while (j < n) { if (j != i && adj[i * n + j] != 0) { deg++ } j++ }
+        if (deg == 1) { push(out, i) }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] graph_isolated_vertices_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        i64 deg = 0
+        i64 j = 0
+        while (j < n) { if (j != i && adj[i * n + j] != 0) { deg++ } j++ }
+        if (deg == 0) { push(out, i) }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] graph_vertices_by_degree_desc_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] deg
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        i64 d = 0
+        i64 j = 0
+        while (j < n) { if (j != i && adj[i * n + j] != 0) { d++ } j++ }
+        push(deg, d)
+        push(out, i)
+        i++
+    }
+    i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j + 1 < n - i) {
+            i64 x = out[j]
+            i64 y = out[j + 1]
+            i64 sw = 0
+            if (deg[x] < deg[y]) { sw = 1 }
+            if (deg[x] == deg[y] && x > y) { sw = 1 }
+            if (sw == 1) { out[j] = y; out[j + 1] = x }
+            j++
+        }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] graph_complete_digraph_i64(i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) { if (i != j) { push(out, 1) } else { push(out, 0) } j++ }
+        i++
+    }
+    return out
+}
+
+    pub i32 graph_eulerian_circuit_undirected_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            i64 a1 = 0
+            if (adj[i * n + j] != 0) { a1 = 1 }
+            i64 a2 = 0
+            if (adj[j * n + i] != 0) { a2 = 1 }
+            if (a1 != a2) { return 0 }
+            j++
+        }
+        i++
+    }
+    dyn i64[] deg
+    i = 0
+    while (i < n) {
+        i64 d = 0
+        i64 j = 0
+        while (j < n) { if (j != i && adj[i * n + j] != 0) { d++ } j++ }
+        if (d % 2 == 1) { return 0 }
+        push(deg, d)
+        i++
+    }
+    i64 first = -1
+    i = 0
+    while (i < n) { if (deg[i] > 0 && first < 0) { first = i } i++ }
+    if (first < 0) { return 1 }
+    dyn i64[] vis
+    dyn i64[] st
+    i = 0
+    while (i < n) { push(vis, 0); push(st, 0); i++ }
+    i64 sp = 0
+    st[sp] = first
+    sp++
+    vis[first] = 1
+    while (sp > 0) {
+        sp--
+        i64 v = st[sp]
+        i64 j = 0
+        while (j < n) {
+            if (j != v && adj[v * n + j] != 0 && vis[j] == 0) { vis[j] = 1; st[sp] = j; sp++ }
+            j++
+        }
+    }
+    i = 0
+    while (i < n) { if (deg[i] > 0 && vis[i] == 0) { return 0 } i++ }
+    return 1
+}
+
+    pub i32 graph_eulerian_path_undirected_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            i64 a1 = 0
+            if (adj[i * n + j] != 0) { a1 = 1 }
+            i64 a2 = 0
+            if (adj[j * n + i] != 0) { a2 = 1 }
+            if (a1 != a2) { return 0 }
+            j++
+        }
+        i++
+    }
+    dyn i64[] deg
+    i64 odd = 0
+    i = 0
+    while (i < n) {
+        i64 d = 0
+        i64 j = 0
+        while (j < n) { if (j != i && adj[i * n + j] != 0) { d++ } j++ }
+        if (d % 2 == 1) { odd++ }
+        push(deg, d)
+        i++
+    }
+    if (odd != 0 && odd != 2) { return 0 }
+    i64 first = -1
+    i = 0
+    while (i < n) { if (deg[i] > 0 && first < 0) { first = i } i++ }
+    if (first < 0) { return 1 }
+    dyn i64[] vis
+    dyn i64[] st
+    i = 0
+    while (i < n) { push(vis, 0); push(st, 0); i++ }
+    i64 sp = 0
+    st[sp] = first
+    sp++
+    vis[first] = 1
+    while (sp > 0) {
+        sp--
+        i64 v = st[sp]
+        i64 j = 0
+        while (j < n) {
+            if (j != v && adj[v * n + j] != 0 && vis[j] == 0) { vis[j] = 1; st[sp] = j; sp++ }
+            j++
+        }
+    }
+    i = 0
+    while (i < n) { if (deg[i] > 0 && vis[i] == 0) { return 0 } i++ }
+    return 1
+}
+
+    pub i32 graph_eulerian_circuit_directed_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    dyn i64[] indeg
+    dyn i64[] outdeg
+    dyn i64[] vis
+    dyn i64[] st
+    i64 i = 0
+    while (i < n) { push(indeg, 0); push(outdeg, 0); push(vis, 0); push(st, 0); i++ }
+    i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) {
+            if (adj[i * n + j] != 0) { outdeg[i]++; indeg[j]++ }
+            j++
+        }
+        i++
+    }
+    i = 0
+    while (i < n) { if (indeg[i] != outdeg[i]) { return 0 } i++ }
+    i64 first = -1
+    i = 0
+    while (i < n) { if (indeg[i] + outdeg[i] > 0 && first < 0) { first = i } i++ }
+    if (first < 0) { return 1 }
+    i64 sp = 0
+    st[sp] = first
+    sp++
+    vis[first] = 1
+    while (sp > 0) {
+        sp--
+        i64 v = st[sp]
+        i64 j = 0
+        while (j < n) {
+            if (j != v && (adj[v * n + j] != 0 || adj[j * n + v] != 0) && vis[j] == 0) { vis[j] = 1; st[sp] = j; sp++ }
+            j++
+        }
+    }
+    i = 0
+    while (i < n) { if (indeg[i] + outdeg[i] > 0 && vis[i] == 0) { return 0 } i++ }
+    return 1
+}
+
+    pub i32 graph_eulerian_path_directed_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    dyn i64[] indeg
+    dyn i64[] outdeg
+    dyn i64[] vis
+    dyn i64[] st
+    i64 i = 0
+    while (i < n) { push(indeg, 0); push(outdeg, 0); push(vis, 0); push(st, 0); i++ }
+    i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) {
+            if (adj[i * n + j] != 0) { outdeg[i]++; indeg[j]++ }
+            j++
+        }
+        i++
+    }
+    i64 start = 0
+    i64 finish = 0
+    i = 0
+    while (i < n) {
+        i64 diff = outdeg[i] - indeg[i]
+        if (diff == 1) { start++ } else {
+            if (diff == 0 - 1) { finish++ } else {
+                if (diff != 0) { return 0 }
+            }
+        }
+        i++
+    }
+    if ((start != 0 || finish != 0) && (start != 1 || finish != 1)) { return 0 }
+    i64 first = -1
+    i = 0
+    while (i < n) { if (indeg[i] + outdeg[i] > 0 && first < 0) { first = i } i++ }
+    if (first < 0) { return 1 }
+    i64 sp = 0
+    st[sp] = first
+    sp++
+    vis[first] = 1
+    while (sp > 0) {
+        sp--
+        i64 v = st[sp]
+        i64 j = 0
+        while (j < n) {
+            if (j != v && (adj[v * n + j] != 0 || adj[j * n + v] != 0) && vis[j] == 0) { vis[j] = 1; st[sp] = j; sp++ }
+            j++
+        }
+    }
+    i = 0
+    while (i < n) { if (indeg[i] + outdeg[i] > 0 && vis[i] == 0) { return 0 } i++ }
+    return 1
+}
+
+    pub i64 graph_triangle_count_undirected_i64(dyn i64[] adj, i64 n) {
+    i64 cnt = 0
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            i64 k = j + 1
+            while (k < n) {
+                i64 e1 = 0
+                if (adj[i * n + j] != 0 || adj[j * n + i] != 0) { e1 = 1 }
+                i64 e2 = 0
+                if (adj[i * n + k] != 0 || adj[k * n + i] != 0) { e2 = 1 }
+                i64 e3 = 0
+                if (adj[j * n + k] != 0 || adj[k * n + j] != 0) { e3 = 1 }
+                if (e1 == 1 && e2 == 1 && e3 == 1) { cnt++ }
+                k++
+            }
+            j++
+        }
+        i++
+    }
+    return cnt
+}
+
+    pub dyn i64[] graph_triangles_flat_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            i64 k = j + 1
+            while (k < n) {
+                i64 e1 = 0
+                if (adj[i * n + j] != 0 || adj[j * n + i] != 0) { e1 = 1 }
+                i64 e2 = 0
+                if (adj[i * n + k] != 0 || adj[k * n + i] != 0) { e2 = 1 }
+                i64 e3 = 0
+                if (adj[j * n + k] != 0 || adj[k * n + j] != 0) { e3 = 1 }
+                if (e1 == 1 && e2 == 1 && e3 == 1) { push(out, i); push(out, j); push(out, k) }
+                k++
+            }
+            j++
+        }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] graph_bridges_flat_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    dyn i64[] vis
+    dyn i64[] st
+    i64 i = 0
+    while (i < n) { push(vis, 0); push(st, 0); i++ }
+    i64 orig = 0
+    i64 s = 0
+    while (s < n) {
+        if (vis[s] == 0) {
+            orig++
+            i64 sp = 0
+            st[sp] = s
+            sp++
+            vis[s] = 1
+            while (sp > 0) {
+                sp--
+                i64 v = st[sp]
+                i64 j = 0
+                while (j < n) {
+                    if (j != v && (adj[v * n + j] != 0 || adj[j * n + v] != 0) && vis[j] == 0) { vis[j] = 1; st[sp] = j; sp++ }
+                    j++
+                }
+            }
+        }
+        s++
+    }
+    i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            i64 has = 0
+            if (adj[i * n + j] != 0 || adj[j * n + i] != 0) { has = 1 }
+            if (has == 1) {
+                i64 t = 0
+                while (t < n) { vis[t] = 0; t++ }
+                i64 comp = 0
+                s = 0
+                while (s < n) {
+                    if (vis[s] == 0) {
+                        comp++
+                        i64 sp2 = 0
+                        st[sp2] = s
+                        sp2++
+                        vis[s] = 1
+                        while (sp2 > 0) {
+                            sp2--
+                            i64 v = st[sp2]
+                            i64 w = 0
+                            while (w < n) {
+                                i64 skip = 0
+                                if ((v == i && w == j) || (v == j && w == i)) { skip = 1 }
+                                if (skip == 0 && w != v && (adj[v * n + w] != 0 || adj[w * n + v] != 0) && vis[w] == 0) { vis[w] = 1; st[sp2] = w; sp2++ }
+                                w++
+                            }
+                        }
+                    }
+                    s++
+                }
+                if (comp > orig) { push(out, i); push(out, j) }
+            }
+            j++
+        }
+        i++
+    }
+    return out
+}
+
+    pub dyn i64[] graph_articulation_points_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    dyn i64[] vis
+    dyn i64[] st
+    i64 i = 0
+    while (i < n) { push(vis, 0); push(st, 0); i++ }
+    i64 orig = 0
+    i64 s = 0
+    while (s < n) {
+        if (vis[s] == 0) {
+            orig++
+            i64 sp = 0
+            st[sp] = s
+            sp++
+            vis[s] = 1
+            while (sp > 0) {
+                sp--
+                i64 v = st[sp]
+                i64 j = 0
+                while (j < n) {
+                    if (j != v && (adj[v * n + j] != 0 || adj[j * n + v] != 0) && vis[j] == 0) { vis[j] = 1; st[sp] = j; sp++ }
+                    j++
+                }
+            }
+        }
+        s++
+    }
+    i64 rem = 0
+    while (rem < n) {
+        i64 t = 0
+        while (t < n) { vis[t] = 0; t++ }
+        i64 comp = 0
+        s = 0
+        while (s < n) {
+            if (s != rem && vis[s] == 0) {
+                comp++
+                i64 sp2 = 0
+                st[sp2] = s
+                sp2++
+                vis[s] = 1
+                while (sp2 > 0) {
+                    sp2--
+                    i64 v = st[sp2]
+                    i64 w = 0
+                    while (w < n) {
+                        if (w != rem && w != v && (adj[v * n + w] != 0 || adj[w * n + v] != 0) && vis[w] == 0) { vis[w] = 1; st[sp2] = w; sp2++ }
+                        w++
+                    }
+                }
+            }
+            s++
+        }
+        if (comp > orig) { push(out, rem) }
+        rem++
+    }
+    return out
+}
+
+    pub dyn i64[] graph_core_numbers_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] core
+    i64 i = 0
+    while (i < n) { push(core, 0); i++ }
+    i64 kk = 1
+    while (kk <= n) {
+        dyn i64[] alive
+        i = 0
+        while (i < n) { push(alive, 1); i++ }
+        i64 changed = 1
+        while (changed == 1) {
+            changed = 0
+            i64 v = 0
+            while (v < n) {
+                if (alive[v] == 1) {
+                    i64 deg = 0
+                    i64 w = 0
+                    while (w < n) {
+                        if (w != v && alive[w] == 1 && (adj[v * n + w] != 0 || adj[w * n + v] != 0)) { deg++ }
+                        w++
+                    }
+                    if (deg < kk) { alive[v] = 0; changed = 1 }
+                }
+                v++
+            }
+        }
+        i = 0
+        while (i < n) { if (alive[i] == 1) { core[i] = kk } i++ }
+        kk++
+    }
+    return core
+}
+
+    pub i64 graph_degeneracy_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] core = graph_core_numbers_i64(adj, n)
+    i64 best = 0
+    i64 i = 0
+    while (i < len(core)) { if (core[i] > best) { best = core[i] } i++ }
+    return best
+}
+
+    pub dyn i64[] graph_greedy_coloring_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] colors
+    i64 i = 0
+    while (i < n) { push(colors, -1); i++ }
+    i64 v = 0
+    while (v < n) {
+        i64 c = 0
+        while (c < n + 1) {
+            i64 used = 0
+            i64 u = 0
+            while (u < n) {
+                if (u != v && (adj[v * n + u] != 0 || adj[u * n + v] != 0) && colors[u] == c) { used = 1 }
+                u++
+            }
+            if (used == 0) { break }
+            c++
+        }
+        colors[v] = c
+        v++
+    }
+    return colors
+}
+
+    pub dyn i64[] graph_color_by_degree_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] deg
+    dyn i64[] order
+    dyn i64[] colors
+    i64 i = 0
+    while (i < n) {
+        i64 d = 0
+        i64 j = 0
+        while (j < n) { if (j != i && (adj[i * n + j] != 0 || adj[j * n + i] != 0)) { d++ } j++ }
+        push(deg, d)
+        push(order, i)
+        push(colors, -1)
+        i++
+    }
+    i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j + 1 < n - i) {
+            i64 x = order[j]
+            i64 y = order[j + 1]
+            i64 sw = 0
+            if (deg[x] < deg[y]) { sw = 1 }
+            if (deg[x] == deg[y] && x > y) { sw = 1 }
+            if (sw == 1) { order[j] = y; order[j + 1] = x }
+            j++
+        }
+        i++
+    }
+    i64 pos = 0
+    while (pos < n) {
+        i64 v = order[pos]
+        i64 c = 0
+        while (c < n + 1) {
+            i64 used = 0
+            i64 u = 0
+            while (u < n) {
+                if (u != v && (adj[v * n + u] != 0 || adj[u * n + v] != 0) && colors[u] == c) { used = 1 }
+                u++
+            }
+            if (used == 0) { break }
+            c++
+        }
+        colors[v] = c
+        pos++
+    }
+    return colors
+}
+
+    pub i64 graph_chromatic_upper_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    dyn i64[] colors = graph_greedy_coloring_i64(adj, n)
+    i64 best = 0
+    i64 i = 0
+    while (i < len(colors)) { if (colors[i] + 1 > best) { best = colors[i] + 1 } i++ }
+    return best
+}
+
+    pub i32 graph_is_valid_coloring_i64(dyn i64[] adj, i64 n, dyn i64[] colors) {
+    if (len(colors) < n) { return 0 }
+    i64 i = 0
+    while (i < n) { if (colors[i] < 0) { return 0 } i++ }
+    i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) {
+            if (i != j && adj[i * n + j] != 0 && colors[i] == colors[j]) { return 0 }
+            j++
+        }
+        i++
+    }
+    return 1
+}
+
+    pub i64 graph_max_clique_size_bruteforce_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    i64 total = 1
+    i64 t = 0
+    while (t < n) { total = total * 2; t++ }
+    dyn i64[] bits
+    i64 i = 0
+    while (i < n) { push(bits, 0); i++ }
+    i64 best = 0
+    i64 mask = 0
+    while (mask < total) {
+        i64 tmp = mask
+        i64 pop = 0
+        i64 v = 0
+        while (v < n) { bits[v] = tmp % 2; if (bits[v] == 1) { pop++ } tmp = tmp / 2; v++ }
+        i64 ok = 1
+        i64 a = 0
+        while (a < n) {
+            i64 b = a + 1
+            while (b < n) {
+                if (bits[a] == 1 && bits[b] == 1 && adj[a * n + b] == 0 && adj[b * n + a] == 0) { ok = 0 }
+                b++
+            }
+            a++
+        }
+        if (ok == 1 && pop > best) { best = pop }
+        mask++
+    }
+    return best
+}
+
+    pub i64 graph_independent_set_size_bruteforce_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    i64 total = 1
+    i64 t = 0
+    while (t < n) { total = total * 2; t++ }
+    dyn i64[] bits
+    i64 i = 0
+    while (i < n) { push(bits, 0); i++ }
+    i64 best = 0
+    i64 mask = 0
+    while (mask < total) {
+        i64 tmp = mask
+        i64 pop = 0
+        i64 v = 0
+        while (v < n) { bits[v] = tmp % 2; if (bits[v] == 1) { pop++ } tmp = tmp / 2; v++ }
+        i64 ok = 1
+        i64 a = 0
+        while (a < n) {
+            i64 b = a + 1
+            while (b < n) {
+                if (bits[a] == 1 && bits[b] == 1 && (adj[a * n + b] != 0 || adj[b * n + a] != 0)) { ok = 0 }
+                b++
+            }
+            a++
+        }
+        if (ok == 1 && pop > best) { best = pop }
+        mask++
+    }
+    return best
+}
+
+    pub i64 graph_vertex_cover_size_bruteforce_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    return n - graph_independent_set_size_bruteforce_i64(adj, n)
+}
+
+    pub dyn i64[] graph_dominating_set_greedy_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    dyn i64[] covered
+    dyn i64[] chosen
+    i64 i = 0
+    while (i < n) { push(covered, 0); push(chosen, 0); i++ }
+    i64 covered_cnt = 0
+    while (covered_cnt < n) {
+        i64 bestv = -1
+        i64 bestgain = -1
+        i64 v = 0
+        while (v < n) {
+            if (chosen[v] == 0) {
+                i64 gain = 0
+                i64 u = 0
+                while (u < n) {
+                    if (covered[u] == 0 && (u == v || adj[v * n + u] != 0 || adj[u * n + v] != 0)) { gain++ }
+                    u++
+                }
+                if (gain > bestgain) { bestgain = gain; bestv = v }
+            }
+            v++
+        }
+        if (bestv < 0) { break }
+        chosen[bestv] = 1
+        push(out, bestv)
+        i64 u2 = 0
+        while (u2 < n) {
+            if ((u2 == bestv || adj[bestv * n + u2] != 0 || adj[u2 * n + bestv] != 0) && covered[u2] == 0) { covered[u2] = 1; covered_cnt++ }
+            u2++
+        }
+    }
+    return out
+}
+
+    pub i64 graph_dominating_set_size_greedy_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] ds = graph_dominating_set_greedy_i64(adj, n)
+    return len(ds)
+}
+
+    pub dyn i64[] graph_eccentricities_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        dyn i64[] d = graph_bfs_distances_i64(adj, n, i)
+        i64 mx = 0
+        i64 bad = 0
+        i64 j = 0
+        while (j < n) {
+            if (d[j] < 0) { bad = 1 } else {
+                if (d[j] > mx) { mx = d[j] }
+            }
+            j++
+        }
+        if (bad == 1) { push(out, -1) } else { push(out, mx) }
+        i++
+    }
+    return out
+}
+
+    pub i64 graph_radius_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return -1 }
+    dyn i64[] ecc = graph_eccentricities_i64(adj, n)
+    i64 best = -1
+    i64 i = 0
+    while (i < n) {
+        if (ecc[i] < 0) { return -1 }
+        if (best < 0 || ecc[i] < best) { best = ecc[i] }
+        i++
+    }
+    return best
+}
+
+    pub dyn i64[] graph_center_vertices_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    if (n <= 0) { return out }
+    dyn i64[] ecc = graph_eccentricities_i64(adj, n)
+    i64 best = -1
+    i64 i = 0
+    while (i < n) {
+        if (ecc[i] < 0) { return out }
+        if (best < 0 || ecc[i] < best) { best = ecc[i] }
+        i++
+    }
+    i = 0
+    while (i < n) { if (ecc[i] == best) { push(out, i) } i++ }
+    return out
+}
+
+    pub dyn i64[] graph_all_pairs_distances_flat_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        dyn i64[] d = graph_bfs_distances_i64(adj, n, i)
+        i64 j = 0
+        while (j < n) { push(out, d[j]); j++ }
+        i++
+    }
+    return out
+}
+
+    pub i64 graph_wiener_index_i64(dyn i64[] adj, i64 n) {
+    if (n <= 1) { return 0 }
+    dyn i64[] sym
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) {
+            if (adj[i * n + j] != 0 || adj[j * n + i] != 0) { push(sym, 1) } else { push(sym, 0) }
+            j++
+        }
+        i++
+    }
+    i64 total = 0
+    i = 0
+    while (i < n) {
+        dyn i64[] d = graph_bfs_distances_i64(sym, n, i)
+        i64 j = i + 1
+        while (j < n) {
+            if (d[j] < 0) { return -1 }
+            total += d[j]
+            j++
+        }
+        i++
+    }
+    return total
+}
+
+    pub i64 graph_betweenness_pair_count_i64(dyn i64[] adj, i64 n, i64 v) {
+    if (v < 0 || v >= n) { return 0 }
+    dyn i64[] dv = graph_bfs_distances_i64(adj, n, v)
+    i64 cnt = 0
+    i64 s = 0
+    while (s < n) {
+        if (s != v) {
+            dyn i64[] ds = graph_bfs_distances_i64(adj, n, s)
+            i64 t = 0
+            while (t < n) {
+                if (t != v && t != s && ds[t] >= 0 && ds[v] >= 0 && dv[t] >= 0) {
+                    if (ds[t] == ds[v] + dv[t]) { cnt++ }
+                }
+                t++
+            }
+        }
+        s++
+    }
+    return cnt
+}
+
+    pub dyn i64[] graph_reachable_set_i64(dyn i64[] adj, i64 n, i64 src) {
+    dyn i64[] out
+    if (src < 0 || src >= n) { return out }
+    dyn i64[] d = graph_bfs_distances_i64(adj, n, src)
+    i64 j = 0
+    while (j < n) { if (d[j] >= 0) { push(out, j) } j++ }
+    return out
+}
+
+    pub dyn i64[] graph_scc_ids_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] reach
+    i64 s = 0
+    while (s < n) {
+        dyn i64[] d = graph_bfs_distances_i64(adj, n, s)
+        i64 t = 0
+        while (t < n) {
+            if (d[t] >= 0) { push(reach, 1) } else { push(reach, 0) }
+            t++
+        }
+        s++
+    }
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) {
+        i64 mn = i
+        i64 j = 0
+        while (j < n) {
+            if (reach[i * n + j] == 1 && reach[j * n + i] == 1 && j < mn) { mn = j }
+            j++
+        }
+        push(out, mn)
+        i++
+    }
+    return out
+}
+
+    pub i64 graph_condensation_edge_count_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] ids = graph_scc_ids_i64(adj, n)
+    dyn i64[] seen_a
+    dyn i64[] seen_b
+    i64 cnt = 0
+    i64 i = 0
+    while (i < n) {
+        i64 j = 0
+        while (j < n) {
+            if (adj[i * n + j] != 0 && ids[i] != ids[j]) {
+                i64 dup = 0
+                i64 k = 0
+                while (k < len(seen_a)) {
+                    if (seen_a[k] == ids[i] && seen_b[k] == ids[j]) { dup = 1 }
+                    k++
+                }
+                if (dup == 0) { push(seen_a, ids[i]); push(seen_b, ids[j]); cnt++ }
+            }
+            j++
+        }
+        i++
+    }
+    return cnt
+}
+
+    pub dyn i64[] graph_topological_levels_i64(dyn i64[] adj, i64 n) {
+    dyn i64[] out
+    i64 i = 0
+    while (i < n) { push(out, 0); i++ }
+    if (graph_has_cycle_directed_i64(adj, n) == 1) {
+        i = 0
+        while (i < n) { out[i] = -1; i++ }
+        return out
+    }
+    i64 iter = 0
+    while (iter < n) {
+        i64 a = 0
+        while (a < n) {
+            i64 b = 0
+            while (b < n) {
+                if (adj[a * n + b] != 0 && out[b] < out[a] + 1) { out[b] = out[a] + 1 }
+                b++
+            }
+            a++
+        }
+        iter++
+    }
+    return out
+}
+
+    pub i32 graph_hamiltonian_path_exists_i64(dyn i64[] adj, i64 n) {
+    if (n <= 0) { return 0 }
+    if (n == 1) { return 1 }
+    dyn i64[] perm
+    i64 i = 0
+    while (i < n) { push(perm, i); i++ }
+    i64 done = 0
+    while (done == 0) {
+        i64 ok = 1
+        i64 k = 0
+        while (k + 1 < n) {
+            if (adj[perm[k] * n + perm[k + 1]] == 0) { ok = 0 }
+            k++
+        }
+        if (ok == 1) { return 1 }
+        i64 p = n - 2
+        while (p >= 0 && perm[p] >= perm[p + 1]) { p-- }
+        if (p < 0) { done = 1 } else {
+            i64 q = n - 1
+            while (perm[q] <= perm[p]) { q-- }
+            i64 tmp = perm[p]
+            perm[p] = perm[q]
+            perm[q] = tmp
+            i64 lo = p + 1
+            i64 hi = n - 1
+            while (lo < hi) {
+                i64 t2 = perm[lo]
+                perm[lo] = perm[hi]
+                perm[hi] = t2
+                lo++
+                hi--
+            }
+        }
+    }
+    return 0
+}
+
+    pub i64 graph_tsp_bruteforce_i64(dyn i64[] wmat, i64 n) {
+    if (n <= 0) { return -1 }
+    if (n == 1) { return 0 }
+    dyn i64[] perm
+    i64 i = 1
+    while (i < n) { push(perm, i); i++ }
+    i64 m = n - 1
+    i64 best = -1
+    i64 done = 0
+    while (done == 0) {
+        i64 ok = 1
+        i64 cost = 0
+        i64 prev = 0
+        i64 k = 0
+        while (k < m) {
+            i64 cur = perm[k]
+            i64 w = wmat[prev * n + cur]
+            if (w <= 0) { ok = 0 } else { cost += w }
+            prev = cur
+            k++
+        }
+        i64 wb = wmat[prev * n + 0]
+        if (wb <= 0) { ok = 0 } else { cost += wb }
+        if (ok == 1 && (best < 0 || cost < best)) { best = cost }
+        i64 p = m - 2
+        while (p >= 0 && perm[p] >= perm[p + 1]) { p-- }
+        if (p < 0) { done = 1 } else {
+            i64 q = m - 1
+            while (perm[q] <= perm[p]) { q-- }
+            i64 tmp = perm[p]
+            perm[p] = perm[q]
+            perm[q] = tmp
+            i64 lo = p + 1
+            i64 hi = m - 1
+            while (lo < hi) {
+                i64 t2 = perm[lo]
+                perm[lo] = perm[hi]
+                perm[hi] = t2
+                lo++
+                hi--
+            }
+        }
+    }
+    return best
+}
+
+    pub dyn i64[] graph_tsp_path_bruteforce_i64(dyn i64[] wmat, i64 n) {
+    dyn i64[] out
+    if (n <= 0) { return out }
+    if (n == 1) { push(out, 0); return out }
+    dyn i64[] perm
+    dyn i64[] bestperm
+    i64 i = 1
+    while (i < n) { push(perm, i); push(bestperm, i); i++ }
+    i64 m = n - 1
+    i64 best = -1
+    i64 done = 0
+    while (done == 0) {
+        i64 ok = 1
+        i64 cost = 0
+        i64 prev = 0
+        i64 k = 0
+        while (k < m) {
+            i64 cur = perm[k]
+            i64 w = wmat[prev * n + cur]
+            if (w <= 0) { ok = 0 } else { cost += w }
+            prev = cur
+            k++
+        }
+        if (ok == 1 && (best < 0 || cost < best)) {
+            best = cost
+            i64 t = 0
+            while (t < m) { bestperm[t] = perm[t]; t++ }
+        }
+        i64 p = m - 2
+        while (p >= 0 && perm[p] >= perm[p + 1]) { p-- }
+        if (p < 0) { done = 1 } else {
+            i64 q = m - 1
+            while (perm[q] <= perm[p]) { q-- }
+            i64 tmp = perm[p]
+            perm[p] = perm[q]
+            perm[q] = tmp
+            i64 lo = p + 1
+            i64 hi = m - 1
+            while (lo < hi) {
+                i64 t2 = perm[lo]
+                perm[lo] = perm[hi]
+                perm[hi] = t2
+                lo++
+                hi--
+            }
+        }
+    }
+    if (best < 0) { return out }
+    push(out, 0)
+    i = 0
+    while (i < m) { push(out, bestperm[i]); i++ }
+    return out
+}
+
+    pub dyn i64[] graph_tsp_cycle_path_i64(dyn i64[] wmat, i64 n) {
+    dyn i64[] out
+    if (n <= 0) { return out }
+    if (n == 1) { push(out, 0); return out }
+    dyn i64[] perm
+    dyn i64[] bestperm
+    i64 i = 1
+    while (i < n) { push(perm, i); push(bestperm, i); i++ }
+    i64 m = n - 1
+    i64 best = -1
+    i64 done = 0
+    while (done == 0) {
+        i64 ok = 1
+        i64 cost = 0
+        i64 prev = 0
+        i64 k = 0
+        while (k < m) {
+            i64 cur = perm[k]
+            i64 w = wmat[prev * n + cur]
+            if (w <= 0) { ok = 0 } else { cost += w }
+            prev = cur
+            k++
+        }
+        i64 wb = wmat[prev * n + 0]
+        if (wb <= 0) { ok = 0 } else { cost += wb }
+        if (ok == 1 && (best < 0 || cost < best)) {
+            best = cost
+            i64 t = 0
+            while (t < m) { bestperm[t] = perm[t]; t++ }
+        }
+        i64 p = m - 2
+        while (p >= 0 && perm[p] >= perm[p + 1]) { p-- }
+        if (p < 0) { done = 1 } else {
+            i64 q = m - 1
+            while (perm[q] <= perm[p]) { q-- }
+            i64 tmp = perm[p]
+            perm[p] = perm[q]
+            perm[q] = tmp
+            i64 lo = p + 1
+            i64 hi = m - 1
+            while (lo < hi) {
+                i64 t2 = perm[lo]
+                perm[lo] = perm[hi]
+                perm[hi] = t2
+                lo++
+                hi--
+            }
+        }
+    }
+    if (best < 0) { return out }
+    push(out, 0)
+    i = 0
+    while (i < m) { push(out, bestperm[i]); i++ }
+    push(out, 0)
+    return out
+}
+
+    pub dyn i64[] graph_common_neighbors_i64(dyn i64[] adj, i64 n, i64 u, i64 v) {
+    dyn i64[] out
+    if (u < 0 || u >= n || v < 0 || v >= n || u == v) { return out }
+    i64 w = 0
+    while (w < n) {
+        if (w != u && w != v) {
+            i64 eu = 0
+            if (adj[u * n + w] != 0 || adj[w * n + u] != 0) { eu = 1 }
+            i64 ev = 0
+            if (adj[v * n + w] != 0 || adj[w * n + v] != 0) { ev = 1 }
+            if (eu == 1 && ev == 1) { push(out, w) }
+        }
+        w++
+    }
+    return out
+}
+
+    pub i64 graph_common_neighbor_count_i64(dyn i64[] adj, i64 n, i64 u, i64 v) {
+    dyn i64[] cn = graph_common_neighbors_i64(adj, n, u, v)
+    return len(cn)
+}
+
+    pub dyn i64[] graph_neighbors_flat_i64(dyn i64[] adj, i64 n, i64 v) {
+    dyn i64[] out
+    if (v < 0 || v >= n) { return out }
+    i64 j = 0
+    while (j < n) {
+        if (j != v && adj[v * n + j] != 0) { push(out, j) }
+        j++
+    }
+    return out
+}
+
+    pub dyn i64[] graph_in_neighbors_flat_i64(dyn i64[] adj, i64 n, i64 v) {
+    dyn i64[] out
+    if (v < 0 || v >= n) { return out }
+    i64 j = 0
+    while (j < n) {
+        if (j != v && adj[j * n + v] != 0) { push(out, j) }
+        j++
+    }
+    return out
+}
+
+    pub i64 graph_distance_sum_i64(dyn i64[] adj, i64 n, i64 src) {
+    if (src < 0 || src >= n) { return -1 }
+    dyn i64[] d = graph_bfs_distances_i64(adj, n, src)
+    i64 total = 0
+    i64 j = 0
+    while (j < n) {
+        if (d[j] < 0) { return -1 }
+        total += d[j]
+        j++
+    }
+    return total
+}
+
+    pub i64 graph_undirected_edge_count_i64(dyn i64[] adj, i64 n) {
+    i64 cnt = 0
+    i64 i = 0
+    while (i < n) {
+        i64 j = i + 1
+        while (j < n) {
+            if (adj[i * n + j] != 0 || adj[j * n + i] != 0) { cnt++ }
+            j++
+        }
+        i++
+    }
+    return cnt
+}
+
+    pub dyn i64[] graph_bfs_path_i64(dyn i64[] adj, i64 n, i64 src, i64 dst) {
+        dyn i64[] out
+        if (n <= 0 || src < 0 || src >= n || dst < 0 || dst >= n) { return out }
+        if (len(adj) < n * n) { return out }
+        dyn i64[] parent
+        i64 i = 0
+        while (i < n) { push(parent, -1); i++ }
+        dyn i64[] q
+        push(q, src)
+        parent[src] = src
+        i64 head = 0
+        while (head < len(q)) {
+            i64 v = q[head]
+            head++
+            i64 j = 0
+            while (j < n) {
+                if (adj[v * n + j] != 0 && parent[j] < 0) { parent[j] = v; push(q, j) }
+                j++
+            }
+        }
+        if (parent[dst] < 0) { return out }
+        dyn i64[] rev
+        i64 cur = dst
+        i64 done = 0
+        while (done == 0) {
+            push(rev, cur)
+            if (cur == src) { done = 1 }
+            if (done == 0) { cur = parent[cur] }
+        }
+        i64 k = len(rev) - 1
+        while (k >= 0) { push(out, rev[k]); k-- }
+        return out
+    
+}
+
+    pub dyn i64[] graph_component_labels_i64(dyn i64[] adj, i64 n) {
+        dyn i64[] lab
+        if (n <= 0) { return lab }
+        if (len(adj) < n * n) { return lab }
+        i64 i = 0
+        while (i < n) { push(lab, -1); i++ }
+        i64 comp = 0
+        i64 s0 = 0
+        while (s0 < n) {
+            if (lab[s0] < 0) {
+                dyn i64[] q
+                push(q, s0)
+                lab[s0] = comp
+                i64 head = 0
+                while (head < len(q)) {
+                    i64 v = q[head]
+                    head++
+                    i64 j = 0
+                    while (j < n) {
+                        if (adj[v * n + j] != 0 && lab[j] < 0) { lab[j] = comp; push(q, j) }
+                        j++
+                    }
+                }
+                comp++
+            }
+            s0++
+        }
+        return lab
+    
+}
+
+    pub i64 graph_min_degree_vertex_i64(dyn i64[] adj, i64 n) {
+        if (n <= 0 || len(adj) < n * n) { return -1 }
+        i64 best = 0
+        i64 bestd = 0
+        i64 i = 0
+        while (i < n) {
+            i64 d = 0
+            i64 j = 0
+            while (j < n) {
+                if (j != i && adj[i * n + j] != 0) { d++ }
+                j++
+            }
+            if (i == 0 || d < bestd) { bestd = d; best = i }
+            i++
+        }
+        return best
+    
+}
+
+    pub i64 graph_max_degree_vertex_i64(dyn i64[] adj, i64 n) {
+        if (n <= 0 || len(adj) < n * n) { return -1 }
+        i64 best = 0
+        i64 bestd = 0
+        i64 i = 0
+        while (i < n) {
+            i64 d = 0
+            i64 j = 0
+            while (j < n) {
+                if (j != i && adj[i * n + j] != 0) { d++ }
+                j++
+            }
+            if (i == 0 || d > bestd) { bestd = d; best = i }
+            i++
+        }
+        return best
+    
+}
+
+    pub i64 graph_is_complete_undirected_i64(dyn i64[] adj, i64 n) {
+        if (n <= 0 || len(adj) < n * n) { return 0 }
+        i64 i = 0
+        while (i < n) {
+            i64 j = 0
+            while (j < n) {
+                if (i != j && adj[i * n + j] == 0) { return 0 }
+                j++
+            }
+            i++
+        }
+        return 1
+    
+}
+
+    pub dyn i64[] graph_edges_flat_i64(dyn i64[] adj, i64 n) {
+        dyn i64[] out
+        if (n <= 0 || len(adj) < n * n) { return out }
+        i64 i = 0
+        while (i < n) {
+            i64 j = i + 1
+            while (j < n) {
+                if (adj[i * n + j] != 0) { push(out, i); push(out, j) }
+                j++
+            }
+            i++
+        }
+        return out
+    
+}
+
+
+}

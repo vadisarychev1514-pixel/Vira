@@ -1,0 +1,27 @@
+int main() {
+    i32 n = 10000000
+    i32* memo = mall(i32, n)
+    memo[1] = 1
+    i32 best = 0
+    i32 i = 2
+    while (i < n) {
+        i64 x = i
+        i32 steps = 0
+        while (x >= n || memo[x] == 0) {
+            if (x % 2 == 0) {
+                x = x / 2
+            } else {
+                x = 3 * x + 1
+            }
+            steps++
+        }
+        steps += memo[x]
+        memo[i] = steps
+        if (steps > best) {
+            best = steps
+        }
+        i++
+    }
+    print(best)
+    return 0
+}

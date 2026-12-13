@@ -1,0 +1,38 @@
+# std/olymp.va — олимпиадная математика: суммы степеней/прогрессий,
+# число Фробениуса, представимость монетами, инверсии и знак перестановки,
+# шестиугольные числа, пифагоровы тройки. Значения сверены с python3.
+
+import "std/olymp.va";
+int main() {
+    print(olymp.sum_k_powers_i64(10, 2))
+    print(olymp.sum_k_powers_i64(10, 3))
+    print(olymp.sum_k_powers_i64(5, 0))
+    print(olymp.sum_arith_prog_i64(1, 2, 100))
+    print(olymp.sum_geom_prog_i64(1, 2, 10))
+    print(olymp.sum_geom_prog_i64(3, 3, 4))
+    print(olymp.frobenius_number_i64(3, 5))
+    print(olymp.frobenius_number_i64(4, 7))
+    print(olymp.frobenius_number_i64(6, 10))
+    print(olymp.is_representable_i64(8, 3, 5))
+    print(olymp.is_representable_i64(7, 3, 5))
+    dyn i64[] a = [3, 1, 2]
+    print(olymp.inversion_count_i64(a))
+    dyn i64[] b = [5, 4, 3, 2, 1]
+    print(olymp.inversion_count_i64(b))
+    dyn i64[] p1 = [0, 1, 2]
+    print(olymp.permutation_sign_i64(p1))
+    dyn i64[] p2 = [1, 0, 2]
+    print(olymp.permutation_sign_i64(p2))
+    dyn i64[] p3 = [2, 0, 1]
+    print(olymp.permutation_sign_i64(p3))
+    dyn i64[] p4 = [0, 0, 1]
+    print(olymp.permutation_sign_i64(p4))
+    print(olymp.hexagonal_number_i64(5))
+    print(olymp.is_hexagonal_i64(45))
+    print(olymp.is_hexagonal_i64(46))
+    print(olymp.is_pythagorean_triple_i64(3, 4, 5))
+    print(olymp.is_pythagorean_triple_i64(3, 4, 6))
+    print(olymp.pythagorean_triples_upto_i64(25))
+    print(olymp.count_pythagorean_triples_i64(25))
+    return 0
+}

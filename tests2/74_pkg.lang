@@ -1,0 +1,53 @@
+# pkg: локальная path-зависимость из vira.proj подключается при сборке.
+# Временный проект в /tmp: библиотека pkglib/lib.va (module greetx),
+# приложение делает import "greetx/lib.va" и вызывает greetx.*.
+
+str flat(str s) {
+    dyn str[] ls = str_split(s, "\n")
+    str r = ""
+    i64 i = 0
+    while (i < len(ls)) {
+        if (len(ls[i]) > 0) {
+            if (len(r) > 0) { r = r + "|" }
+            r = r + str_trim(ls[i])
+        }
+        i++
+    }
+    return r
+}
+
+i32 rc_of(i32 wrc) {
+    if (wrc == 0) { return 0 }
+    if (wrc < 0) { return 1 }
+    i32 c = wrc / 256
+    if (c == 0) { return 1 }
+    return c
+}
+
+int main() {
+    str base = "/tmp/vira_pkg74"
+    sys_exec("rm -rf \"" + base + "\" && mkdir -p \"" + base + "/app\" \"" + base + "/pkglib\"")
+    file_write(base + "/pkglib/lib.va", "module greetx {\n    pub str hello(str n) { return \"hi \" + n }\n    pub i64 twice(i64 x) { return x * 2 }\n}\n")
+    file_write(base + "/app/main.va", "import \"greetx/lib.va\";\nint main() {\n    print(greetx.hello(\"pkg\"))\n    print(greetx.twice(21))\n    return 0\n}\n")
+    file_write(base + "/app/vira.proj", "name=pkgapp\nentry=main.va\nout=bin/pkgapp\nfast=0\n[dependencies]\ngreetx = { path = \"../pkglib\" }\n")
+    str bin = "./lang"
+    if (len(file_read(bin)) == 0) { bin = "lang" }
+    str lp = base + "/pkg.log"
+    i32 prc = rc_of(sys_exec("\"" + bin + "\" pkg install \"" + base + "/app/vira.proj\" > \"" + lp + "\" 2>&1"))
+    print("pkg_install rc=" + str_from_i64(prc) + " out=[" + flat(file_read(lp)) + "]")
+    str bp = base + "/app.bin"
+    str blp = base + "/build.log"
+    i32 brc = rc_of(sys_exec("\"" + bin + "\" build \"" + base + "/app\" -o \"" + bp + "\" > \"" + blp + "\" 2>&1"))
+    if (brc != 0) {
+        print("pkg_build rc=" + str_from_i64(brc) + " out=[" + flat(file_read(blp)) + "]")
+        sys_exec("rm -rf \"" + base + "\"")
+        return 0
+    }
+    print("pkg_build rc=0")
+    str op = base + "/run.out"
+    str ep = base + "/run.err"
+    i32 rrc = rc_of(sys_exec("\"" + bp + "\" > \"" + op + "\" 2> \"" + ep + "\""))
+    print("pkg_run rc=" + str_from_i64(rrc) + " out=[" + flat(file_read(op)) + "] err=[" + flat(file_read(ep)) + "]")
+    sys_exec("rm -rf \"" + base + "\"")
+    return 0
+}

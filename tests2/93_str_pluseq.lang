@@ -1,0 +1,27 @@
+# D6 P1: str += str собирается и работает (раньше VA404: add i8*).
+# Покрыты: локальная переменная, само-конкатенация, поле класса,
+# элемент dyn str[] — все пути идут через gen_arith_op -> __str_concat.
+
+class Log {
+    str buf;
+
+    void put(str s) { buf += s }
+}
+
+int main() {
+    str s = "a"
+    s += "b"
+    print(s)
+    s += s
+    print(s)
+    Log lg = new Log()
+    lg.put("x")
+    lg.put("y")
+    print(lg.buf)
+    dyn str[] parts = ["m", "n"]
+    parts[0] += "!"
+    print(parts[0])
+    print(parts[1])
+    if (s == "abab" && lg.buf == "xy" && parts[0] == "m!") { print("OK") }
+    return 0
+}

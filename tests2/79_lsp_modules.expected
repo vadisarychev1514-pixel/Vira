@@ -1,0 +1,11 @@
+exit-ok 1
+diag-clean 1
+hover-member 1
+hover-module 1
+compl-members 1
+compl-no-builtin 1
+compl-import 1
+def-member 1
+def-module 1
+sym-module 1
+sym-member 1
