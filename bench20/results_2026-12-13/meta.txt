@@ -1,0 +1,31 @@
+date: 2026-12-13T17:09:23+00:00
+host: e2b.local Intel(R) Xeon(R) Processor @ 2.60GHz
+cores_pinned: 2,3
+protocol: adaptive (owner directive 2026-12-13)
+  probe: 3 runs, warmup 1 (vira_def, cpp_o2, rust_o)
+  clear aspect (both criterion ratios diverge >2x): 12 runs, warmup 1
+  otherwise (close pair <=25% or middle zone): 30 runs, warmup 3
+  probe median > 10s: 3 runs for that config
+toolchains: Vira v2.0 (self-hosted, LLVM 19 + LLD)  | g++ (Debian 14.2.0-19) 14.2.0 | rustc 1.85.1 (4eb161250 2025-03-15) (built from a source tarball) | hyperfine hyperfine 1.19.0
+aspects: 01_startup
+02_int_loop
+03_float_loop
+04_fib
+05_ack
+06_qsort
+07_binsearch
+08_sieve
+09_matmul
+10_bandwidth
+11_list
+12_hashmap
+13_strbuild
+14_strparse
+15_dynarray
+16_branchmach
+17_collatz
+18_strstr
+19_ptrchase
+20_strchurn
+21_alloc
+22_dynarray_grow

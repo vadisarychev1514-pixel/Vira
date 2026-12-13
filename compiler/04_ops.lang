@@ -1129,7 +1129,8 @@ str gen_mul() {
             str mop = "fmul"
             if (op == "/") { mop = "fdiv" }
             if (op == "%") { mop = "frem" }
-            if (g_opt_lvl >= 2 && op != "%") { mop = mop + " fast" }
+            # OD-2 D3: fast-math не добавляем — строгая FP-семантика на любом
+            # уровне (реассоциация на opt2 меняла результаты: t60 1999 vs 2000)
             str res = fresh_tmp(); emit("  %" + res + " = " + mop + " double " + av + ", " + bv)
             e = "double:%" + res
             cont
@@ -1215,7 +1216,7 @@ str gen_add() {
             str av = cast_val(res_val(e), lt, t); str bv = cast_val(res_val(r), rt, t)
             str mop = "fadd"
             if (op == "-") { mop = "fsub" }
-            if (g_opt_lvl >= 2) { mop = mop + " fast" }
+            # OD-2 D3: fast-math не добавляем — см. комментарий выше (fmul/fdiv)
             str res = fresh_tmp(); emit("  %" + res + " = " + mop + " double " + av + ", " + bv)
             e = "double:%" + res
         } else {
