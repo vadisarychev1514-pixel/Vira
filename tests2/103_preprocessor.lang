@@ -1,0 +1,27 @@
+# препроцессор (гл. 18): #define, #if/#else/#endif, #ifdef/#endif.
+# В tests/ путь покрыт t22; здесь — дубль в tests2 для свипа гл. 18.
+# Директивы лексера: #define, #if, #ifdef, #else, #endif (#ifndef нет).
+
+#define VERSION 2
+#define DEBUG_MODE
+
+int main() {
+    i32 res = 0
+#if VERSION >= 2
+    res += 10
+#else
+    res += 999
+#endif
+#ifdef DEBUG_MODE
+    res += 2
+#endif
+#ifdef MISSING
+    res += 777
+#endif
+#if 0
+    res = 0
+#endif
+    print(res)
+    if (res != 12) { return 1 }
+    return 0
+}
