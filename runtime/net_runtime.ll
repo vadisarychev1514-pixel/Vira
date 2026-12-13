@@ -325,6 +325,10 @@ init_syms:
 ready:
   ret i32 1
 fail:
+  ; VA421: текст последней ошибки dlerror() — для диагностики HttpsTlsUnavailable.
+  ; dlerror() может вернуть null (тогда допечатки не будет).
+  %dle = call ptr @dlerror()
+  store ptr %dle, ptr @__ssl_last_err
   ret i32 0
 }
 
@@ -591,7 +595,13 @@ send_phase:
 tls_path:
   %ssl_ok = call i32 @__net_ensure_ssl()
   %s_ready = icmp eq i32 %ssl_ok, 1
-  br i1 %s_ready, label %tls_conn, label %fail_close
+  br i1 %s_ready, label %tls_conn, label %ssl_fail
+ssl_fail:
+  ; Без libssl больше не тихий пустой ответ: поднимаем HttpsTlsUnavailable
+  ; (VA421) с текстом dlerror(). Незакрытый raise завершает процесс с exit 1,
+  ; пользовательский try/catch получает "HttpsTlsUnavailable" штатно.
+  call void @__vira_rt_raise(ptr @.rt_name_ssl)
+  unreachable
 tls_conn:
   %fm = load ptr, ptr @__fn_tls_method
   %meth = call ptr %fm()

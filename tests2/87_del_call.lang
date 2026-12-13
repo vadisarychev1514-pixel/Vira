@@ -1,0 +1,15 @@
+# 87: делегаты — совместимое присваивание и вызов (позитивный контроль VA325)
+
+delegate i32 Op(i32)
+
+i32 inc(i32 x) {
+    return x + 1
+}
+
+int main() {
+    Op f = inc
+    print(f(41))
+    f = inc
+    print(f(7))
+    return 0
+}

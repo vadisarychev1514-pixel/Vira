@@ -1829,6 +1829,12 @@ str gen_expr() {
         str vt = get_var_ty(vname)
         str vp = get_var_ptr_ref(vname)
         if (is_in_list(const_names, vname) == 1) { va_err("VA326", "cannot assign to constant " + vname) }
+        # VA325: повторное присваивание функции делегату — сверка сигнатуры
+        # (как при объявлении; раньше — тихий SEGFAULT при вызове).
+        str vel = get_elem_ty(vname)
+        if (op == "=" && len(vel) > 4 && str_sub(vel, 0, 4) == "del:" && res_ty(rhs) == "ptr" && len(res_val(rhs)) > 1 && res_val(rhs)[0] == 64) {
+            check_del_fn_sig(vel, str_sub(res_val(rhs), 1, len(res_val(rhs))), "delegate signature mismatch", 1)
+        }
         if (op == "=" && va_compat_ty(res_ty(rhs), vt, res_val(rhs)) == 0) { va_err("VA302", "assignment type mismatch for " + vname) }
         str rv = cast_val(res_val(rhs), res_ty(rhs), vt)
         str vol_s = ""

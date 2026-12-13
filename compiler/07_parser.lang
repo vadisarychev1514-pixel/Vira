@@ -110,7 +110,7 @@ void compile_prog() {
     # 1-й проход: структуры, классы, глобалы и сигнатуры функций
     i32 saved = tk_pos
     while (pk_kind(0) != 0) {
-        while (at("[") == 1) { tk_pos++; while (at("]") == 0 && pk_kind(0) != 0) { tk_pos++ } accept("]") }
+        skip_attrs(0)
         if (accept("import") == 1) {
             str mod = pk_val(0); tk_pos++; accept(";")
             if (mod == "slow") {
@@ -223,12 +223,25 @@ void compile_prog() {
         if (accept("delegate") == 1) {
             dyn str[] del_el = []
             str drty = parse_ty_str(del_el)
+            if (drty == "dynarr") { drty = "ptr" }
             str dnm = pk_val(0); tk_pos++
             expect("(")
-            while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+            # Параметры делегата больше не выбрасываются: типы идут в del_keys
+            # (формат ovl_key), число — в del_np; по ним VA325 сверяет
+            # присваивание и вызов.
+            dyn str[] dptys = []
+            while (at(")") == 0 && pk_kind(0) != 0) {
+                dyn str[] dpel = []
+                str dpt = parse_ty_str(dpel)
+                if (dpt == "dynarr") { dpt = "ptr" }
+                if (pk_kind(0) == 3) { tk_pos++ }
+                push(dptys, dpt)
+                if (accept(",") == 0) { break }
+            }
             expect(")")
             accept(";")
             push(del_names, dnm); push(del_rets, drty)
+            push(del_keys, ovl_key(dptys)); push(del_np, len(dptys))
         } elif (accept("interface") == 1) {
             str iname = pk_val(0); tk_pos++
             push(iface_names, iname)
@@ -690,7 +703,7 @@ void compile_prog() {
                 while (pk_val(0) != ">" && pk_kind(0) != 0) {
                     if (len(gp) > 0) { gp = gp + "," }
                     gp = gp + pk_val(0); tk_pos++
-                    if (accept(",") == 0) { break }
+                     if (accept(",") == 0) { break }
                 }
                 expect(">")
                 push(gen_fn_names, gfn); push(gen_fn_params, gp); push(gen_fn_start, fn_st_pos)
@@ -731,9 +744,21 @@ void compile_prog() {
             i32 p1_plain = 0
             if (accept("operator") == 1) {
                 if (pk_kind(0) == 2) {
+                    # Литерал-оператор. Строковый токен хранит суффикс без
+                    # кавычек. Двухтоковая форма `operator "" _K`: за строкой
+                    # идёт идентификатор с подчёркиванием — имя __lit+_суффикс.
+                    # Однотоковая `operator "K"`: за строкой сразу "(" —
+                    # каноническое имя как у лексера, __lit_+суффикс (для
+                    # 100_K лексер даёт __lit_K). Старый код сдвигал tk_pos
+                    # безусловно во второй раз и ломал обе ветки на expect("(").
+                    str lit_suf = pk_val(0)
                     tk_pos++
-                    p1_fnm = "__lit" + pk_val(0)
-                    tk_pos++
+                    if (pk_kind(0) == 4) {
+                        p1_fnm = "__lit_" + lit_suf
+                    } else {
+                        p1_fnm = "__lit" + pk_val(0)
+                        tk_pos++
+                    }
                     expect("(")
                 } else {
                     str op_tok = pk_val(0); tk_pos++
@@ -790,7 +815,7 @@ void compile_prog() {
     # 2-й проход: функции и топ-стейты
     i32 has_main = 0
     while (pk_kind(0) != 0) {
-        while (at("[") == 1) { tk_pos++; while (at("]") == 0 && pk_kind(0) != 0) { tk_pos++ } accept("]") }
+        skip_attrs(1)
         if (accept("import") == 1) {
             str mod = pk_val(0); tk_pos++; accept(";")
             if (mod == "slow") {
@@ -902,12 +927,23 @@ void compile_prog() {
         if (accept("delegate") == 1) {
             dyn str[] del_el = []
             str drty = parse_ty_str(del_el)
+            if (drty == "dynarr") { drty = "ptr" }
             str dnm = pk_val(0); tk_pos++
             expect("(")
-            while (at(")") == 0 && pk_kind(0) != 0) { tk_pos++ }
+            # Как в 1-м проходе: параметры делегата идут в del_keys/del_np.
+            dyn str[] dptys = []
+            while (at(")") == 0 && pk_kind(0) != 0) {
+                dyn str[] dpel = []
+                str dpt = parse_ty_str(dpel)
+                if (dpt == "dynarr") { dpt = "ptr" }
+                if (pk_kind(0) == 3) { tk_pos++ }
+                push(dptys, dpt)
+                if (accept(",") == 0) { break }
+            }
             expect(")")
             accept(";")
             push(del_names, dnm); push(del_rets, drty)
+            push(del_keys, ovl_key(dptys)); push(del_np, len(dptys))
         } elif (accept("interface") == 1) {
             tk_pos++
             expect("{")
@@ -1291,9 +1327,16 @@ void compile_prog() {
             i32 p2_plain = 0
             if (accept("operator") == 1) {
                 if (pk_kind(0) == 2) {
+                    # Литерал-оператор, как в 1-м проходе: однотоковая форма
+                    # "K" даёт __lit_+суффикс, двухтоковая "" _K — __lit+_суффикс.
+                    str lit_suf = pk_val(0)
                     tk_pos++
-                    fname = "__lit" + pk_val(0)
-                    tk_pos++
+                    if (pk_kind(0) == 4) {
+                        fname = "__lit_" + lit_suf
+                    } else {
+                        fname = "__lit" + pk_val(0)
+                        tk_pos++
+                    }
                     expect("(")
                 } else {
                     str op_tok = pk_val(0); tk_pos++
