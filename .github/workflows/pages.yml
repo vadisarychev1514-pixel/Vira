@@ -19,11 +19,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout release branch (учебник + олимпиадный сборник)
+      - name: Checkout main (учебник + олимпиадный сборник)
         uses: actions/checkout@v4
         with:
-          repository: vadisarychev1514-pixel/Vira
-          ref: release/od-2-vira-1010
           path: book-src
 
       - name: Checkout wiki (справочник)
@@ -37,10 +35,11 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install -q markdown
           .venv/bin/python - <<'PY'
-          import pathlib, re, shutil, urllib.parse
+          import pathlib, re, shutil, urllib.parse, json, html as html_mod
           import markdown
 
           BOOK = pathlib.Path('book-src/docs')
+          PLAY_API = 'https://1uoeig61an-8765.hosted.obvious.ai'
           WIKI = pathlib.Path('wiki')
           out = pathlib.Path('_site')
           out.mkdir(exist_ok=True)
@@ -55,6 +54,7 @@ jobs:
           ::selection{background:var(--sel-ink);color:var(--sel-bg)}
           :focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
           .nav{position:sticky;top:0;z-index:100;background:var(--nav-bg);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border-bottom:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--sheen)}
+          .nav::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(420px 180px at var(--mx,70%) var(--my,-30%),rgba(255,255,255,.25),transparent 70%);opacity:.75}
           .nav-in{max-width:1100px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:16px;height:48px;padding:0 22px}
           .brand{display:flex;align-items:baseline;gap:10px;text-decoration:none;color:var(--ink);white-space:nowrap}
           .brand b{font-weight:600;font-size:16px;letter-spacing:-.01em}
@@ -126,7 +126,81 @@ jobs:
           *,*::before,*::after{transition:none !important}
           .cards a:hover{transform:none}
           }
+          /* ---- liquid glass v3: рефракция линзой, спекуляры, живой отклик ---- */
+          body::before{content:"";position:fixed;inset:-20%;z-index:-2;pointer-events:none;background:radial-gradient(38% 42% at 18% 22%,rgba(94,158,255,.16),transparent 70%),radial-gradient(34% 40% at 82% 12%,rgba(255,142,222,.13),transparent 70%),radial-gradient(44% 46% at 70% 84%,rgba(120,255,214,.10),transparent 72%);filter:blur(48px);animation:lg-drift 26s ease-in-out infinite alternate}
+          @keyframes lg-drift{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-2.5%,1.8%,0) scale(1.06)}100%{transform:translate3d(2.2%,-1.6%,0) scale(1.03)}}
+          @media (prefers-color-scheme: dark){body::before{opacity:.55}}
+          .nav{position:relative}
+          .nav::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+          @supports (backdrop-filter:url(#lg-dist) blur(2px)){.nav::before{-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:url(#lg-dist) saturate(170%)}}
+          .cards a{position:relative;overflow:hidden}
+          .cards a::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 1px 0 0 rgba(255,255,255,.38),inset -1px 0 0 rgba(255,255,255,.14),inset 0 1px 0 var(--sheen)}
+          .cards a::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(260px 170px at var(--mx,30%) var(--my,20%),rgba(255,255,255,.30),transparent 62%);opacity:0;transition:opacity .3s ease}
+          .cards a:hover::after{opacity:1}
+          .pg{position:relative;overflow:hidden}
+          .run-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 16px;border:1px solid var(--glass-line);border-radius:980px;background:linear-gradient(120deg,rgba(255,255,255,.5),rgba(255,255,255,.22));-webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%);box-shadow:inset 0 1px 0 var(--sheen),0 2px 10px rgba(0,0,0,.08);font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;position:relative;overflow:hidden;transition:transform .18s ease,box-shadow .25s ease}
+          .run-btn:hover{box-shadow:inset 0 1px 0 var(--sheen),0 6px 18px rgba(0,0,0,.14)}
+          .run-btn:active{transform:scale(.96)}
+          .run-btn:disabled{opacity:.55;cursor:default}
+          .code-run{margin:26px 0;border:1px solid var(--glass-line);border-radius:16px;overflow:hidden;background:var(--bg-alt);box-shadow:0 10px 30px rgba(0,0,0,.07)}
+          .code-run pre{margin:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+          .code-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 10px 8px 16px;border-bottom:1px solid var(--hairline);background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
+          .code-lang{font-family:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+          .run-out{margin:0;padding:14px 18px;font-family:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.55;white-space:pre-wrap;border-top:1px solid var(--hairline);background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+          .run-ok{color:var(--ink)}
+          .run-err{color:#c11219}
+          @media (prefers-color-scheme: dark){.run-err{color:#ff7a7a}}
+          .run-pending{color:var(--ink-2)}
+          .code-src{display:none}
+          .read-progress{position:fixed;top:0;left:0;width:100%;height:2px;background:linear-gradient(90deg,rgba(120,120,135,.95),rgba(255,255,255,.8));transform-origin:0 0;transform:scaleX(0);z-index:200;pointer-events:none}
+          @media (prefers-reduced-motion: reduce){body::before{animation:none}}
           """
+
+          RUN_JS = (
+              "<script>\n"
+              "(function(){\n"
+              "var nav=document.querySelector('.nav');\n"
+              "document.addEventListener('pointermove',function(e){\n"
+              "if(nav){var r=nav.getBoundingClientRect();nav.style.setProperty('--mx',(e.clientX-r.left)+'px');nav.style.setProperty('--my',(e.clientY-r.top)+'px');}\n"
+              "var t=e.target&&e.target.closest?e.target.closest('.cards a'):null;\n"
+              "if(t){var r2=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r2.left)+'px');t.style.setProperty('--my',(e.clientY-r2.top)+'px');}\n"
+              "},{passive:true});\n"
+              "var pb=document.createElement('div');pb.className='read-progress';document.body.appendChild(pb);\n"
+              "addEventListener('scroll',function(){var h=document.documentElement;var p=h.scrollTop/(h.scrollHeight-h.clientHeight||1);pb.style.transform='scaleX('+p+')';},{passive:true});\n"
+              "document.addEventListener('click',function(ev){\n"
+              "var b=ev.target.closest?ev.target.closest('.run-btn'):null;if(!b)return;\n"
+              "var w=b.closest('.code-run');var src=w.querySelector('.code-src');\n"
+              "var out=w.querySelector('.run-out');\n"
+              "if(!out){out=document.createElement('pre');out.className='run-out run-pending';out.textContent='выполняю…';w.appendChild(out);}\n"
+              "b.disabled=true;out.className='run-out run-pending';out.textContent='выполняю…';\n"
+              "fetch('" + PLAY_API + "/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:w.dataset.kind||'vira',code:src.textContent})})\n"
+              ".then(function(r){return r.json()})\n"
+              ".then(function(d){\n"
+              "if(d.ok){out.className='run-out run-ok';out.textContent=d.stdout||'(пустой вывод)';}\n"
+              "else{out.className='run-out run-err';out.textContent=(d.stderr||'ошибка')+(d.exit!=null?'\\nкод завершения: '+d.exit:'');}\n"
+              "out.textContent+='\\n— '+d.ms+' мс';b.disabled=false;})\n"
+              ".catch(function(err){out.className='run-out run-err';out.textContent='плейграунд недоступен: '+err;b.disabled=false;});\n"
+              "});\n"
+              "})();\n"
+              "</script>\n"
+          )
+
+          def add_runners(body_html):
+              def repl(m):
+                  lang = (m.group(1) or '').strip().lower()
+                  code = m.group(2)
+                  if lang not in ('va', 'vira', 'python', 'py'):
+                      return m.group(0)
+                  kind = 'python' if lang in ('python', 'py') else 'vira'
+                  label = 'Vira' if kind == 'vira' else 'Python'
+                  enc = code  # markdown уже экранировал HTML
+                  return ('<div class="code-run" data-kind="' + kind + '">'
+                          '<div class="code-bar"><span class="code-lang">' + label + '</span>'
+                          '<button class="run-btn" type="button">▶ Запустить</button></div>'
+                          '<pre><code>' + enc + '</code></pre>'
+                          '<pre class="code-src">' + enc + '</pre>'
+                          '</div>')
+              return re.sub(r'<pre><code class="language-([^"]*)">(.*?)</code></pre>', repl, body_html, flags=re.S)
 
           HEAD = (
               "<!DOCTYPE html>\n<html lang=\"ru\">\n<head>\n<meta charset=\"utf-8\">\n"
@@ -139,6 +213,13 @@ jobs:
 
           HEADER = (
               "<body __BODYCLASS__>\n"
+              "<svg aria-hidden=\"true\" focusable=\"false\" style=\"position:absolute;width:0;height:0\">\n"
+              "<filter id=\"lg-dist\" x=\"-20%\" y=\"-20%\" width=\"140%\" height=\"140%\" color-interpolation-filters=\"sRGB\">\n"
+              "<feTurbulence type=\"fractalNoise\" baseFrequency=\"0.008 0.011\" numOctaves=\"2\" seed=\"7\" result=\"n\"/>\n"
+              "<feGaussianBlur in=\"n\" stdDeviation=\"2.2\" result=\"nb\"/>\n"
+              "<feDisplacementMap in=\"SourceGraphic\" in2=\"nb\" scale=\"16\" xChannelSelector=\"R\" yChannelSelector=\"G\"/>\n"
+              "</filter>\n"
+              "</svg>\n"
               "<nav class=\"nav\"><div class=\"nav-in\">"
               "<a class=\"brand\" href=\"index.html\"><b>Vira</b><span>LANG CONC</span></a>"
               "<div class=\"nav-links\">"
@@ -153,6 +234,7 @@ jobs:
               "<section class=\"stats\"><div class=\"stats-in\">"
               "<div><b>5</b><span>частей учебника</span></div>"
               "<div><b>44</b><span>главы</span></div>"
+              "<div><b>17</b><span>тем ICPC-сборника</span></div>"
               "<div><b>1866</b><span>функций прелюдии</span></div>"
               "<div><b>0,76 с</b><span>холодная компиляция 3005 строк</span></div>"
               "</div></section>\n"
@@ -163,10 +245,11 @@ jobs:
               "<span class=\"f-links\"><a href=\"index.html\">Учебник</a>"
               "<a href=\"wiki/index.html\">Справочник</a>"
               "<a href=\"https://github.com/vadisarychev1514-pixel/Vira\">GitHub</a></span></footer>\n"
-              "</body>\n</html>\n"
+              + RUN_JS
+              + "</body>\n</html>\n"
           )
 
-          GH_BLOB = 'https://github.com/vadisarychev1514-pixel/Vira/blob/release/od-2-vira-1010/docs/'
+          GH_BLOB = 'https://github.com/vadisarychev1514-pixel/Vira/blob/main/docs/'
 
           def title_of(text, fallback):
               m = re.search(r'^#\s+(.+)$', text, re.M)
@@ -203,6 +286,7 @@ jobs:
                       return 'href="' + GH_BLOB + urllib.parse.quote(name) + '.md"'
                   return 'href="book/' + urllib.parse.quote(name) + '.html' + (m.group(2) or '') + '"'
               return re.sub(r'href="([^"#/]+)\.md((?:#[^"]*)?)"', repl, html)
+
 
           def mark_cards(body):
               def repl(m):
@@ -289,8 +373,9 @@ jobs:
           olymp_data = []
           for f in olymp_files:
               t = f.read_text(encoding='utf-8')
-              olymp_data.append({'slug': 'olymp/' + f.stem + '.html', 'title': title_of(t, f.stem),
-                                 'body': fix_links(render_md(t), 'olymp/')})
+              t = re.sub(r'^#\s+.+\n', '', t, count=1)  # заголовок печатает шаблон
+              olymp_data.append({'slug': 'olymp/' + f.stem + '.html', 'title': title_of(t if False else f.read_text(encoding='utf-8'), f.stem),
+                                 'body': add_runners(fix_links(render_md(t.strip()), 'olymp/'))})
 
           # вики
           wiki_data = []
@@ -324,6 +409,24 @@ jobs:
                   '<li><a href="' + o['slug'] + '"><span class="num">' + str(i + 1).zfill(2) + '</span>'
                   '<span class="tt">' + o['title'] + '</span></a></li>'
                   for i, o in enumerate(olymp_data)]))
+          home_html_parts.append('<h2 id="playground">Плейграунд — код исполняется прямо на странице</h2>')
+          home_html_parts.append('<p class="lede">Кнопка «Запустить» у каждого примера в учебнике и сборнике '
+                                 'компилирует и выполняет программу на сервере с настоящим компилятором Vira — как ячейка в notebook.</p>')
+          demo = ('i32 main() {\n'
+                  '    print("Привет, Vira!")\n'
+                  '    i64 s = 0\n'
+                  '    for i in 1..=100 { s = s + i }\n'
+                  '    print("сумма 1..100 =", s)\n'
+                  '    return 0\n'
+                  '}')
+          demo_enc = html_mod.escape(demo)
+          home_html_parts.append(
+              '<div class="code-run" data-kind="vira">'
+              '<div class="code-bar"><span class="code-lang">Vira</span>'
+              '<button class="run-btn" type="button">▶ Запустить</button></div>'
+              '<pre><code>' + demo_enc + '</code></pre>'
+              '<pre class="code-src">' + demo_enc + '</pre>'
+              '</div>')
           home_html_parts.append('<h2 id="wiki">Справочник вики</h2>')
           home_html_parts.append('<p class="lede">Компактная карта языка: главы-справочники, коды ошибок VA '
                                  'и справочник прелюдии (1866 функций).</p>')
@@ -349,11 +452,11 @@ jobs:
           for i, e in enumerate(entries):
               slug = e['slug']
               if slug.startswith('book/'):
-                  body = fix_book_links(e['body'])
+                  body = add_runners(fix_book_links(e['body']))
               elif slug.startswith('olymp/'):
-                  body = fix_links(e['body'], 'olymp/')
+                  body = add_runners(fix_links(e['body'], 'olymp/'))
               else:
-                  body = e['body']
+                  body = add_runners(e['body'])
               pager, parts = '', []
               if i > 0:
                   prev = entries[i - 1]
