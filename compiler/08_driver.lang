@@ -353,7 +353,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         if (len(cur_src_dir) == 0) { cdir0 = ".vira_cache" }
         i64 fh = -3750763034362895579
         fh = hash64_more(fh, src)
-        fh = hash64_more(fh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=59|")
+        fh = hash64_more(fh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=60|")
         fh = hash64_more(fh, read_rt("net_runtime.ll"))
         fh = hash64_more(fh, "|")
         fh = hash64_more(fh, read_rt("sd_runtime.ll"))
@@ -401,7 +401,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     # cv: бампить при изменениях header-шаблонов драйвера (epoll/net) и рантаймов
     i64 hh = -3750763034362895579
     hh = hash64_more(hh, prep_src)
-    hh = hash64_more(hh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=59|")
+    hh = hash64_more(hh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=60|")
     hh = hash64_more(hh, read_rt("net_runtime.ll"))
     hh = hash64_more(hh, "|")
     hh = hash64_more(hh, read_rt("sd_runtime.ll"))

@@ -1,0 +1,20 @@
+# Ширина результата сдвига — max(ширин операндов), но не выше i64.
+# Регрессия D2: количество-выражение (64 - n) промоушенилось gen_add в i128,
+# gen_shift растягивал до него и сдвиг, а lshr widen-ил операнд знаково —
+# биты знака затягивались в результат (rotate_left_bits_i64(-2,-2) давал -1).
+import scalar;
+
+i32 main() {
+    i64 x = -2
+    i64 n = 62
+    print(x >>> (64 - n))
+    print(x << (64 - n))
+    print(rotate_left_bits_i64(-2, -2))
+    print(rotate_left_bits_i64(-4611686018427387905, 2))
+    i32 one = 1
+    i64 sh = 63
+    print(1 << sh)
+    print(one << sh)
+    print(-8 >>> (n / 31))
+    return 0
+}

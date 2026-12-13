@@ -1254,8 +1254,13 @@ str gen_shift() {
         if (va_is_str_ty(lt) == 1 || va_is_str_ty(rt) == 1 || is_flt_ty(lt) == 1 || is_flt_ty(rt) == 1) { va_err("VA312", "invalid shift operands") }
         i32 isu = is_uns_val(res_val(e))
         if (op == ">>>") { isu = 1 }
+        # Результат сдвига — max(lt, rt), но не выше i64: количество не должно
+        # растягивать сдвиг до i128 (промоушен i64-арифметики в gen_add даёт
+        # i128-количества), а widen операнда при lshr со знаком затягивал биты
+        # знака в результат (rotate_left_bits_i64 давал -1 вместо логического
+        # сдвига). Литерал i32 с i64-количеством по-прежнему сдвигается в i64.
         str t = lt
-        if (int_bits(rt) > int_bits(lt)) { t = rt }
+        if (int_bits(rt) > int_bits(lt) && int_bits(rt) < 128) { t = rt }
         str av = cast_val(res_val(e), lt, t)
         str bv = cast_val(res_val(r), rt, t)
         if (len(bv) > 0 && ((bv[0] >= 48 && bv[0] <= 57) || (bv[0] == 45 && len(bv) > 1))) {
