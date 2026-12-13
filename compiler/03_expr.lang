@@ -2681,10 +2681,22 @@ str gen_primary() {
         }
         if (v == "Thread" && pk_val(0) == "(") {
             expect("(")
+            # Строка токена '(' — к моменту печати предупреждения парсер
+            # уже потребил токены дальше (см. такой же приём в get_var_ptr_ref).
+            i32 t_ln = va_line()
+            # Именованная функция — корректный и основной аргумент Thread
+            # (t11, t43, t50, t74): раньше warning срабатывал и на ней, потому
+            # что ссылка на функцию типизируется как ptr. Предупреждаем только
+            # о действительно не-функциональном аргументе. D6 P4.
+            i32 t_named_fn = 0
+            if (pk_kind(0) == 3 && pk_val(1) == ")" && find_fn_exists(pk_val(0)) == 1) { t_named_fn = 1 }
             str fe = gen_expr()
             expect(")")
-            if (is_send_ty(res_ty(fe)) == 0) {
-                va_warn("VA116", "Thread argument is not Send: " + res_ty(fe))
+            if (t_named_fn == 0 && is_send_ty(res_ty(fe)) == 0) {
+                # va_warn_ln: локация — строка токена '(' (t_ln), к моменту
+                # печати парсер уже ушёл на следующий стейтмент. Текст и
+                # семантика — D6 P4, механика подсчёта/формата — va_warn D1.
+                va_warn_ln("VA116", "argument of Thread() must be a named function: got " + res_ty(fe) + "; pass a function name without calling it, e.g. Thread(worker) - see textbook ch. 13.1", t_ln)
             }
             str bx = fresh_tmp(); emit("  %" + bx + " = call ptr @malloc(i64 16)")
             emit("  store i64 0, ptr %" + bx)

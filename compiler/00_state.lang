@@ -656,6 +656,9 @@ void va_err_no_line(str code, str msg) {
     print(code + ": " + msg)
 }
 
+# Предупреждение с явной локацией (когда к моменту печати парсер уже
+# ушёл с интересующей строки, как у Thread в 03_expr).
+
 # Предупреждения: не растят parse_errs, считаются и выводятся сводкой
 # "N warning(s)" в конце compile_file.
 global i32 warn_count = 0
@@ -663,6 +666,11 @@ global i32 warn_count = 0
 void va_warn(str code, str msg) {
     warn_count++
     print("warning " + code + ": " + msg + " at " + va_loc(0))
+}
+
+void va_warn_ln(str code, str msg, i32 ln) {
+    warn_count++
+    print("warning " + code + ": " + msg + " at " + va_loc(ln))
 }
 
 i32 va_is_ptr_like(str t) {
