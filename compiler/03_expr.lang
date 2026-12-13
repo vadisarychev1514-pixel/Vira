@@ -182,6 +182,18 @@ str cast_val(str v, str ft, str tt) {
     return v
 }
 
+# D6 P3: семейство arr_* определено только для числовых массивов. На
+# dyn str[] вызов проходил проверку типов, молча кастовал строковый
+# аргумент в i64 и возвращал мусор (-1 или случайный индекс). Диагностика
+# на этапе компиляции вместо тихо неверных результатов.
+i32 guard_numeric_family(str fn, str ety) {
+    if (ety == "i8*" || ety == "__rostr") {
+        va_err("VA323", fn + "() expects a numeric array; string arrays are handled by the strarr_* family (strarr_index_of, strarr_contains)")
+        return 1
+    }
+    return 0
+}
+
 str gen_arith_op(str op, str vt, str cur, str rv) {
     # Строки: += понижается в тот же __str_concat, что и бинарный +
     # (иначе падало в числовой 'add i8*' -> VA404 без строки Vira). D6 P1.
@@ -1866,6 +1878,7 @@ str gen_builtin(str fn) {
         i32 lz0 = g_dt_lazy
         expect(")")
         str ety = g_dt_ety
+        if (guard_numeric_family(fn, ety) == 1) { return "i64:0" }
         str hdr = dyn_hdr_of2(vp0, ety, lz0)
         str suf = "_i64"
         if (ety != "i64") { suf = "_i32" }
@@ -1877,6 +1890,7 @@ str gen_builtin(str fn) {
         str vp0 = g_dt_vp
         i32 lz0 = g_dt_lazy
         str ety = g_dt_ety
+        if (guard_numeric_family(fn, ety) == 1) { return "i64:0" }
         expect(",")
         str v = gen_expr(); expect(")")
         str vv = cast_val(res_val(v), res_ty(v), "i64")
@@ -1892,6 +1906,7 @@ str gen_builtin(str fn) {
         i32 lz0 = g_dt_lazy
         expect(")")
         str ety = g_dt_ety
+        if (guard_numeric_family(fn, ety) == 1) { return "i32:0" }
         str hdr = dyn_hdr_of2(vp0, ety, lz0)
         str suf = "_i64"
         if (ety != "i64") { suf = "_i32" }
@@ -1903,6 +1918,7 @@ str gen_builtin(str fn) {
         str vp0 = g_dt_vp
         i32 lz0 = g_dt_lazy
         str ety = g_dt_ety
+        if (guard_numeric_family(fn, ety) == 1) { return "i32:0" }
         expect(",")
         str v = gen_expr(); expect(")")
         str vv = cast_val(res_val(v), res_ty(v), "i64")
