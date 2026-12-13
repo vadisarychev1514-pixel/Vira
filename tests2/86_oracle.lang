@@ -1,0 +1,24 @@
+# 86: независимый оракул для date/stats/geom — значения сверены с эталоном
+# Python (datetime/statistics): дни от эпохи, день недели (0=воскресенье),
+# номер дня в году, медиана (low), геометрия.
+import date;
+import stats;
+import geom;
+
+int main() {
+    print(days_from_civil(1970, 1, 1))
+    print(days_from_civil(2000, 2, 29))
+    print(days_from_civil(2024, 12, 31))
+    print(days_from_civil(1969, 7, 20))
+    print(weekday_ymd(1970, 1, 1))
+    print(weekday_ymd(2024, 12, 13))
+    print(day_of_year(2024, 12, 31))
+    print(day_of_year(2023, 3, 1))
+    print(stats_median_low_i64([1, 2, 3, 4]))
+    print(stats_median_low_i64([1, 2, 3]))
+    print(stats_median_low_i64([5]))
+    print(stats_median_low_i64([1, 1, 1]))
+    print(pt_manhattan_i64(0, 0, 3, 4))
+    print(pt_dist_sq_i64(0, 0, 3, 4))
+    return 0
+}
