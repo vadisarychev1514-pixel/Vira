@@ -2641,7 +2641,7 @@ i32 main(i32 argc, str* argv) {
             arg_start = 2
         }
     }
-    i32 opt_lvl = 0
+    i32 opt_lvl = 2  # дефолт — оптимизирующий пайплайн (OD-2 D3); --debug/-c Debug возвращает opt0
     i32 keep_ll = 0
     i32 emit_obj = 0
     str target_triple = ""

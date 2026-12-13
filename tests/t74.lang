@@ -21,7 +21,7 @@ i32 main() {
     Thread t = Thread(worker)
     t.start()
 
-    while (g_ready == 0) { }
+    while (g_ready == 0) { wait(1) }
 
     i32 fd = tcp_connect("127.0.0.1", 9099)
     if (fd < 0) { return 1 }
