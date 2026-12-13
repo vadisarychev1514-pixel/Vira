@@ -1,0 +1,17 @@
+# extension-метод на примитиве (гл. 11.2/15): static T fn(this i32 x).
+# На классе путь проверен tests/t25 (this NumBox); здесь — примитив.
+
+static i32 doubled(this i32 x) {
+    return x * 2
+}
+
+static str shout(this str s) {
+    return str_to_upper(s)
+}
+
+int main() {
+    i32 n = 21
+    print(n.doubled())
+    print("hi".shout())
+    return 0
+}
