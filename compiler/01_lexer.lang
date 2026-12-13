@@ -114,6 +114,38 @@ str pp_apply_alias(str ln, dyn str[] an, dyn str[] ar) {
     return out
 }
 
+# Python-стиль: библиотеки прелюдии для lazy import + составной алиас math
+# (скалярная математика + floatlib). Имена — манифест runtime/prelude/manifest.txt.
+i32 pp_is_prelude_lib(str m) {
+    if (m == "math") { return 1 }
+    if (m == "arr_i64") { return 1 }
+    if (m == "arr_i32") { return 1 }
+    if (m == "strarr") { return 1 }
+    if (m == "mat") { return 1 }
+    if (m == "graph") { return 1 }
+    if (m == "frac") { return 1 }
+    if (m == "icplx") { return 1 }
+    if (m == "polynomial") { return 1 }
+    if (m == "prob") { return 1 }
+    if (m == "stats") { return 1 }
+    if (m == "utf8") { return 1 }
+    if (m == "bytes") { return 1 }
+    if (m == "iset") { return 1 }
+    if (m == "geom") { return 1 }
+    if (m == "date") { return 1 }
+    if (m == "str") { return 1 }
+    if (m == "float") { return 1 }
+    if (m == "set") { return 1 }
+    if (m == "scalar") { return 1 }
+    return 0
+}
+
+# std-имя файла для прелюдного имени библиотеки (float —> floatlib.va).
+str pp_std_alias(str m) {
+    if (m == "float") { return "floatlib" }
+    return m
+}
+
 str preprocess(str src) {
     if (str_find(src, "#define") < 0 && str_find(src, "#include") < 0 && str_find(src, "#if") < 0 && str_find(src, "import ") < 0) {
         return src
@@ -187,8 +219,13 @@ str preprocess(str src) {
                     }
                 }
             }
-        } elif (active == 1 && len(tr) > 7 && str_sub(tr, 0, 7) == "import " && str_find(tr, "\"") < 0) {
-            str mod_nm = str_trim(str_sub(tr, 7, len(tr)))
+        } elif (active == 1 && len(tr) > 12 && str_sub(tr, 0, 12) == "lazy import " && str_find(tr, "\"") < 0) {
+            # Python-стиль: lazy import <mod>; — для библиотек прелюдии текст НЕ
+            # включается: драйвер подмешает используемые функции при обращении
+            # (та же ленивая механика прелюдии), строка остаётся маркером.
+            # Для std-модулей вне прелюдии постраничной нарезки нет —
+            # lazy равносилен обычному import (файл включается целиком).
+            str mod_nm = str_trim(str_sub(tr, 12, len(tr)))
             if (len(mod_nm) > 0 && mod_nm[len(mod_nm) - 1] == 59) {
                 mod_nm = str_trim(str_sub(mod_nm, 0, len(mod_nm) - 1))
             }
@@ -198,10 +235,13 @@ str preprocess(str src) {
                 alias_nm = str_trim(str_sub(mod_nm, asp + 4, len(mod_nm)))
                 mod_nm = str_trim(str_sub(mod_nm, 0, asp))
             }
-            if (mod_nm == "slow" || mod_nm == "future" || mod_nm == "__future__" || mod_nm == "gc" || mod_nm == "hyprland" || mod_nm == "pep8") {
-                push(out, "import " + mod_nm + ";")
+            if (pp_is_prelude_lib(mod_nm) == 1) {
+                push(out, "# vira_lazy_import:" + mod_nm)
+                if (len(alias_nm) > 0 && alias_nm != mod_nm) {
+                    push(al_no, alias_nm); push(al_re, mod_nm)
+                }
             } else {
-                str inc_p = "std/" + mod_nm + ".va"
+                str inc_p = "std/" + pp_std_alias(mod_nm) + ".va"
                 str inc_src = resolve_import_src(inc_p)
                 if (len(inc_src) == 0) {
                     inc_p = mod_nm + ".va"
@@ -220,6 +260,62 @@ str preprocess(str src) {
                         }
                     }
                 } else {
+                    va_err("VA208", "import not found: " + mod_nm)
+                    push(out, "# vira_lazy_import_failed:" + mod_nm)
+                }
+            }
+        } elif (active == 1 && len(tr) > 7 && str_sub(tr, 0, 7) == "import " && str_find(tr, "\"") < 0) {
+            str mod_nm = str_trim(str_sub(tr, 7, len(tr)))
+            if (len(mod_nm) > 0 && mod_nm[len(mod_nm) - 1] == 59) {
+                mod_nm = str_trim(str_sub(mod_nm, 0, len(mod_nm) - 1))
+            }
+            str alias_nm = ""
+            i64 asp = str_find(mod_nm, " as ")
+            if (asp >= 0) {
+                alias_nm = str_trim(str_sub(mod_nm, asp + 4, len(mod_nm)))
+                mod_nm = str_trim(str_sub(mod_nm, 0, asp))
+            }
+            if (mod_nm == "slow" || mod_nm == "future" || mod_nm == "__future__" || mod_nm == "gc" || mod_nm == "hyprland" || mod_nm == "pep8") {
+                push(out, "import " + mod_nm + ";")
+            } else {
+                str inc_p = "std/" + mod_nm + ".va"
+                if (mod_nm == "float") { inc_p = "std/floatlib.va" }
+                str inc_src = ""
+                if (mod_nm == "math") {
+                    # Составной python-модуль math: scalar + floatlib целиком.
+                    dyn str[] mfiles = []
+                    push(mfiles, "std/scalar.va")
+                    push(mfiles, "std/floatlib.va")
+                    i64 mf = 0
+                    while (mf < len(mfiles)) {
+                        str mfs = resolve_import_src(mfiles[mf])
+                        if (len(mfs) > 0 && is_in_list(imp_seen, mfiles[mf]) == 0) {
+                            push(imp_seen, mfiles[mf])
+                            push(out, preprocess(mfs))
+                        }
+                        mf++
+                    }
+                    inc_src = "math"
+                } else {
+                    inc_src = resolve_import_src(inc_p)
+                }
+                if (len(inc_src) == 0 && mod_nm != "math") {
+                    inc_p = mod_nm + ".va"
+                    inc_src = resolve_import_src(inc_p)
+                }
+                if (len(inc_src) > 0 && mod_nm != "math") {
+                    if (is_in_list(imp_seen, inc_p) == 0) {
+                        push(imp_seen, inc_p)
+                        push(out, preprocess(inc_src))
+                    }
+                    if (len(alias_nm) > 0) {
+                        str real_nm = pp_mod_name_of(inc_src)
+                        if (len(real_nm) == 0) { real_nm = pp_base_name(mod_nm) }
+                        if (len(real_nm) > 0 && real_nm != alias_nm) {
+                            push(al_no, alias_nm); push(al_re, real_nm)
+                        }
+                    }
+                } elif (mod_nm != "math") {
                     va_err("VA208", "import not found: " + mod_nm)
                     push(out, ln)
                 }

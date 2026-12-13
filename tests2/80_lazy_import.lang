@@ -1,0 +1,13 @@
+# Ручной и ленивый импорт в python-стиле: import math подключает scalar+floatlib
+# целиком; lazy import frac не включает текст библиотеки — драйвер подмешивает
+# только используемые функции прелюдии при первом обращении.
+import math;
+lazy import frac;
+i32 main() {
+    print(gcd2_i64(12, 18))
+    dyn i64[] f1 = frac_make_i64(1, 2)
+    dyn i64[] f2 = frac_make_i64(1, 3)
+    print(frac_add_i64(f1, f2))
+    print("import ok")
+    return 0
+}
