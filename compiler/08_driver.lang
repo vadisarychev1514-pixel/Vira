@@ -1538,6 +1538,9 @@ i32 lsp_is_std_mod(str mod) {
 void lsp_scan_imports(str txt) {
     while (len(g_lsp_imp_alias) > 0) { pop(g_lsp_imp_alias) }
     while (len(g_lsp_imp_real) > 0) { pop(g_lsp_imp_real) }
+    # Для проверки строгого импорта в автодополнении: какие библиотеки прелюдии
+    # объявлены в этом документе.
+    while (len(g_imp_libs) > 0) { pop(g_imp_libs) }
     dyn str[] lines = str_split(txt, "\n")
     i32 li = 0
     while (li < len(lines)) {
@@ -1574,6 +1577,7 @@ void lsp_scan_imports(str txt) {
                     k2++
                 }
                 if (dup == 0) { push(g_lsp_imp_alias, alias); push(g_lsp_imp_real, real) }
+                if (is_in_list(g_imp_libs, real) == 0) { push(g_imp_libs, real) }
             }
         }
         li++
@@ -1977,9 +1981,21 @@ str lsp_completion_result(str txt, i32 line, i32 col) {
             if (lsp_md_find(g_lsp_imp_real[ri], pname, 1) >= 0) { keep = 1 }
             ri++
         }
+        # При строгом импорте показываем, но помечаем библиотеку-источник:
+        # если она не импортирована — detail "требует import <lib>".
+        str det = g_lsp_pl_sigs[i]
+        i64 gpi = pl_find(pname)
+        if (gpi >= 0) {
+            str hlib = g_lib_of[gpi]
+            if (str_ends(hlib, ".lang")) { hlib = str_sub(hlib, 0, len(hlib) - 5) }
+            if (pl_lib_imported(hlib) == 0) {
+                det = "требует import " + hlib + "; — " + det
+                keep = 1
+            }
+        }
         if (keep == 1) {
             if (first == 0) { out = out + "," }
-            out = out + "{\"label\":\"" + json_escape(pname) + "\",\"kind\":3,\"detail\":\"" + json_escape(g_lsp_pl_sigs[i]) + "\"}"
+            out = out + "{\"label\":\"" + json_escape(pname) + "\",\"kind\":3,\"detail\":\"" + json_escape(det) + "\"}"
             first = 0
         }
         i++

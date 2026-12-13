@@ -36,7 +36,13 @@ int main() {
     print("diag-msg", str_find(out, "undefined variable y at line 3") >= 0)
     print("hover-sig", str_find(out, "dyn i64[] frac_make_i64(i64 n, i64 d)") >= 0)
     print("compl-builtin", str_find(out, "\"label\":\"factorial\"") >= 0 && str_find(out, "\"label\":\"epoll_create\"") >= 0)
-    print("compl-prelude", str_find(out, "\"label\":\"frac_make_i64\"") >= 0 && str_find(out, "\"label\":\"gcd2_i64\"") < 0)
+    # strict import: документ без import — функции прелюдии показываются,
+    # но с подсказкой нужной библиотеки.
+    i32 f_ok = 0
+    if (str_find(out, "\"label\":\"frac_make_i64\"") >= 0 && str_find(out, "требует import frac;") >= 0) { f_ok = 1 }
+    i32 g_ok = 0
+    if (str_find(out, "\"label\":\"gcd2_i64\"") >= 0 && str_find(out, "требует import scalar;") >= 0) { g_ok = 1 }
+    print("compl-prelude", f_ok && g_ok)
     print("compl-keyword", str_find(out, "\"label\":\"while\"") >= 0)
     return 0
 }
