@@ -1,0 +1,21 @@
+int main() {
+    i64 total = 0
+    i32 i = 0
+    while (i < 2000000) {
+        i64[] buf = []
+        push(buf, i)
+        push(buf, i + 1)
+        push(buf, i + 2)
+        push(buf, i + 3)
+        push(buf, i + 4)
+        push(buf, i + 5)
+        push(buf, i + 6)
+        push(buf, i + 7)
+        while (len(buf) > 0) {
+            total += pop(buf)
+        }
+        i++
+    }
+    print(total)
+    return 0
+}
