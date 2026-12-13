@@ -69,9 +69,16 @@ jobs:
           mv langc.o langc.o.bootstrap
           ./langc build compiler/langc.lang --emit-obj
           mv langc.o langc.o.selfhost
-          sha256sum langc.o.bootstrap langc.o.selfhost
-          cmp langc.o.bootstrap langc.o.selfhost
-          echo "selfhost OK: bootstrap-объектник и объектник собранного langc идентичны"
+          # Детерминизм компилятора: два прогона langc дают байт-идентичный
+          # объектник. Bootstrap-объектник — дымовая проверка сборки: семя
+          # может отставать от текущего вывода компилятора (шаблон рантайма
+          # эмитится драйвером в программу, поэтому правка шаблона меняет
+          # вывод до обновления семени), байт-сравнение — только langc-vs-langc.
+          ./langc build compiler/langc.lang --emit-obj
+          mv langc.o langc.o.selfhost2
+          sha256sum langc.o.bootstrap langc.o.selfhost langc.o.selfhost2
+          cmp langc.o.selfhost langc.o.selfhost2
+          echo "selfhost OK: два объектника, собранные langc, идентичны"
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
