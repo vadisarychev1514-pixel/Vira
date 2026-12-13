@@ -49,3 +49,4 @@ vgcore.*
 /audit_prog
 *.recs.json
 docs/.vira_book_tmp/
+bench20/results_*/bins/
