@@ -189,7 +189,13 @@ jobs:
               def repl(m):
                   lang = (m.group(1) or '').strip().lower()
                   code = m.group(2)
-                  if lang not in ('va', 'vira', 'python', 'py'):
+                  if not lang:
+                      # без метки: считаем Vira только если это похоже на программу с main
+                      if re.search(r'\b(int|i32|i64|void)\s+main\s*\(', code):
+                          lang = 'vira'
+                      else:
+                          return m.group(0)
+                  if lang not in ('va', 'vira', 'lang', 'python', 'py'):
                       return m.group(0)
                   kind = 'python' if lang in ('python', 'py') else 'vira'
                   label = 'Vira' if kind == 'vira' else 'Python'
@@ -387,7 +393,7 @@ jobs:
               t = re.sub(r'\[\[([^\]|]+)\|([^\]]+)\]\]', r'[\1](\2.md)', t)
               t = re.sub(r'\[\[([^\]]+)\]\]', r'[\1](\1.md)', t)
               wiki_data.append({'slug': 'wiki/' + stem + '.html', 'title': title_of(t, stem),
-                                'body': fix_links(mark_cards(render_md(t)), 'wiki/')})
+                                'body': add_runners(fix_links(mark_cards(render_md(t)), 'wiki/'))})
 
           def entry(slug, title, kicker, body):
               e = {'slug': slug, 'title': title, 'kicker': kicker, 'body': body}
