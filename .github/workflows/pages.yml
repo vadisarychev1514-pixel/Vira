@@ -19,217 +19,375 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout wiki
+      - name: Checkout release branch (учебник + олимпиадный сборник)
+        uses: actions/checkout@v4
+        with:
+          repository: vadisarychev1514-pixel/Vira
+          ref: release/od-2-vira-1010
+          path: book-src
+
+      - name: Checkout wiki (справочник)
         uses: actions/checkout@v4
         with:
           repository: vadisarychev1514-pixel/vira.wiki
           path: wiki
 
-      - name: Build static site from wiki (python-markdown, localhost-3000 style)
+      - name: Build static site (учебник + олимпиадник + вики, Apple liquid glass)
         run: |
           python3 -m venv .venv
           .venv/bin/pip install -q markdown
           .venv/bin/python - <<'PY'
-          import pathlib, re, shutil
+          import pathlib, re, shutil, urllib.parse
           import markdown
 
-          wiki = pathlib.Path('wiki')
+          BOOK = pathlib.Path('book-src/docs')
+          WIKI = pathlib.Path('wiki')
           out = pathlib.Path('_site')
           out.mkdir(exist_ok=True)
 
           CSS = """
-          :root{--paper:#eee7d5;--ink:#171713;--coral:#e84f37;--coral-text:#a62b18;--yellow:#f3bf3d;--blue:#295f75;--line:#28271f;--muted:#635e52;--codebg:#1c2726;--codeink:#e8e3cf}
+          :root{--bg:#ffffff;--bg-alt:#f5f5f7;--ink:#1d1d1f;--ink-2:#6e6e73;--line:#d2d2d7;--hairline:rgba(0,0,0,.09);--glass:rgba(255,255,255,.55);--glass-line:rgba(0,0,0,.07);--sheen:rgba(255,255,255,.65);--nav-bg:var(--glass);--sel-ink:#1d1d1f;--sel-bg:#ffffff}
+          @media (prefers-color-scheme: dark){:root{--bg:#000000;--bg-alt:#161617;--ink:#f5f5f7;--ink-2:#86868b;--line:#424245;--hairline:rgba(255,255,255,.1);--glass:rgba(22,22,23,.55);--glass-line:rgba(255,255,255,.09);--sheen:rgba(255,255,255,.1);--nav-bg:var(--glass);--sel-ink:#000000;--sel-bg:#f5f5f7}}
           *{box-sizing:border-box}
           html{scroll-behavior:smooth}
-          body{margin:0;background-color:var(--paper);background-image:radial-gradient(rgba(23,23,19,.13) .7px,transparent .7px);background-size:7px 7px;color:var(--ink);font-family:'Space Grotesk','Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:17px;line-height:1.65}
-          .top-strip{background:var(--ink);color:var(--paper);display:flex;justify-content:space-between;align-items:center;gap:16px;padding:8px 4vw;font:10px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase}
-          .top-strip a{color:var(--paper);text-decoration:none}
-          .top-strip a:hover{color:var(--yellow)}
-          .site-head{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:16px 4vw;border-bottom:1px solid var(--line)}
-          .brand{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}
-          .brand-mark{width:38px;height:38px;flex-shrink:0;background:var(--yellow);border:1px solid var(--ink);box-shadow:3px 3px 0 var(--ink);display:grid;place-items:center;font-weight:700;font-size:20px}
-          .brand-name{font-weight:700;font-size:23px;letter-spacing:-.03em;line-height:1}
-          .brand-sub{display:block;font:9px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:3px}
-          .nav-links{display:flex;align-items:center;gap:26px;font:11px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase}
-          .nav-links a{color:var(--ink);text-decoration:none;padding:4px 1px}
-          .nav-links a:hover{border-bottom:2px solid var(--coral)}
-          .nav-links a.nav-cta{background:var(--yellow);border:1px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:9px 14px}
-          .nav-links a.nav-cta:hover{background:var(--coral);color:var(--paper);border-bottom:1px solid var(--ink)}
-          .ticker{background:var(--coral);color:var(--paper);border-bottom:1px solid var(--ink);display:flex;flex-wrap:wrap;justify-content:center;gap:10px 30px;padding:13px 4vw;font:11px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase}
-          .ticker b{color:var(--yellow);font-weight:400}
-          main{max-width:930px;margin:0 auto;padding:46px 24px 30px}
-          .kicker{font:11px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--coral-text);margin:0 0 12px}
-          h1{font-size:clamp(38px,5.5vw,60px);font-weight:700;letter-spacing:-.05em;line-height:1.05;margin:0 0 28px}
-          body.home h1{font-size:clamp(44px,6.5vw,74px);line-height:1.04}
-          h1 code,h2 code,h3 code,h4 code{background:none;border:0;padding:0;font-size:.85em}
-          h2{font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.12;margin:46px 0 14px;border-bottom:1px solid var(--line);padding-bottom:8px}
-          h3{font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.25;margin:32px 0 10px}
-          h4{font-size:18px;margin:26px 0 8px}
+          body{margin:0;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','Helvetica Neue',system-ui,'Segoe UI',Arial,sans-serif;font-size:17px;line-height:1.65;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:radial-gradient(1100px 520px at 85% -6%, rgba(0,0,0,.05), transparent 60%),radial-gradient(900px 480px at -10% 16%, rgba(0,0,0,.04), transparent 55%),var(--bg);background-attachment:fixed}
+          @media (prefers-color-scheme: dark){body{background:radial-gradient(1100px 520px at 85% -6%, rgba(255,255,255,.07), transparent 60%),radial-gradient(900px 480px at -10% 16%, rgba(255,255,255,.05), transparent 55%),var(--bg)}}
+          ::selection{background:var(--sel-ink);color:var(--sel-bg)}
+          :focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
+          .nav{position:sticky;top:0;z-index:100;background:var(--nav-bg);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border-bottom:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--sheen)}
+          .nav-in{max-width:1100px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:16px;height:48px;padding:0 22px}
+          .brand{display:flex;align-items:baseline;gap:10px;text-decoration:none;color:var(--ink);white-space:nowrap}
+          .brand b{font-weight:600;font-size:16px;letter-spacing:-.01em}
+          .brand span{font-size:13px;font-weight:500;color:var(--ink-2);letter-spacing:.01em}
+          .nav-links{display:flex;align-items:center;gap:26px}
+          .nav-links a{font-size:13px;color:var(--ink-2);text-decoration:none;transition:color .2s ease}
+          .nav-links a:hover{color:var(--ink)}
+          .stats{background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border-bottom:1px solid var(--glass-line)}
+          .stats-in{max-width:1100px;margin:0 auto;padding:26px 22px;display:flex;justify-content:center;gap:48px;flex-wrap:wrap;text-align:center}
+          .stats-in div{min-width:120px}
+          .stats-in b{display:block;font-size:24px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+          .stats-in span{display:block;margin-top:3px;font-size:13px;color:var(--ink-2)}
+          main{max-width:760px;margin:0 auto;padding:52px 24px 40px}
+          body.home main{max-width:1024px}
+          .kicker{font-size:13px;font-weight:600;color:var(--ink-2);letter-spacing:.01em;margin:0 0 10px}
+          .lede{font-size:21px;line-height:1.5;color:var(--ink-2);letter-spacing:-.01em;margin:0 0 30px}
+          h1{font-size:clamp(34px,4.6vw,52px);font-weight:700;letter-spacing:-.025em;line-height:1.08;margin:0 0 22px}
+          body.home h1{font-size:clamp(40px,5.6vw,64px)}
+          h1 code,h2 code,h3 code,h4 code{background:none;border:0;padding:0;font-size:.9em}
+          h2{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin:54px 0 16px;padding-bottom:10px;border-bottom:1px solid var(--hairline)}
+          h3{font-size:21px;font-weight:600;letter-spacing:-.01em;line-height:1.3;margin:36px 0 10px}
+          h4{font-size:18px;font-weight:600;margin:28px 0 8px}
           p{margin:0 0 16px}
           li{margin-bottom:7px}
-          a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--coral);text-underline-offset:3px}
-          a:hover{background:var(--yellow);text-decoration:none}
-          code{font-family:'DM Mono','JetBrains Mono',ui-monospace,monospace;font-size:.88em;background:rgba(23,23,19,.09);padding:.12em .45em}
-          pre{background:var(--codebg);color:var(--codeink);border:1px solid var(--ink);box-shadow:8px 8px 0 var(--blue);padding:22px 24px;overflow-x:auto;margin:24px 0}
-          pre code{background:none;border:0;padding:0;font-size:14px;line-height:1.7;color:inherit}
-          table{border-collapse:collapse;margin:22px 0;font-size:15px;line-height:1.5}
-          th{background:var(--ink);color:var(--paper);font:11px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase;text-align:left}
-          th,td{border:1px solid var(--line);padding:9px 13px;vertical-align:top}
-          tbody tr:nth-child(even){background:rgba(23,23,19,.05)}
-          blockquote{border-left:4px solid var(--coral);margin:22px 0;padding:2px 0 2px 20px;color:var(--muted)}
+          a{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:rgba(125,125,135,.55);transition:text-decoration-color .2s ease}
+          a:hover{text-decoration-color:currentColor}
+          code{font-family:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:.87em;background:var(--bg-alt);padding:.16em .42em;border-radius:5px}
+          pre{background:var(--bg-alt);border:1px solid var(--hairline);border-radius:14px;padding:20px 24px;overflow-x:auto;margin:26px 0}
+          pre code{background:none;border:0;padding:0;font-size:13.5px;line-height:1.6;color:inherit}
+          table{width:100%;border-collapse:collapse;margin:24px 0;font-size:15px;line-height:1.55}
+          th{text-align:left;font-weight:600;background:var(--bg-alt);padding:10px 14px;border-bottom:1px solid var(--line)}
+          td{padding:10px 14px;border-bottom:1px solid var(--hairline);vertical-align:top}
+          blockquote{margin:26px 0;padding:4px 0 4px 22px;border-left:3px solid var(--line);color:var(--ink-2)}
           blockquote p{margin:0 0 8px}
-          hr{border:0;border-top:1px solid var(--line);margin:38px 0}
-          img{max-width:100%;border:1px solid var(--line)}
-          strong{font-weight:700}
-          .cards{list-style:none;padding:0;margin:22px 0 30px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;counter-reset:card}
-          .cards li::before{counter-increment:card;content:counter(card,decimal-leading-zero);display:block;font:11px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.1em;color:var(--coral-text);margin-bottom:8px}
-          .cards li{margin:0;background:var(--paper);border:1px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:16px 18px;transition:transform .18s ease,box-shadow .18s ease}
-          .cards li:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--coral)}
-          .cards a{text-decoration:none;font-weight:600}
-          .cards a:hover{background:none;text-decoration:underline;text-decoration-color:var(--coral)}
-          .pager{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-top:58px;border-top:1px solid var(--line);padding-top:26px}
-          .pg{font:11px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.07em;text-transform:uppercase;text-decoration:none;color:var(--ink);background:var(--paper);border:1px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:13px 17px;transition:transform .18s ease,box-shadow .18s ease}
-          .pg:hover{background:var(--paper);transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
-          .pg.next{background:var(--yellow);box-shadow:4px 4px 0 var(--coral)}
-          .pg.next:hover{background:var(--yellow);box-shadow:6px 6px 0 var(--coral)}
-          .pg.prev::before{content:'\\2190  '}
-          .pg.next::after{content:'  \\2192'}
-          footer{background:var(--ink);color:#9a978b;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px 26px;padding:20px 4vw;margin-top:60px;font:10px 'DM Mono','JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase}
-          footer a{color:var(--paper);text-decoration:none}
-          footer a:hover{color:var(--yellow);background:none}
+          hr{border:0;border-top:1px solid var(--hairline);margin:42px 0}
+          img{max-width:100%;border-radius:12px}
+          strong{font-weight:600}
+          .cards{list-style:none;padding:0;margin:22px 0 30px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
+          .cards li{margin:0}
+          .cards a{display:block;height:100%;background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid var(--glass-line);border-radius:22px;padding:22px 24px;text-decoration:none;box-shadow:inset 0 1px 0 var(--sheen),0 10px 30px rgba(0,0,0,.07);transition:transform .3s ease,box-shadow .3s ease}
+          .cards a:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 var(--sheen),0 18px 44px rgba(0,0,0,.13);text-decoration:none}
+          .cards .num{display:block;font-size:13px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums;margin-bottom:7px}
+          .cards .tt{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em;line-height:1.35;color:var(--ink)}
+          .pager{display:flex;justify-content:space-between;gap:16px;margin-top:60px;padding-top:28px;border-top:1px solid var(--hairline)}
+          .pg{display:inline-flex;align-items:center;gap:9px;min-width:0;max-width:46%;padding:12px 22px;background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid var(--glass-line);border-radius:980px;font-size:15px;font-weight:500;color:var(--ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:inset 0 1px 0 var(--sheen);transition:background .25s ease,color .25s ease}
+          .pg:hover{background:rgba(0,0,0,.045);text-decoration:none}
+          @media (prefers-color-scheme: dark){.pg:hover{background:rgba(255,255,255,.07)}}
+          .pg.next{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:none}
+          .pg.next:hover{background:var(--ink);opacity:.85}
+          footer{border-top:1px solid var(--glass-line);background:var(--glass);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px 26px;padding:26px 4vw;margin-top:70px;font-size:12.5px;color:var(--ink-2)}
+          footer a{color:var(--ink-2);text-decoration:none}
+          footer a:hover{color:var(--ink)}
           footer .f-links{display:flex;gap:22px}
-          :focus-visible{outline:3px solid var(--coral);outline-offset:2px}
           @media (max-width:640px){
           body{font-size:16px}
+          .nav-in{padding:0 18px}
           .nav-links{gap:16px}
-          .nav-links a:not(.nav-cta){display:none}
-          main{padding:34px 18px 10px}
+          .nav-links a:not(:last-child){display:none}
+          main{padding:36px 18px 20px}
+          .stats-in{gap:24px 36px;padding:22px 18px}
+          .stats-in div{min-width:96px}
           table{display:block;overflow-x:auto}
-          pre{padding:16px;box-shadow:5px 5px 0 var(--blue)}
-          .pg{flex:1 1 100%;text-align:center}
+          pre{padding:16px}
+          .pager{flex-direction:column}
+          .pg{max-width:100%;justify-content:center}
           }
           @media (prefers-reduced-motion: reduce){
           html{scroll-behavior:auto}
           *,*::before,*::after{transition:none !important}
-          .cards li:hover,.pg:hover{transform:none}
+          .cards a:hover{transform:none}
           }
           """
 
           HEAD = (
               "<!DOCTYPE html>\n<html lang=\"ru\">\n<head>\n<meta charset=\"utf-8\">\n"
               "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-              "<meta name=\"description\" content=\"Документация языка Vira (.va) и LANG CONC (.lang): 28 глав учебника, справочник прелюдии (1864 функции), коды ошибок VA.\">\n"
+              "<meta name=\"color-scheme\" content=\"light dark\">\n"
+              "<meta name=\"description\" content=\"Учебник по Vira (5 частей, 44 главы), олимпиадный сборник алгоритмов с реализациями на Vira и справочник прелюдии (1866 функций).\">\n"
               "<title>__TITLE__ — Vira / LANG CONC</title>\n"
-              "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n"
-              "<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n"
-              "<link href=\"https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap\" rel=\"stylesheet\">\n"
               "<style>__CSS__</style>\n</head>\n"
           )
 
           HEADER = (
               "<body __BODYCLASS__>\n"
-              "<div class=\"top-strip\"><span>Vira / Lang Conc — документация</span>"
-              "<span><a href=\"https://github.com/vadisarychev1514-pixel/Vira\">GitHub</a> · "
-              "<a href=\"https://github.com/vadisarychev1514-pixel/Vira/wiki\">Вики</a> · "
-              "<a href=\"index.html\">Оглавление</a></span></div>\n"
-              "<header class=\"site-head\">"
-              "<a class=\"brand\" href=\"index.html\"><span class=\"brand-mark\">V</span>"
-              "<span><span class=\"brand-name\">Vira</span><span class=\"brand-sub\">Lang Conc (.lang) · Vira (.va)</span></span></a>"
-              "<nav class=\"nav-links\">"
-              "<a href=\"index.html\">Оглавление</a>"
-              "<a href=\"01-History-and-Philosophy.html\">Главы</a>"
-              "<a href=\"27-Error-Codes-Limits-Tooling.html\">Коды VA</a>"
-              "<a class=\"nav-cta\" href=\"https://github.com/vadisarychev1514-pixel/Vira\">GitHub</a>"
-              "</nav></header>\n"
+              "<nav class=\"nav\"><div class=\"nav-in\">"
+              "<a class=\"brand\" href=\"index.html\"><b>Vira</b><span>LANG CONC</span></a>"
+              "<div class=\"nav-links\">"
+              "<a href=\"index.html#book\">Учебник</a>"
+              "__OLYMP_NAV__"
+              "<a href=\"wiki/index.html\">Справочник</a>"
+              "<a href=\"https://github.com/vadisarychev1514-pixel/Vira\">GitHub ↗</a>"
+              "</div></div></nav>\n"
           )
 
-          TICKER = (
-              "<div class=\"ticker\">"
-              "<span>Vira (.va)</span><b>&#10033;</b><span>Lang Conc (.lang)</span><b>&#10033;</b>"
-              "<span>28 глав</span><b>&#10033;</b><span>1864 функции прелюдии</span><b>&#10033;</b>"
-              "<span>Коды ошибок VA</span><b>&#10033;</b><span>Open source</span>"
-              "</div>\n"
+          STATS = (
+              "<section class=\"stats\"><div class=\"stats-in\">"
+              "<div><b>5</b><span>частей учебника</span></div>"
+              "<div><b>44</b><span>главы</span></div>"
+              "<div><b>1866</b><span>функций прелюдии</span></div>"
+              "<div><b>0,76 с</b><span>холодная компиляция 3005 строк</span></div>"
+              "</div></section>\n"
           )
 
           FOOTER = (
-              "<footer><span>Vira / Lang Conc — документация</span>"
-              "<span class=\"f-links\"><a href=\"index.html\">Оглавление</a>"
-              "<a href=\"https://github.com/vadisarychev1514-pixel/Vira\">GitHub</a>"
-              "<a href=\"https://github.com/vadisarychev1514-pixel/Vira/wiki\">Вики</a></span></footer>\n"
+              "<footer><span>Vira / LANG CONC — документация · © 2026</span>"
+              "<span class=\"f-links\"><a href=\"index.html\">Учебник</a>"
+              "<a href=\"wiki/index.html\">Справочник</a>"
+              "<a href=\"https://github.com/vadisarychev1514-pixel/Vira\">GitHub</a></span></footer>\n"
               "</body>\n</html>\n"
           )
+
+          GH_BLOB = 'https://github.com/vadisarychev1514-pixel/Vira/blob/release/od-2-vira-1010/docs/'
 
           def title_of(text, fallback):
               m = re.search(r'^#\s+(.+)$', text, re.M)
               return m.group(1).strip() if m else fallback
 
-          def fix_links(html):
-              return re.sub(r'href="([^"#]+)\.md((?:#[^"]*)?)"', r'href="\1.html\2"', html)
+          def split_sections(text, marker):
+              lines = text.split('\n')
+              sections, fence, cur_title, cur = [], False, None, []
+              for ln in lines:
+                  in_code = fence
+                  if not in_code and re.match(r'^' + marker, ln):
+                      if cur_title is not None:
+                          sections.append((cur_title, cur))
+                      cur_title, cur = ln[marker.__len__():].strip(), []
+                      continue
+                  cur.append(ln)
+                  if ln.lstrip().startswith('```'):
+                      fence = not fence
+              if cur_title is not None:
+                  sections.append((cur_title, cur))
+              return sections
+
+          def render_md(s):
+              return markdown.markdown(s, extensions=['fenced_code', 'tables', 'sane_lists'])
+
+          def fix_links(html, prefix):
+              return re.sub(r'href="([^"#/]+)\.md((?:#[^"]*)?)"',
+                            lambda m: 'href="' + prefix + m.group(1) + '.html' + m.group(2) + '"', html)
+
+          def fix_book_links(html):
+              def repl(m):
+                  name = m.group(1)
+                  if name.startswith(('ДОКУМЕНТАЦИЯ', 'ПРЕЛЮДИЯ')):
+                      return 'href="' + GH_BLOB + urllib.parse.quote(name) + '.md"'
+                  return 'href="book/' + urllib.parse.quote(name) + '.html' + (m.group(2) or '') + '"'
+              return re.sub(r'href="([^"#/]+)\.md((?:#[^"]*)?)"', repl, html)
 
           def mark_cards(body):
               def repl(m):
                   tag, inner = m.group(1), m.group(2)
-                  if '<ul' in inner or '<ol' in inner:
+                  if '<ul' in inner or '<ol' in inner or '<span' in inner:
                       return m.group(0)
                   lis = re.findall(r'<li>(.*?)</li>', inner, flags=re.S)
-                  if lis and all(re.match(r'\s*<a href=', li) for li in lis):
-                      return '<' + tag + ' class="cards">' + inner + '</' + tag + '>'
-                  return m.group(0)
+                  if not lis or not all(re.match(r'\s*<a href=', li) for li in lis):
+                      return m.group(0)
+                  new = []
+                  for li in lis:
+                      mm = re.match(r'\s*<a href="([^"]+)">(.*)</a>\s*$', li, flags=re.S)
+                      if not mm:
+                          return m.group(0)
+                      href, label = mm.groups()
+                      n = re.match(r'(\d{1,2})[-\s.]', href)
+                      num = n.group(1).zfill(2) if n else ''
+                      card = '<a href="' + href + '">'
+                      if num:
+                          card += '<span class="num">' + num + '</span>'
+                      card += '<span class="tt">' + label + '</span></a>'
+                      new.append('<li>' + card + '</li>')
+                  return '<' + tag + ' class="cards">' + ''.join(new) + '</' + tag + '>'
               return re.sub(r'<(ul|ol)>(.*?)</\1>', repl, body, flags=re.S)
 
-          def kicker_of(title, stem):
-              m = re.match(r'(\d+)\.', title)
-              if m:
-                  return 'Глава ' + m.group(1) + ' — Vira Docs'
-              return 'Vira / Lang Conc — документация'
+          # ---------- книга ----------
+          book_text = (BOOK / 'УЧЕБНИК.md').read_text(encoding='utf-8')
+          tops = split_sections(book_text, '# ')
+          tops = [s for s in tops if s[0] != 'Содержание']
+          front = tops[0]
+          part_secs = [s for s in tops[1:] if s[0].startswith('Часть')]
+          app_secs = [s for s in tops[1:] if s[0].startswith('Приложение')]
+          app_slug = {'А': 'a', 'Б': 'b', 'В': 'v', 'Г': 'g', 'Д': 'd', 'Е': 'e', 'Ж': 'zh'}
 
-          entries = []
-          for p in sorted(wiki.glob('*.md')):
+          entries = []   # линейная цепочка чтения: home → главы → приложения → олимпиадник → вики
+
+          front_body = render_md('\n'.join(front[1]).strip())
+
+          # разбор частей на главы
+          parts_data = []
+          for ptitle, pbody in part_secs:
+              pm = re.match(r'Часть\s+([IVX]+)\.?\s*(.*)$', ptitle)
+              pro, pname = (pm.group(1), pm.group(2)) if pm else ('?', ptitle)
+              chaps = []
+              for ctitle, cbody in split_sections('\n'.join(pbody).strip(), '## '):
+                  cm = re.match(r'Глава\s+(\d+)\.?\s*(.*)$', ctitle)
+                  if not cm:
+                      continue
+                  num = int(cm.group(1))
+                  chaps.append({'num': num, 'title': ctitle,
+                                'body': render_md('\n'.join(cbody).strip())})
+              parts_data.append({'roman': pro, 'title': ptitle, 'chapters': chaps})
+
+          # приложения
+          apps_data = []
+          for atitle, abody in app_secs:
+              am = re.match(r'Приложение\s+(.)\.?\s*(.*)$', atitle)
+              slug = 'app-' + app_slug.get(am.group(1), 'x') if am else 'app-x'
+              apps_data.append({'slug': slug, 'title': atitle,
+                                'body': render_md('\n'.join(abody).strip())})
+
+          # TOC для главной
+          def cards_html(items):
+              return '<ul class="cards">' + ''.join(items) + '</ul>'
+
+          toc = []
+          for pd in parts_data:
+              toc.append('<h2 id="book">' + pd['title'] + '</h2>')
+              toc.append(cards_html([
+                  '<li><a href="book/c' + str(c['num']).zfill(2) + '.html">'
+                  '<span class="num">Глава ' + str(c['num']).zfill(2) + '</span>'
+                  '<span class="tt">' + c['title'].split('. ', 1)[-1] + '</span></a></li>'
+                  for c in pd['chapters']]))
+          if apps_data:
+              toc.append('<h2>Приложения</h2>')
+              toc.append(cards_html([
+                  '<li><a href="book/' + a['slug'] + '.html"><span class="num">Приложение</span>'
+                  '<span class="tt">' + a['title'].split('. ', 1)[-1] + '</span></a></li>'
+                  for a in apps_data]))
+
+          # олимпиадный сборник
+          olymp_dir = BOOK / 'olymp'
+          olymp_files = sorted(olymp_dir.glob('*.md')) if olymp_dir.is_dir() else []
+          olymp_data = []
+          for f in olymp_files:
+              t = f.read_text(encoding='utf-8')
+              olymp_data.append({'slug': 'olymp/' + f.stem + '.html', 'title': title_of(t, f.stem),
+                                 'body': fix_links(render_md(t), 'olymp/')})
+
+          # вики
+          wiki_data = []
+          for p in sorted(WIKI.glob('*.md')):
               if p.name.startswith('_'):
                   continue
               stem = 'index' if p.name == 'Home.md' else p.stem
               t = p.read_text(encoding='utf-8')
               t = re.sub(r'\[\[([^\]|]+)\|([^\]]+)\]\]', r'[\1](\2.md)', t)
               t = re.sub(r'\[\[([^\]]+)\]\]', r'[\1](\1.md)', t)
-              entries.append({'stem': stem, 'title': title_of(t, stem), 'text': t})
+              wiki_data.append({'slug': 'wiki/' + stem + '.html', 'title': title_of(t, stem),
+                                'body': fix_links(mark_cards(render_md(t)), 'wiki/')})
 
-          _home = wiki / 'Home.md'
-          _order = {}
-          if _home.exists():
-              for _i, _m in enumerate(re.finditer(r'\|([0-9]{2}-[A-Za-z0-9-]+)\]\]', _home.read_text(encoding='utf-8'))):
-                  _order.setdefault(_m.group(1), _i)
-          entries.sort(key=lambda e: (e['stem'] != 'index', _order.get(e['stem'], 10000), e['stem']))
+          def entry(slug, title, kicker, body):
+              e = {'slug': slug, 'title': title, 'kicker': kicker, 'body': body}
+              entries.append(e)
+              return e
+
+          # главная
+          home_html_parts = [
+              '<p class="lede">Быстрый компилируемый язык системного и прикладного уровня: '
+              '100&nbsp;% self-hosted компилятор (<code>langc.lang</code>), бэкенд LLVM&nbsp;19&nbsp;+&nbsp;LLD, честные измерения.</p>',
+              front_body,
+              '\n'.join(toc),
+          ]
+          if olymp_data:
+              home_html_parts.append('<h2 id="olymp">Олимпиадный сборник</h2>')
+              home_html_parts.append('<p class="lede">Классические концепции олимпиадной информатики '
+                                     'с рабочими реализациями на Vira — каждая программа проверена компилятором.</p>')
+              home_html_parts.append(cards_html([
+                  '<li><a href="' + o['slug'] + '"><span class="num">' + str(i + 1).zfill(2) + '</span>'
+                  '<span class="tt">' + o['title'] + '</span></a></li>'
+                  for i, o in enumerate(olymp_data)]))
+          home_html_parts.append('<h2 id="wiki">Справочник вики</h2>')
+          home_html_parts.append('<p class="lede">Компактная карта языка: главы-справочники, коды ошибок VA '
+                                 'и справочник прелюдии (1866 функций).</p>')
+          home_html_parts.append(cards_html([
+              '<li><a href="' + w['slug'] + '"><span class="num">' + (re.match(r'(\d+)', w['title']).group(1).zfill(2) if re.match(r'(\d+)', w['title']) else '·') + '</span>'
+              '<span class="tt">' + w['title'] + '</span></a></li>'
+              for w in wiki_data if w['slug'] != 'wiki/index.html']))
+          entry('index.html', 'Vira: учебник по инженерной разработке', '', '\n'.join(home_html_parts))
+
+          for c in [c for pd in parts_data for c in pd['chapters']]:
+              entry('book/c' + str(c['num']).zfill(2) + '.html', c['title'],
+                    'Учебник · Часть ' + next(pd['roman'] for pd in parts_data if c in pd['chapters']), c['body'])
+          for a in apps_data:
+              entry('book/' + a['slug'] + '.html', a['title'], 'Учебник · Приложение', a['body'])
+          for i, o in enumerate(olymp_data):
+              entry(o['slug'], o['title'], 'Олимпиадный сборник', o['body'])
+          for w in wiki_data:
+              entry(w['slug'], w['title'], 'Справочник вики', w['body'])
+
+          # порядок вики-страниц: по оглавлению wiki (номера в названиях файлов уже дают порядок)
+          entries.sort(key=lambda e: 0 if e['slug'] == 'index.html' else 1)
 
           for i, e in enumerate(entries):
-              body = markdown.markdown(e['text'], extensions=['fenced_code', 'tables', 'sane_lists'])
-              body = fix_links(body)
-              if e['stem'] == 'index':
-                  body = mark_cards(body)
-              pager = ''
-              parts = []
+              slug = e['slug']
+              if slug.startswith('book/'):
+                  body = fix_book_links(e['body'])
+              elif slug.startswith('olymp/'):
+                  body = fix_links(e['body'], 'olymp/')
+              else:
+                  body = e['body']
+              pager, parts = '', []
               if i > 0:
                   prev = entries[i - 1]
-                  parts.append('<a class="pg prev" href="' + prev['stem'] + '.html">' + prev['title'] + '</a>')
+                  parts.append('<a class="pg prev" href="' + prev['slug'] + '">←  ' + prev['title'] + '</a>')
               if i < len(entries) - 1:
                   nxt = entries[i + 1]
-                  parts.append('<a class="pg next" href="' + nxt['stem'] + '.html">' + nxt['title'] + '</a>')
+                  parts.append('<a class="pg next" href="' + nxt['slug'] + '">' + nxt['title'] + '  →</a>')
               if parts:
                   pager = '<nav class="pager">' + ''.join(parts) + '</nav>\n'
+              is_home = slug == 'index.html'
+              olymp_nav = ('<a href="' + olymp_data[0]['slug'] + '">Олимпиадник</a>' if olymp_data else '')
               page = HEAD.replace('__TITLE__', e['title']).replace('__CSS__', CSS)
-              page += HEADER.replace('__BODYCLASS__', 'class="home"' if e['stem'] == 'index' else '')
-              if e['stem'] == 'index':
-                  page += TICKER
-              page += '<main>\n<p class="kicker">' + kicker_of(e['title'], e['stem']) + '</p>\n'
+              page += HEADER.replace('__BODYCLASS__', 'class="home"' if is_home else '').replace('__OLYMP_NAV__', olymp_nav)
+              if is_home:
+                  page += STATS
+              if not is_home and slug.startswith(('book/', 'olymp/')):
+                  page += '<main>\n<p class="kicker">' + e['kicker'] + '</p>\n<h1>' + e['title'] + '</h1>\n'
+              else:
+                  page += '<main>\n' + ('<p class="kicker">' + e['kicker'] + '</p>\n' if e['kicker'] else '')
+                  if is_home:
+                      page += '<h1>' + e['title'] + '</h1>\n'
               page += body + '\n' + pager + '</main>\n' + FOOTER
-              (out / (e['stem'] + '.html')).write_text(page, encoding='utf-8')
+              dest = out / slug
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              dest.write_text(page, encoding='utf-8')
 
-          for p in wiki.rglob('*'):
+          for p in WIKI.rglob('*'):
               if p.is_file() and p.suffix.lower() != '.md':
-                  dest = out / p.relative_to(wiki)
+                  dest = out / 'wiki' / p.relative_to(WIKI)
                   dest.parent.mkdir(parents=True, exist_ok=True)
                   shutil.copy2(p, dest)
 
-          print(f'generated {len(entries)} pages into _site/')
+          print('generated', len(entries), 'pages (book:', sum(len(pd['chapters']) for pd in parts_data),
+                'главы,', len(apps_data), 'приложений, olymp:', len(olymp_data), ', wiki:', len(wiki_data), ')')
           PY
 
       - name: Upload artifact
