@@ -2654,7 +2654,7 @@ str gen_primary() {
             str fe = gen_expr()
             expect(")")
             if (is_send_ty(res_ty(fe)) == 0) {
-                print("Warning: Thread argument is not Send:", res_ty(fe))
+                va_warn("VA116", "Thread argument is not Send: " + res_ty(fe))
             }
             str bx = fresh_tmp(); emit("  %" + bx + " = call ptr @malloc(i64 16)")
             emit("  store i64 0, ptr %" + bx)
@@ -2852,16 +2852,66 @@ str gen_primary() {
                 str v_ety = get_elem_ty(v)
                 if (v_ety != "ptr" && !(len(v_ety) > 4 && str_sub(v_ety, 0, 4) == "del:") && is_evcall == 0) { va_err("VA306", "calling non-function " + v) }
                 if (v_ety == "ptr" || (len(v_ety) > 4 && str_sub(v_ety, 0, 4) == "del:")) {
-                    str args = ""
-                    i32 first = 1
+                    dyn str[] d_aty = []
+                    dyn str[] d_aval = []
                     while (at(")") == 0 && pk_kind(0) != 0) {
                         str ae = gen_expr()
-                        if (first == 0) { args = args + ", " }
-                        args = args + res_ty(ae) + " " + res_val(ae)
-                        first = 0
+                        push(d_aty, res_ty(ae))
+                        push(d_aval, res_val(ae))
                         if (accept(",") == 0) { break }
                     }
                     expect(")")
+                    # Тип возврата и имя делегата из метки del:RET:NAME (у
+                    # лямбд метка без имени — вызов без сверки, как прежде).
+                    str drt = ""
+                    str dnm = ""
+                    if (v_ety != "ptr") {
+                        str dret_full = str_sub(v_ety, 4, len(v_ety))
+                        i32 dcolon = str_find(dret_full, ":")
+                        if (dcolon >= 0) {
+                            drt = str_sub(dret_full, 0, dcolon)
+                            dnm = str_sub(dret_full, dcolon + 1, len(dret_full))
+                        } else {
+                            drt = dret_full
+                        }
+                    } else {
+                        drt = "ptr"
+                    }
+                    # VA325: у именованного делегата сверяем число и типы
+                    # аргументов с сигнатурой (раньше чужой ABI — SEGFAULT).
+                    dyn str[] pty = []
+                    i32 ddi = -1
+                    if (len(dnm) > 0) { ddi = find_del_idx(dnm) }
+                    if (ddi >= 0) {
+                        if (del_np[ddi] > 0) { pty = str_split(del_keys[ddi], ",") }
+                        if (len(d_aty) != del_np[ddi]) {
+                            va_err("VA325", "delegate call signature mismatch: expected (" + del_key_pretty(del_keys[ddi]) + ") -> " + del_rets[ddi] + ", got (" + del_key_pretty(ovl_key(d_aty)) + ")")
+                        } else {
+                            i32 dj = 0
+                            while (dj < del_np[ddi]) {
+                                if (ovl_arg_match(d_aty[dj], pty[dj]) == 0) {
+                                    va_err("VA325", "delegate call signature mismatch: expected (" + del_key_pretty(del_keys[ddi]) + ") -> " + del_rets[ddi] + ", got (" + del_key_pretty(ovl_key(d_aty)) + ")")
+                                    break
+                                }
+                                dj++
+                            }
+                        }
+                    }
+                    # Совместимые аргументы приводятся к типам параметров —
+                    # как в обычном вызове функции (cast_val).
+                    str args = ""
+                    i32 dai = 0
+                    while (dai < len(d_aty)) {
+                        if (dai > 0) { args = args + ", " }
+                        str av = d_aval[dai]
+                        str aty = d_aty[dai]
+                        if (ddi >= 0 && dai < len(pty) && aty != pty[dai]) {
+                            av = cast_val(av, aty, pty[dai])
+                            aty = pty[dai]
+                        }
+                        args = args + aty + " " + av
+                        dai++
+                    }
                     if (v_ety == "ptr") {
                         str hdr = dyn_hdr_of(get_var_ptr_ref(v), "ptr")
                         str lp = fresh_tmp(); emit("  %" + lp + " = getelementptr inbounds %__DynArr, ptr %" + hdr + ", i32 0, i32 1")
@@ -2884,7 +2934,6 @@ str gen_primary() {
                         emit(en + ":")
                         return "i32:0"
                     }
-                    str drt = str_sub(v_ety, 4, len(v_ety))
                     str fp = fresh_tmp(); emit("  %" + fp + " = load ptr, ptr " + get_var_ptr_ref(v))
                     if (drt == "void") {
                         emit("  call void %" + fp + "(" + args + ")")

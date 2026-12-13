@@ -318,7 +318,9 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     i64 t0 = now_ms()
     g_opt_lvl = opt_lvl
     g_emit_obj = emit_obj
+    warn_count = 0
     cur_src_dir = get_dir(path)
+    cur_src_file = file_name_of(path)
     var src_res = diagnostics.read_src(path)
     if (src_res.is_err()) {
         print(src_res.unwrap_err())
@@ -353,7 +355,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         if (len(cur_src_dir) == 0) { cdir0 = ".vira_cache" }
         i64 fh = -3750763034362895579
         fh = hash64_more(fh, src)
-        fh = hash64_more(fh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=57|")
+        fh = hash64_more(fh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=58|")
         fh = hash64_more(fh, read_rt("net_runtime.ll"))
         fh = hash64_more(fh, "|")
         fh = hash64_more(fh, read_rt("sd_runtime.ll"))
@@ -381,10 +383,14 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         str ff_file = cdir0 + "/" + base + ".fhash"
         str fc_bin = cdir0 + "/" + base + ".bin"
         if (file_read(ff_file) == fh_str && len(file_read(fc_bin)) > 0) {
-            sys_exec("cp " + fc_bin + " " + out_path + " && chmod +x " + out_path)
-            i64 dt_f = now_ms() - t0
-            print("-> " + out_path + " (cached, " + str_from_i64(dt_f) + " ms)")
-            return 0
+            # Атомарная выдача из кэша (cp во временное имя + mv): параллельная
+            # сборка не должна прочитать обрезанный бинарь.
+            sys_exec("cp " + fc_bin + " " + out_path + ".tmp." + "$" + "$ && chmod +x " + out_path + ".tmp." + "$" + "$ && mv -f " + out_path + ".tmp." + "$" + "$ " + out_path)
+            if (len(file_read(out_path)) > 0) {
+                i64 dt_f = now_ms() - t0
+                print("-> " + out_path + " (cached, " + str_from_i64(dt_f) + " ms)")
+                return 0
+            }
         }
     }
     str prep_src = preprocess(src)
@@ -401,7 +407,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     # cv: бампить при изменениях header-шаблонов драйвера (epoll/net) и рантаймов
     i64 hh = -3750763034362895579
     hh = hash64_more(hh, prep_src)
-    hh = hash64_more(hh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=57|")
+    hh = hash64_more(hh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=58|")
     hh = hash64_more(hh, read_rt("net_runtime.ll"))
     hh = hash64_more(hh, "|")
     hh = hash64_more(hh, read_rt("sd_runtime.ll"))
@@ -418,7 +424,8 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     str cbin = cdir + "/" + base + ".bin"
     if (keep_ll == 0 && emit_obj == 0) {
         if (file_read(cfile) == chash && len(file_read(cbin)) > 0) {
-            sys_exec("cp " + cbin + " " + out_path + " && chmod +x " + out_path)
+            # Атомарная выдача из кэша — симметрично записи ниже (tmp + mv).
+            sys_exec("cp " + cbin + " " + out_path + ".tmp." + "$" + "$ && chmod +x " + out_path + ".tmp." + "$" + "$ && mv -f " + out_path + ".tmp." + "$" + "$ " + out_path)
             # Кэш мог быть вытеснен/повреждён параллельной сборкой — если копия
             # не появилась, падаем на обычную компиляцию вместо "cached".
             if (len(file_read(out_path)) > 0) {
@@ -434,6 +441,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     lex_src_raw(prep_src)
     compile_prog()
     if (parse_errs > 0) {
+        if (warn_count > 0) { print(str_from_i64(warn_count) + " warning(s)") }
         return 1
     }
     if (emit_obj == 0 && find_fn_exists("main") == 0 && g_script_top == 0) {
@@ -588,6 +596,12 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     push(hparts2, "@.rt_code_parse_i = private unnamed_addr constant [8 x i8] c\"VA502: \\00\"\n")
     push(hparts2, "@.rt_name_parse_f = private unnamed_addr constant [13 x i8] c\"InvalidFloat\\00\"\n")
     push(hparts2, "@.rt_code_parse_f = private unnamed_addr constant [8 x i8] c\"VA503: \\00\"\n")
+    # VA421: HTTPS/TLS недоступен (libssl не открылся через dlopen). Глобалка
+    # с текстом dlerror() пишется рантаймом net_runtime.ll, печатается здесь.
+    push(hparts2, "@.rt_name_ssl = private unnamed_addr constant [20 x i8] c\"HttpsTlsUnavailable\\00\"\n")
+    push(hparts2, "@.rt_code_ssl = private unnamed_addr constant [8 x i8] c\"VA421: \\00\"\n")
+    push(hparts2, "@.rt_sep = private unnamed_addr constant [3 x i8] c\": \\00\"\n")
+    push(hparts2, "@__ssl_last_err = internal global ptr null\n")
 
     i32 gi = 0
     while (gi < len(g_names)) {
@@ -634,7 +648,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     }
 
     str rt = ""
-    rt = rt + "define internal void @__vira_rt_raise(ptr %name) {\nentry:\n  store ptr %name, ptr @__exc_str\n  %sp = load i32, ptr @__exc_sp\n  %has = icmp sgt i32 %sp, 0\n  br i1 %has, label %caught, label %unh\ncaught:\n  %nsp = sub i32 %sp, 1\n  store i32 %nsp, ptr @__exc_sp\n  %jb = getelementptr inbounds [64 x [256 x i8]], ptr @__exc_stack, i32 0, i32 %nsp, i32 0\n  call void @longjmp(ptr %jb, i32 1)\n  unreachable\nunh:\n  %isnull = icmp eq ptr %name, null\n  %nm = select i1 %isnull, ptr @.rt_name_uncaught, ptr %name\n  %c_div = icmp eq ptr %nm, @.rt_name_div0\n  %c_idx = icmp eq ptr %nm, @.rt_name_idx\n  %c_ovf = icmp eq ptr %nm, @.rt_name_ovf\n  %c_unc = icmp eq ptr %nm, @.rt_name_uncaught\n  %c_shift = icmp eq ptr %nm, @.rt_name_shift\n  %c_pop = icmp eq ptr %nm, @.rt_name_pop\n  %c_null = icmp eq ptr %nm, @.rt_name_null\n  %c_ifree = icmp eq ptr %nm, @.rt_name_ifree\n  %c_pi = icmp eq ptr %nm, @.rt_name_parse_i\n  %c_pf = icmp eq ptr %nm, @.rt_name_parse_f\n  %code1 = select i1 %c_div, ptr @.rt_code_div0, ptr @.rt_code_throw\n  %code2 = select i1 %c_idx, ptr @.rt_code_idx, ptr %code1\n  %code3 = select i1 %c_ovf, ptr @.rt_code_ovf, ptr %code2\n  %code = select i1 %c_unc, ptr @.rt_code_unc, ptr %code3\n  %code4 = select i1 %c_shift, ptr @.rt_code_shift, ptr %code\n  %code5 = select i1 %c_pop, ptr @.rt_code_pop, ptr %code4\n  %code6 = select i1 %c_null, ptr @.rt_code_null, ptr %code5\n  %code7 = select i1 %c_ifree, ptr @.rt_code_ifree, ptr %code6\n  %code8 = select i1 %c_pi, ptr @.rt_code_parse_i, ptr %code7\n  %code9 = select i1 %c_pf, ptr @.rt_code_parse_f, ptr %code8\n  call i32 @fflush(ptr null)\n  call i64 @write(i32 2, ptr @.rt_prefix, i64 14)\n  call i64 @write(i32 2, ptr %code9, i64 7)\n  %ln = call i64 @strlen(ptr %nm)\n  call i64 @write(i32 2, ptr %nm, i64 %ln)\n  call i64 @write(i32 2, ptr @.rt_nl, i64 1)\n  call void @exit(i32 1)\n  unreachable\n}\n"
+    rt = rt + "define internal void @__vira_rt_raise(ptr %name) {\nentry:\n  store ptr %name, ptr @__exc_str\n  %sp = load i32, ptr @__exc_sp\n  %has = icmp sgt i32 %sp, 0\n  br i1 %has, label %caught, label %unh\ncaught:\n  %nsp = sub i32 %sp, 1\n  store i32 %nsp, ptr @__exc_sp\n  %jb = getelementptr inbounds [64 x [256 x i8]], ptr @__exc_stack, i32 0, i32 %nsp, i32 0\n  call void @longjmp(ptr %jb, i32 1)\n  unreachable\nunh:\n  %isnull = icmp eq ptr %name, null\n  %nm = select i1 %isnull, ptr @.rt_name_uncaught, ptr %name\n  %c_div = icmp eq ptr %nm, @.rt_name_div0\n  %c_idx = icmp eq ptr %nm, @.rt_name_idx\n  %c_ovf = icmp eq ptr %nm, @.rt_name_ovf\n  %c_unc = icmp eq ptr %nm, @.rt_name_uncaught\n  %c_shift = icmp eq ptr %nm, @.rt_name_shift\n  %c_pop = icmp eq ptr %nm, @.rt_name_pop\n  %c_null = icmp eq ptr %nm, @.rt_name_null\n  %c_ifree = icmp eq ptr %nm, @.rt_name_ifree\n  %c_pi = icmp eq ptr %nm, @.rt_name_parse_i\n  %c_pf = icmp eq ptr %nm, @.rt_name_parse_f\n  %code1 = select i1 %c_div, ptr @.rt_code_div0, ptr @.rt_code_throw\n  %code2 = select i1 %c_idx, ptr @.rt_code_idx, ptr %code1\n  %code3 = select i1 %c_ovf, ptr @.rt_code_ovf, ptr %code2\n  %code = select i1 %c_unc, ptr @.rt_code_unc, ptr %code3\n  %code4 = select i1 %c_shift, ptr @.rt_code_shift, ptr %code\n  %code5 = select i1 %c_pop, ptr @.rt_code_pop, ptr %code4\n  %code6 = select i1 %c_null, ptr @.rt_code_null, ptr %code5\n  %code7 = select i1 %c_ifree, ptr @.rt_code_ifree, ptr %code6\n  %code8 = select i1 %c_pi, ptr @.rt_code_parse_i, ptr %code7\n  %code9 = select i1 %c_pf, ptr @.rt_code_parse_f, ptr %code8\n  %c_ssl = icmp eq ptr %nm, @.rt_name_ssl\n  %code10 = select i1 %c_ssl, ptr @.rt_code_ssl, ptr %code9\n  call i32 @fflush(ptr null)\n  call i64 @write(i32 2, ptr @.rt_prefix, i64 14)\n  call i64 @write(i32 2, ptr %code10, i64 7)\n  %ln = call i64 @strlen(ptr %nm)\n  call i64 @write(i32 2, ptr %nm, i64 %ln)\n  %serr = load ptr, ptr @__ssl_last_err\n  %serr_ok = icmp ne ptr %serr, null\n  %do_ssl = and i1 %c_ssl, %serr_ok\n  br i1 %do_ssl, label %ssl_x, label %ssl_n\nssl_x:\n  call i64 @write(i32 2, ptr @.rt_sep, i64 2)\n  %sln = call i64 @strlen(ptr %serr)\n  call i64 @write(i32 2, ptr %serr, i64 %sln)\n  br label %ssl_n\nssl_n:\n  call i64 @write(i32 2, ptr @.rt_nl, i64 1)\n  call void @exit(i32 1)\n  unreachable\n}\n"
     rt = rt + "define internal void @__print_f(double %v) {\nentry:\n  %a = call double @fabs(double %v)\n  %big = fcmp oge double %a, 1.0000000000000000e+15\n  br i1 %big, label %pg, label %chk\nchk:\n  %nz = fcmp one double %v, 0.0000000000000000e+00\n  %smalla = fcmp olt double %a, 1.0000000000000000e-04\n  %small = and i1 %nz, %smalla\n  br i1 %small, label %pg, label %pf\npg:\n  call i32 (ptr, ...) @printf(ptr @.fmt_g_sp, double %v)\n  ret void\npf:\n  call i32 (ptr, ...) @printf(ptr @.fmt_f, double %v)\n  ret void\n}\n"
     rt = rt + "define internal void @__print_f0(double %v) {\nentry:\n  %a = call double @fabs(double %v)\n  %big = fcmp oge double %a, 1.0000000000000000e+15\n  br i1 %big, label %pg, label %chk\nchk:\n  %nz = fcmp one double %v, 0.0000000000000000e+00\n  %smalla = fcmp olt double %a, 1.0000000000000000e-04\n  %small = and i1 %nz, %smalla\n  br i1 %small, label %pg, label %pf\npg:\n  call i32 (ptr, ...) @printf(ptr @.fmt_g, double %v)\n  ret void\npf:\n  call i32 (ptr, ...) @printf(ptr @.fmt_f0, double %v)\n  ret void\n}\n"
     rt = rt + "define internal i32 @__vira_str_to_i(ptr %s) {\nentry:\n  %ep = alloca ptr\n  store ptr null, ptr %ep\n  %v = call i64 @strtoll(ptr %s, ptr %ep, i32 10)\n  %e = load ptr, ptr %ep\n  %no = icmp eq ptr %e, %s\n  br i1 %no, label %bad, label %chk\nchk:\n  %p = phi ptr [ %e, %entry ], [ %pn, %skip ]\n  %ec = load i8, ptr %p\n  %w1 = icmp eq i8 %ec, 32\n  %w2 = icmp eq i8 %ec, 9\n  %w3 = icmp eq i8 %ec, 13\n  %w4 = icmp eq i8 %ec, 10\n  %wa = or i1 %w1, %w2\n  %wb = or i1 %w3, %w4\n  %ws = or i1 %wa, %wb\n  %pn = getelementptr inbounds i8, ptr %p, i64 1\n  br i1 %ws, label %skip, label %tail\nskip:\n  br label %chk\ntail:\n  %ec3 = load i8, ptr %p\n  %end = icmp eq i8 %ec3, 0\n  %big = icmp sgt i64 %v, 2147483647\n  %small = icmp slt i64 %v, -2147483648\n  %oor = or i1 %big, %small\n  %noor = xor i1 %oor, 1\n  %good = and i1 %end, %noor\n  br i1 %good, label %ok, label %bad\nok:\n  %r = trunc i64 %v to i32\n  ret i32 %r\nbad:\n  call void @__vira_rt_raise(ptr @.rt_name_parse_i)\n  unreachable\n}\n"
@@ -792,6 +806,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         push(hparts2, "declare i16 @htons(i16)\n")
         push(hparts2, "declare ptr @dlopen(ptr, i32)\n")
         push(hparts2, "declare ptr @dlsym(ptr, ptr)\n")
+        push(hparts2, "declare ptr @dlerror()\n")
         push(hparts2, "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1)\n")
         push(hparts2, "@__ssl_handle = internal global ptr null\n")
         push(hparts2, "@__fn_tls_method = internal global ptr null\n")
@@ -935,6 +950,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     if (keep_ll == 1) {
         file_write(llpath, out)
         print("->", llpath)
+        if (warn_count > 0) { print(str_from_i64(warn_count) + " warning(s)") }
         return 0
     }
     i32 rc = llvm_compile(out, out_path, target_triple, opt_lvl, emit_obj, "")
@@ -954,6 +970,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     }
     i64 dt = now_ms() - t0
     print("-> " + out_path + " (embedded LLVM+LLD, " + str_from_i64(dt) + " ms)")
+    if (warn_count > 0) { print(str_from_i64(warn_count) + " warning(s)") }
     return 0
 }
 
@@ -2487,6 +2504,8 @@ i32 main(i32 argc, str* argv) {
         str src = file_read(argv[2])
         if (len(src) == 0) { print("VA401: cannot read", argv[2]); return 1 }
         cur_src_dir = get_dir(argv[2])
+        cur_src_file = file_name_of(argv[2])
+        warn_count = 0
         while (len(imp_seen) > 0) { pop(imp_seen) }
         while (len(memo_fns) > 0) { pop(memo_fns) }
         parse_errs = 0
