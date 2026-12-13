@@ -183,6 +183,20 @@ str cast_val(str v, str ft, str tt) {
 }
 
 str gen_arith_op(str op, str vt, str cur, str rv) {
+    # Строки: += понижается в тот же __str_concat, что и бинарный +
+    # (иначе падало в числовой 'add i8*' -> VA404 без строки Vira). D6 P1.
+    # NULL слева или справа (неинициализированное str-поле) читается как "".
+    if (vt == "i8*" && op == "+=") {
+        str ez = fresh_tmp(); emit("  %" + ez + " = alloca i8")
+        emit("  store i8 0, ptr %" + ez)
+        str izl = fresh_tmp(); emit("  %" + izl + " = icmp eq ptr " + cur + ", null")
+        str sll = fresh_tmp(); emit("  %" + sll + " = select i1 %" + izl + ", ptr %" + ez + ", ptr " + cur)
+        str izr = fresh_tmp(); emit("  %" + izr + " = icmp eq ptr " + rv + ", null")
+        str slr = fresh_tmp(); emit("  %" + slr + " = select i1 %" + izr + ", ptr %" + ez + ", ptr " + rv)
+        str rs = fresh_tmp()
+        emit("  %" + rs + " = call ptr @__str_concat(ptr %" + sll + ", ptr %" + slr + ")")
+        return "%" + rs
+    }
     if (vt == "%__Bi*") {
         str fn = "__bi_add"
         if (op == "-=") { fn = "__bi_sub" }
