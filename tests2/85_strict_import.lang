@@ -1,0 +1,13 @@
+# 85: строгий импорт — без import функция библиотеки прелюдии недоступна (VA202),
+# с import — доступна; зависимость lib -> lib подтягивается автоматически.
+# Этот блок использует scalar явно (gcd2_i64) и frac без явного import scalar.
+
+import frac;
+import scalar;
+
+int main() {
+    print(gcd2_i64(84, 36))
+    print(frac_make_i64(6, -8))
+    print(frac_add_i64(frac_make_i64(1, 2), frac_make_i64(1, 3)))
+    return 0
+}
