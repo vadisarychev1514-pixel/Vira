@@ -1,0 +1,115 @@
+# 07_olymp_dijkstra.lang — олимпиадная задача: кратчайшие пути в графе.
+# Дейкстра O(V^2) на матрице смежности с восстановлением пути,
+# кросс-проверка независимым алгоритмом (Беллман-Форд) на рёберном списке.
+# Граф: 6 вершин, классическая топология (Википедия, пример Дейкстры).
+# Запуск: ./07_olymp_dijkstra  — печатает расстояния, путь 0->4 и результат сверки.
+
+i64 inf() {
+    return 1000000000000
+}
+
+# Дейкстра: w — матрица n*n (row-major, inf() = нет ребра), s — источник.
+# Заполняет dist и prev; возвращает 0.
+i64 dijkstra(dyn i64[] w, i64 n, i64 s, dyn i64[] dist, dyn i64[] prev) {
+    dyn i32[] used = []
+    resize(used, n)
+    for i in range(n) {
+        dist[i] = inf()
+        prev[i] = -1
+        used[i] = 0
+    }
+    dist[s] = 0
+    for step in range(n) {
+        i64 v = -1
+        for j in range(n) {
+            if (used[j] == 0 && (v < 0 || dist[j] < dist[v])) { v = j }
+        }
+        if (v < 0 || dist[v] == inf()) { break }
+        used[v] = 1
+        for j in range(n) {
+            i64 nd = dist[v] + w[v * n + j]
+            if (w[v * n + j] < inf() && nd < dist[j]) {
+                dist[j] = nd
+                prev[j] = v
+            }
+        }
+    }
+    return 0
+}
+
+# Беллман-Форд по рёберному списку; заполняет dist; 0 — ок.
+i64 bellman_ford(dyn i64[] eu, dyn i64[] ev, dyn i64[] ew, i64 n, i64 s, dyn i64[] dist) {
+    i64 m = len(eu)
+    for i in range(n) { dist[i] = inf() }
+    dist[s] = 0
+    for it in range(n) {
+        for k in range(m) {
+            i64 a = eu[k]
+            i64 b = ev[k]
+            if (dist[a] < inf() && dist[a] + ew[k] < dist[b]) {
+                dist[b] = dist[a] + ew[k]
+            }
+        }
+    }
+    return 0
+}
+
+i32 main() {
+    i64 n = 6
+    # Рёбра: u, v, вес.
+    dyn i64[] eu = [0, 0, 0, 1, 1, 2, 2, 3, 5]
+    dyn i64[] ev = [1, 2, 5, 2, 3, 3, 5, 4, 4]
+    dyn i64[] ew = [7, 9, 14, 10, 15, 11, 2, 6, 9]
+
+    # Матрица смежности из рёберного списка.
+    dyn i64[] w = []
+    resize(w, n * n)
+    for i in range(n * n) { w[i] = inf() }
+    for k in range(len(eu)) { w[eu[k] * n + ev[k]] = ew[k] }
+
+    dyn i64[] dist = []
+    dyn i64[] prev = []
+    resize(dist, n)
+    resize(prev, n)
+    dijkstra(w, n, 0, dist, prev)
+
+    dyn i64[] names = [0, 1, 2, 3, 4, 5]
+    print("dist from 0:")
+    for i in range(n) {
+        print($"  -> {i}: {dist[i]}")
+    }
+
+    # Восстановление пути 0 -> 4: идём назад по prev, разворачиваем вручную.
+    dyn i64[] back = []
+    i64 cur = 4
+    while (cur >= 0) {
+        push(back, cur)
+        cur = prev[cur]
+    }
+    str path = ""
+    for k in range(len(back)) {
+        if (k > 0) { path = path + " -> " }
+        path = path + str_from_i64(back[len(back) - 1 - k])
+    }
+    print("path 0->4:", path)
+
+    # Кросс-чек: Беллман-Форд по тому же графу.
+    dyn i64[] dist2 = []
+    resize(dist2, n)
+    bellman_ford(eu, ev, ew, n, 0, dist2)
+    i64 mismatch = 0
+    for i in range(n) {
+        if (dist[i] != dist2[i]) { mismatch++ }
+    }
+    print($"cross-check mismatches: {mismatch}")
+
+    # Самопроверка: расстояния [0,7,9,20,20,11], путь 0->2->5->4, сверки совпали.
+    dyn i64[] want = [0, 7, 9, 20, 20, 11]
+    for i in range(n) {
+        if (dist[i] != want[i]) { return 1 }
+    }
+    if (path != "0 -> 2 -> 5 -> 4") { return 2 }
+    if (mismatch != 0) { return 3 }
+    print("self-check ok")
+    return 0
+}
