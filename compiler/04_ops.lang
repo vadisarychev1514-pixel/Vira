@@ -680,6 +680,31 @@ str gen_postfix() {
                         str lv = fresh_tmp(); emit("  %" + lv + " = load " + fet2 + ", ptr %" + ep)
                         e = fet2 + ":%" + lv
                     } elif (res_ty(e) == "ptr") {
+                        if (pel == "__dict" || pel == "__dict_s") {
+                            # Dict<K,V> по ключу через выражение (obj.field[key]):
+                            # раньше маркер __dict попадал в IR как имя типа
+                            # (getelementptr inbounds __dict) -> VA404. NULL-словарь
+                            # читается как пустой (значение по умолчанию). D6 P2.
+                            str dslot = fresh_tmp(); emit("  %" + dslot + " = alloca i64")
+                            str dgn = fresh_tmp(); emit("  %" + dgn + " = icmp eq ptr " + res_val(e) + ", null")
+                            str dgl = fresh_lbl("dgl"); str dgc = fresh_lbl("dgc"); str dgm = fresh_lbl("dgm")
+                            emit("  br i1 %" + dgn + ", label %" + dgl + ", label %" + dgc)
+                            emit(dgl + ":")
+                            emit("  store i64 0, ptr %" + dslot)
+                            emit("  br label %" + dgm)
+                            emit(dgc + ":")
+                            str dgv = fresh_tmp(); emit("  %" + dgv + " = call i64 @__dict_get(ptr " + res_val(e) + ", ptr " + res_val(idx) + ")")
+                            emit("  store i64 %" + dgv + ", ptr %" + dslot)
+                            emit("  br label %" + dgm)
+                            emit(dgm + ":")
+                            str drv = fresh_tmp(); emit("  %" + drv + " = load i64, ptr %" + dslot)
+                            if (pel == "__dict_s") {
+                                str dsp = fresh_tmp(); emit("  %" + dsp + " = inttoptr i64 %" + drv + " to ptr")
+                                e = "i8*:%" + dsp
+                            } else {
+                                e = "i64:%" + drv
+                            }
+                        } else {
                         str hdr = res_val(e)
                         str ety9 = "ptr"
                         if (len(pel) > 0 && pel != "ptr") { ety9 = pel }
@@ -692,6 +717,7 @@ str gen_postfix() {
                         str lv = fresh_tmp(); emit("  %" + lv + " = load " + ety9 + ", ptr %" + ep)
                         e = ety9 + ":%" + lv
                         if (ety9 == "ptr" && len(pel) > 0) { g_lv_elem = pel }
+                        }
                     } else {
                         str bt = res_ty(e)
                         str ety = str_sub(bt, 0, len(bt) - 1)
@@ -1586,6 +1612,26 @@ str gen_expr() {
                 str mrhs = gen_expr()
                 i32 mfidx = find_field_idx(most2, mfld)
                 str mvp = fresh_tmp(); emit("  %" + mvp + " = getelementptr inbounds %" + most2 + ", ptr " + get_var_ptr_ref(mobn) + ", i32 0, i32 " + str_from_i64(mfidx))
+                if (mfet == "__dict" || mfet == "__dict_s") {
+                    # Dict<K,V> поле класса: запись по ключу — раньше путь
+                    # проваливался в dyn-array ветку (VA302 при проверки,
+                    # мусорный IR после). NULL-словарь поля свежего объекта
+                    # создаём лениво, как в ветке переменной ниже. D6 P2.
+                    if (mop != "=") { va_err("VA323", "compound assignment is not supported for dict index; use d[k] = dict_get(d, k) + N") }
+                    str mkv = cast_val(res_val(mrhs), res_ty(mrhs), "i64")
+                    str mdh = fresh_tmp(); emit("  %" + mdh + " = load ptr, ptr %" + mvp)
+                    str mdn = fresh_tmp(); emit("  %" + mdn + " = icmp eq ptr %" + mdh + ", null")
+                    str mdmk = fresh_lbl("dfmk"); str mdds = fresh_lbl("dfds")
+                    emit("  br i1 %" + mdn + ", label %" + mdmk + ", label %" + mdds)
+                    emit(mdmk + ":")
+                    str mdnd = fresh_tmp(); emit("  %" + mdnd + " = call ptr @__dict_new()")
+                    emit("  store ptr %" + mdnd + ", ptr %" + mvp)
+                    emit("  br label %" + mdds)
+                    emit(mdds + ":")
+                    str mdh2 = fresh_tmp(); emit("  %" + mdh2 + " = load ptr, ptr %" + mvp)
+                    emit("  call void @__dict_set(ptr %" + mdh2 + ", ptr " + res_val(midx) + ", i64 " + mkv + ")")
+                    return "i64:" + mkv
+                }
                 str mi64 = cast_val(res_val(midx), res_ty(midx), "i64")
                 str mety = mfet
                 str mep = fresh_tmp()
@@ -1632,10 +1678,24 @@ str gen_expr() {
                 return "i32:0"
             }
             if (ety == "__dict" || ety == "__dict_s") {
+                if (op != "=") { va_err("VA323", "compound assignment is not supported for dict index; use d[k] = dict_get(d, k) + N") }
+                str v64 = cast_val(res_val(rhs), res_ty(rhs), "i64")
+                # NULL-словарь (поле свежего объекта, ссылка из параметра)
+                # создаём лениво: раньше __dict_set(NULL) падал SEGFAULT'ом.
+                # Перезагрузка из vp после store заменяет phi. D6 P2.
                 str hdr = fresh_tmp()
                 emit("  %" + hdr + " = load ptr, ptr " + vp)
-                str v64 = cast_val(res_val(rhs), res_ty(rhs), "i64")
-                emit("  call void @__dict_set(ptr %" + hdr + ", ptr " + res_val(idx) + ", i64 " + v64 + ")")
+                str dzn = fresh_tmp(); emit("  %" + dzn + " = icmp eq ptr %" + hdr + ", null")
+                str dmk = fresh_lbl("dmk"); str dds = fresh_lbl("dds")
+                emit("  br i1 %" + dzn + ", label %" + dmk + ", label %" + dds)
+                emit(dmk + ":")
+                str dnd = fresh_tmp(); emit("  %" + dnd + " = call ptr @__dict_new()")
+                emit("  store ptr %" + dnd + ", ptr " + vp)
+                emit("  br label %" + dds)
+                emit(dds + ":")
+                str hdr2 = fresh_tmp()
+                emit("  %" + hdr2 + " = load ptr, ptr " + vp)
+                emit("  call void @__dict_set(ptr %" + hdr2 + ", ptr " + res_val(idx) + ", i64 " + v64 + ")")
                 return "i64:" + v64
             }
             str i64v = cast_val(res_val(idx), res_ty(idx), "i64")
@@ -1834,6 +1894,12 @@ str gen_expr() {
         str vt = get_var_ty(vname)
         str vp = get_var_ptr_ref(vname)
         if (is_in_list(const_names, vname) == 1) { va_err("VA326", "cannot assign to constant " + vname) }
+        # VA325: повторное присваивание функции делегату — сверка сигнатуры
+        # (как при объявлении; раньше — тихий SEGFAULT при вызове).
+        str vel = get_elem_ty(vname)
+        if (op == "=" && len(vel) > 4 && str_sub(vel, 0, 4) == "del:" && res_ty(rhs) == "ptr" && len(res_val(rhs)) > 1 && res_val(rhs)[0] == 64) {
+            check_del_fn_sig(vel, str_sub(res_val(rhs), 1, len(res_val(rhs))), "delegate signature mismatch", 1)
+        }
         if (op == "=" && va_compat_ty(res_ty(rhs), vt, res_val(rhs)) == 0) { va_err("VA302", "assignment type mismatch for " + vname) }
         str rv = cast_val(res_val(rhs), res_ty(rhs), vt)
         str vol_s = ""

@@ -1,0 +1,112 @@
+# 04_cli_tool.lang — CLI-утилита: разбор флагов и позиционных файлов,
+# статистика текста (строки/слова/байты + топ-N повторяющихся слов).
+# Запуск: ./04_cli_tool --file PATH [--top N] [--help]
+# Самопроверка: запускается на собственном исходнике и сверяет счётчики.
+
+record Options(i64 top, str file)
+
+Result<Options, str> parse_cli(dyn str[] args) {
+    i64 top = 5
+    str file = ""
+    i64 i = 0
+    while (i < len(args)) {
+        str a = args[i]
+        if (a == "--help") {
+            print("usage: 04_cli_tool --file PATH [--top N]")
+            return Err("help requested")
+        } elif (a == "--top") {
+            if (i + 1 >= len(args)) { return Err("no value after --top") }
+            str val = args[i + 1]
+            if (!str_is_digit(val)) { return Err("--top expects a number") }
+            top = str_to_i(val)
+            i += 2
+        } else {
+            file = a
+            i++
+        }
+    }
+    if (len(file) == 0) { return Err("no input file") }
+    return Ok(Options(top, file))
+}
+
+# Собрать argv[1..argc) в динамический массив строк.
+dyn str[] collect_args(i32 argc, str* argv) {
+    dyn str[] args = []
+    for i in 1..argc {
+        push(args, argv[i])
+    }
+    return args
+}
+
+# Срезать знаки препинания с краёв слова.
+str strip_punct(str w) {
+    str t = str_trim(w)
+    while (len(t) > 0) {
+        str first = str_sub(t, 0, 1)
+        str last = str_sub(t, len(t) - 1, len(t))
+        if (!str_is_alpha(first)) { t = str_sub(t, 1, len(t)) }
+        elif (!str_is_alpha(last)) { t = str_sub(t, 0, len(t) - 1) }
+        else { break }
+    }
+    return t
+}
+
+i32 main(i32 argc, str* argv) {
+    var r = parse_cli(collect_args(argc, argv))
+    if (r.is_err()) {
+        str e = r.unwrap_err()
+        if (e == "help requested") { return 0 }
+        print("error:", e)
+        return 1
+    }
+    Options o = r.unwrap()
+
+    str src = file_read(o.file)
+    if (len(src) == 0) {
+        print("error: empty or unreadable file:", o.file)
+        return 2
+    }
+
+    dyn str[] lines = str_split(src, "\n")
+    i64 nlines = 0
+    i64 nwords = 0
+
+    # Уникальные слова параллельно со счётчиками: ручные пары (слово, count).
+    dyn str[] words = []
+    dyn i64[] counts = []
+
+    for i in range(len(lines)) {
+        str ln = lines[i]
+        if (len(ln) > 0) { nlines++ }
+        dyn str[] toks = str_split(ln, " ")
+        for j in range(len(toks)) {
+            str w = strip_punct(str_to_lower(toks[j]))
+            if (len(w) == 0) { cont }
+            nwords++
+            i64 idx = strarr_index_of(words, w)
+            if (idx >= 0) { counts[idx]++ }
+            else { push(words, w); push(counts, 1) }
+        }
+    }
+
+    # Топ-N: простая сортировка выбором по убыванию счётчика.
+    i64 topn = o.top
+    if (topn > len(words)) { topn = len(words) }
+    print($"file: {o.file}")
+    print($"lines: {nlines} words: {nwords} bytes: {len(src)} unique: {len(words)}")
+    print($"top {topn}:")
+    for k in range(topn) {
+        i64 best = -1
+        for m in range(len(words)) {
+            if (counts[m] < 0) { cont }
+            if (best < 0 || counts[m] > counts[best]) { best = m }
+        }
+        if (best < 0) { break }
+        print($"  {k + 1}. {words[best]} x{counts[best]}")
+        counts[best] = -1
+    }
+
+    # Самопроверка на собственном исходнике: файл читается и непуст.
+    if (nlines == 0 || nwords == 0) { return 3 }
+    return 0
+}

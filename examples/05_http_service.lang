@@ -1,0 +1,111 @@
+# 05_http_service.lang — HTTP-сервис на std/http: маршруты /, /health, /api/fact.
+# Запуск:  ./05_http_service [--port N]          — вечный сервер (по умолчанию 18080)
+#          ./05_http_service --smoke [--port N]  — сервер в фоне + самопроверка клиентом, exit-код
+# Маршруты: GET / (HTML), /health (JSON), /api/fact?n=K (JSON, K<=20), иначе 404.
+
+import "std/http.va";
+
+global i32 g_port = 18080;
+
+# JSON-ответ с произвольным статусом.
+Response json_resp(i32 status, str body) {
+    Response r = new Response()
+    r.status = status
+    r.content_type = "application/json"
+    r.body = body
+    r.keep_alive = 1
+    return r
+}
+
+# Достать значение числового параметра из query (?n=K) со строгой валидацией.
+Result<i64, str> query_num(str path, str key) {
+    i32 q = str_find(path, key + "=")
+    if (q < 0) { return Err("missing " + key) }
+    str tail = str_sub(path, q + len(key) + 1, len(path))
+    i32 amp = str_find(tail, "&")
+    if (amp >= 0) { tail = str_sub(tail, 0, amp) }
+    if (len(tail) == 0 || !str_is_digit(tail)) { return Err("not a number") }
+    return Ok(str_to_i(tail))
+}
+
+Response route(Request req) {
+    if (req.method != "GET") {
+        return json_resp(405, "{\"error\":\"method not allowed\"}")
+    }
+    if (req.path == "/") {
+        return ok("<html><body><h1>Vira service</h1><p>GET /health, /api/fact?n=K</p></body></html>")
+    }
+    if (req.path == "/health") {
+        return json_resp(200, "{\"status\":\"ok\"}")
+    }
+    if (str_starts_with(req.path, "/api/fact")) {
+        var rn = query_num(req.path, "n")
+        if (rn.is_err()) {
+            return json_resp(400, "{\"error\":\"" + rn.unwrap_err() + "\"}")
+        }
+        i64 n = rn.unwrap()
+        if (n > 20) { return json_resp(400, "{\"error\":\"n must be <= 20\"}") }
+        i64 f = factorial(n)
+        return json_resp(200, "{\"n\":" + str_from_i64(n) + ",\"fact\":" + str_from_i64(f) + "}")
+    }
+    return not_found()
+}
+
+class App implements IHandler {
+    Response handle(Request req) {
+        return route(req)
+    }
+}
+
+global i32 g_ready = 0;
+
+void serve_worker() {
+    App h = new App()
+    Server s = Server.listen(g_port, h)
+    g_ready = 1
+    s.serve()
+}
+
+i32 expect_status(Response r, i32 want, str needle, str what) {
+    if (r.status != want) {
+        print("smoke FAIL:", what, "status", r.status, "!=", want)
+        return 1
+    }
+    if (len(needle) > 0 && str_find(r.body, needle) < 0) {
+        print("smoke FAIL:", what, "body missing", needle, "in:", r.body)
+        return 1
+    }
+    print("smoke ok:", what)
+    return 0
+}
+
+i32 main(i32 argc, str* argv) {
+    bool smoke = false
+    for i in 1..argc {
+        if (argv[i] == "--smoke") { smoke = true }
+        elif (argv[i] == "--port" && i + 1 < argc) { g_port = str_to_i(argv[i + 1]) }
+    }
+
+    Thread t = Thread(serve_worker)
+    t.start()
+    while (g_ready == 0) { }
+
+    if (!smoke) {
+        print($"listening on port {g_port}")
+        t.join()
+        return 0
+    }
+
+    # Самопроверка: клиент против собственного сервера.
+    Client c = Client.open("127.0.0.1", g_port)
+    i32 rc = expect_status(c.get("/"), 200, "Vira service", "GET /")
+    rc += expect_status(c.get("/health"), 200, "\"status\":\"ok\"", "GET /health")
+    rc += expect_status(c.get("/api/fact?n=20"), 200, "2432902008176640000", "GET /api/fact?n=20")
+    rc += expect_status(c.get("/api/fact"), 400, "missing", "GET /api/fact (no param)")
+    rc += expect_status(c.get("/api/fact?n=abc"), 400, "not a number", "GET /api/fact?n=abc")
+    rc += expect_status(c.get("/api/fact?n=21"), 400, "<= 20", "GET /api/fact?n=21")
+    rc += expect_status(c.get("/nope"), 404, "", "GET /nope")
+    if (rc != 0) { return 1 }
+    print("smoke: all routes ok")
+    return 0
+}

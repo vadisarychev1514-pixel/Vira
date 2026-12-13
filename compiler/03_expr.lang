@@ -182,7 +182,33 @@ str cast_val(str v, str ft, str tt) {
     return v
 }
 
+# D6 P3: семейство arr_* определено только для числовых массивов. На
+# dyn str[] вызов проходил проверку типов, молча кастовал строковый
+# аргумент в i64 и возвращал мусор (-1 или случайный индекс). Диагностика
+# на этапе компиляции вместо тихо неверных результатов.
+i32 guard_numeric_family(str fn, str ety) {
+    if (ety == "i8*" || ety == "__rostr") {
+        va_err("VA323", fn + "() expects a numeric array; string arrays are handled by the strarr_* family (strarr_index_of, strarr_contains)")
+        return 1
+    }
+    return 0
+}
+
 str gen_arith_op(str op, str vt, str cur, str rv) {
+    # Строки: += понижается в тот же __str_concat, что и бинарный +
+    # (иначе падало в числовой 'add i8*' -> VA404 без строки Vira). D6 P1.
+    # NULL слева или справа (неинициализированное str-поле) читается как "".
+    if (vt == "i8*" && op == "+=") {
+        str ez = fresh_tmp(); emit("  %" + ez + " = alloca i8")
+        emit("  store i8 0, ptr %" + ez)
+        str izl = fresh_tmp(); emit("  %" + izl + " = icmp eq ptr " + cur + ", null")
+        str sll = fresh_tmp(); emit("  %" + sll + " = select i1 %" + izl + ", ptr %" + ez + ", ptr " + cur)
+        str izr = fresh_tmp(); emit("  %" + izr + " = icmp eq ptr " + rv + ", null")
+        str slr = fresh_tmp(); emit("  %" + slr + " = select i1 %" + izr + ", ptr %" + ez + ", ptr " + rv)
+        str rs = fresh_tmp()
+        emit("  %" + rs + " = call ptr @__str_concat(ptr %" + sll + ", ptr %" + slr + ")")
+        return "%" + rs
+    }
     if (vt == "%__Bi*") {
         str fn = "__bi_add"
         if (op == "-=") { fn = "__bi_sub" }
@@ -1727,6 +1753,14 @@ str gen_builtin(str fn) {
         str r = fresh_tmp(); emit("  %" + r + " = icmp ne i8 %" + r8 + ", 0")
         return "i1:%" + r
     }
+    if (fn == "dict_keys") {
+        # Ключи словаря в порядке первых вставок -> dyn str[] (снимок:
+        # копия таблицы ключей). NULL-словарь даёт пустой массив. D6 P5.
+        str d = gen_expr(); expect(")")
+        str r = fresh_tmp(); emit("  %" + r + " = call ptr @__dict_keys(ptr " + res_val(d) + ")")
+        g_lv_elem = "ptr"
+        return "ptr:%" + r
+    }
     if (fn == "list_new") { expect(")"); str r = fresh_tmp(); emit("  %" + r + " = call ptr @__dynarr_new(i64 8, i64 8)"); return "ptr:%" + r }
     if (fn == "str_split") {
         str s = gen_expr(); expect(",")
@@ -1861,6 +1895,7 @@ str gen_builtin(str fn) {
         i32 lz0 = g_dt_lazy
         expect(")")
         str ety = g_dt_ety
+        if (guard_numeric_family(fn, ety) == 1) { return "i64:0" }
         str hdr = dyn_hdr_of2(vp0, ety, lz0)
         str suf = "_i64"
         if (ety != "i64") { suf = "_i32" }
@@ -1872,6 +1907,7 @@ str gen_builtin(str fn) {
         str vp0 = g_dt_vp
         i32 lz0 = g_dt_lazy
         str ety = g_dt_ety
+        if (guard_numeric_family(fn, ety) == 1) { return "i64:0" }
         expect(",")
         str v = gen_expr(); expect(")")
         str vv = cast_val(res_val(v), res_ty(v), "i64")
@@ -1887,6 +1923,7 @@ str gen_builtin(str fn) {
         i32 lz0 = g_dt_lazy
         expect(")")
         str ety = g_dt_ety
+        if (guard_numeric_family(fn, ety) == 1) { return "i32:0" }
         str hdr = dyn_hdr_of2(vp0, ety, lz0)
         str suf = "_i64"
         if (ety != "i64") { suf = "_i32" }
@@ -1898,6 +1935,7 @@ str gen_builtin(str fn) {
         str vp0 = g_dt_vp
         i32 lz0 = g_dt_lazy
         str ety = g_dt_ety
+        if (guard_numeric_family(fn, ety) == 1) { return "i32:0" }
         expect(",")
         str v = gen_expr(); expect(")")
         str vv = cast_val(res_val(v), res_ty(v), "i64")
@@ -2660,10 +2698,22 @@ str gen_primary() {
         }
         if (v == "Thread" && pk_val(0) == "(") {
             expect("(")
+            # Строка токена '(' — к моменту печати предупреждения парсер
+            # уже потребил токены дальше (см. такой же приём в get_var_ptr_ref).
+            i32 t_ln = va_line()
+            # Именованная функция — корректный и основной аргумент Thread
+            # (t11, t43, t50, t74): раньше warning срабатывал и на ней, потому
+            # что ссылка на функцию типизируется как ptr. Предупреждаем только
+            # о действительно не-функциональном аргументе. D6 P4.
+            i32 t_named_fn = 0
+            if (pk_kind(0) == 3 && pk_val(1) == ")" && find_fn_exists(pk_val(0)) == 1) { t_named_fn = 1 }
             str fe = gen_expr()
             expect(")")
-            if (is_send_ty(res_ty(fe)) == 0) {
-                print("Warning: Thread argument is not Send:", res_ty(fe))
+            if (t_named_fn == 0 && is_send_ty(res_ty(fe)) == 0) {
+                # va_warn_ln: локация — строка токена '(' (t_ln), к моменту
+                # печати парсер уже ушёл на следующий стейтмент. Текст и
+                # семантика — D6 P4, механика подсчёта/формата — va_warn D1.
+                va_warn_ln("VA116", "argument of Thread() must be a named function: got " + res_ty(fe) + "; pass a function name without calling it, e.g. Thread(worker) - see textbook ch. 13.1", t_ln)
             }
             str bx = fresh_tmp(); emit("  %" + bx + " = call ptr @malloc(i64 16)")
             emit("  store i64 0, ptr %" + bx)
@@ -2830,7 +2880,8 @@ str gen_primary() {
         if (v == "null") { return "ptr:null" }
         if (v == "default") { return "i32:0" }
         if (pk_val(0) == "(") {
-            if (v == "strbuf_new" || v == "strbuf_append" || v == "strbuf_str" || v == "net_wait_fd" || v == "tcp_async_accept" || v == "tcp_async_write" || v == "epoll_create" || v == "epoll_add" || v == "epoll_wait" || v == "net_set_nonblock" || v == "net_set_nodelay" || v == "arena_new" || v == "arena_alloc" || v == "arena_handle" || v == "arena_at" || v == "arena_reset" || v == "arena_free" || v == "arena_contains" || v == "__tostr" || v == "getchar" || v == "mkdir_one" || v == "write_stdout" || v == "stdout_flush" || v == "tcp_connect" || v == "tcp_listen" || v == "tcp_listen_reuseport" || v == "num_cores" || v == "tcp_accept" || v == "tcp_send" || v == "tcp_recv" || v == "tcp_close" || v == "http_get" || v == "http_post" || v == "http_reply" || v == "http_reply_json" || v == "http_reply_status" || v == "http_reply_keepalive" || v == "tcp_recv_request" || v == "tcp_recv_request_i" || v == "http_method" || v == "http_path" || v == "http_body" || v == "json_get" || v == "mall" || v == "reall" || v == "len" || v == "push" || v == "pop" || v == "resize" || v == "str_sub" || v == "str_at" || v == "str_from_i64" || v == "str_from_f64_exact" || v == "str_split" || v == "str_join" || v == "str_trim" || v == "str_find" || v == "str_replace" || v == "str_to_upper" || v == "str_to_lower" || v == "file_read" || v == "file_write" || v == "sys_exec" || v == "remove_file" || v == "llvm_compile" || v == "print" || v == "typeof" || v == "get_fields" || v == "now_ms" || v == "clear" || v == "min" || v == "max" || v == "abs" || v == "sqrt" || v == "floor" || v == "ceil" || v == "round" || v == "fabs" || v == "sin" || v == "cos" || v == "tan" || v == "log" || v == "exp" || v == "pow" || v == "str_to_i" || v == "str_to_f" || v == "exit" || v == "rand" || v == "srand" || v == "time" || v == "sizeof" || v == "nameof" || v == "swap" || v == "read" || v == "sort" || v == "map_new" || v == "map_set" || v == "map_get" || v == "map_has" || v == "dict_new" || v == "dict_set" || v == "dict_get" || v == "dict_has" || v == "list_new" || v == "pq_new" || v == "pq_push" || v == "pq_pop" || v == "pq_top" || v == "pq_len" || v == "isqrt" || v == "factorial" || v == "sign" || v == "popcount" || v == "clz" || v == "ctz" || v == "byteswap" || v == "gcd" || v == "lcm" || v == "ipow" || v == "pmod" || v == "rotl" || v == "rotr" || v == "clamp" || v == "asin" || v == "acos" || v == "atan" || v == "trunc" || v == "fract" || v == "log10" || v == "log2" || v == "exp2" || v == "sinh" || v == "cosh" || v == "tanh" || v == "deg2rad" || v == "rad2deg" || v == "hypot" || v == "atan2" || v == "minf" || v == "maxf" || v == "signf" || v == "clampf" || v == "lerp" || v == "absf" || v == "powf" || v == "min3" || v == "max3" || v == "str_repeat" || v == "str_reverse" || v == "str_count" || v == "str_starts_with" || v == "str_ends_with" || v == "str_pad_left" || v == "str_pad_right" || v == "str_capitalize" || v == "str_swapcase" || v == "str_is_digit" || v == "str_is_alpha" || v == "str_is_alnum" || v == "chr" || v == "ord" || v == "str_hex" || v == "str_bin" || v == "str_oct" || v == "basename" || v == "dirname" || v == "str_replace_all" || v == "arr_sum" || v == "arr_max" || v == "arr_min" || v == "arr_contains" || v == "arr_index_of" || v == "arr_count" || v == "arr_reverse" || v == "arr_fill" || v == "arr_binsearch" || v == "arr_unique" || v == "arr_rotate" || v == "arr_concat" || v == "arr_clone" || v == "arr_slice" || v == "arr_join" || v == "arr_parse" || v == "strarr_contains" || v == "strarr_index_of") {
+            if (v == "strbuf_new" || v == "strbuf_append" || v == "strbuf_str" || v == "net_wait_fd" || v == "tcp_async_accept" || v == "tcp_async_write" || v == "epoll_create" || v == "epoll_add" || v == "epoll_wait" || v == "net_set_nonblock" || v == "net_set_nodelay" || v == "arena_new" || v == "arena_alloc" || v == "arena_handle" || v == "arena_at" || v == "arena_reset" || v == "arena_free" || v == "arena_contains" || v == "__tostr" || v == "getchar" || v == "mkdir_one" || v == "write_stdout" || v == "stdout_flush" || v == "tcp_connect" || v == "tcp_listen" || v == "tcp_listen_reuseport" || v == "num_cores" || v == "tcp_accept" || v == "tcp_send" || v == "tcp_recv" || v == "tcp_close" || v == "http_get" || v == "http_post" || v == "http_reply" || v == "http_reply_json" || v == "http_reply_status" || v == "http_reply_keepalive" || v == "tcp_recv_request" || v == "tcp_recv_request_i" || v == "http_method" || v == "http_path" || v == "http_body" || v == "json_get" || v == "mall" || v == "reall" || v == "len" || v == "push" || v == "pop" || v == "resize" || v == "str_sub" || v == "str_at" || v == "str_from_i64" || v == "str_from_f64_exact" || v == "str_split" || v == "str_join" || v == "str_trim" || v == "str_find" || v == "str_replace" || v == "str_to_upper" || v == "str_to_lower" || v == "file_read" || v == "file_write" || v == "sys_exec" || v == "remove_file" || v == "llvm_compile" || v == "print" || v == "typeof" || v == "get_fields" || v == "now_ms" || v == "clear" || v == "min" || v == "max" || v == "abs" || v == "sqrt" || v == "floor" || v == "ceil" || v == "round" || v == "fabs" || v == "sin" || v == "cos" || v == "tan" || v == "log" || v == "exp" || v == "pow" || v == "str_to_i" || v == "str_to_f" || v == "exit" || v == "rand" || v == "srand" || v == "time" || v == "sizeof" || v == "nameof" || v == "swap" || v == "read" || v == "sort" || v == "map_new" || v == "map_set" || v == "map_get" || v == "map_has" || v == "dict_new" || v == "dict_set" || v == "dict_get" || v == "dict_has" || v == "dict_keys" || v == "list_new" || v == "pq_new" || v == "pq_push" || v == "pq_pop" || v == "pq_top" || v == "pq_len" || v == "isqrt" || v == "factorial" || v == "sign" || v == "popcount" || v == "clz" || v == "ctz" || v == "byteswap" || v == "gcd" || v == "lcm" || v == "ipow" || v == "pmod" || v == "rotl" || v == "rotr" || v == "clamp" || v == "asin" || v == "acos" || v == "atan" || v == "trunc" || v == "fract" || v == "log10" || v == "log2" || v == "exp2" || v == "sinh" || v == "cosh" || v == "tanh" || v == "deg2rad" || v == "rad2deg" || v == "hypot" || v == "atan2" || v == "minf" || v == "maxf" || v == "signf" || v == "clampf" || v == "lerp" || v == "absf" || v == "powf" || v == "min3" || v == "max3" || v == "str_repeat" || v == "str_reverse" || v == "str_count" || v == "str_starts_with" || v == "str_ends_with" || v == "str_pad_left" || v == "str_pad_right" || v == "str_capitalize" || v == "str_swapcase" || v == "str_is_digit" || v == "str_is_alpha" || v == "str_is_alnum" || v == "chr" || v == "ord" || v == "str_hex" || v == "str_bin" || v == "str_oct" || v == "basename" || v == "dirname" || v == "str_replace_all" || v == "arr_sum" || v == "arr_max" || v == "arr_min" || v == "arr_contains" || v == "arr_index_of" || v == "arr_count" || v == "arr_reverse" || v == "arr_fill" || v == "arr_binsearch" || v == "arr_unique" || v == "arr_rotate" || v == "arr_concat" || v == "arr_clone" || v == "arr_slice" || v == "arr_join" || v == "arr_parse" || v == "strarr_contains" || v == "strarr_index_of") {
+
                 return gen_builtin(v)
             }
             if (is_type_kw(v) == 1 && find_struct(v) < 0) {
@@ -2861,16 +2912,66 @@ str gen_primary() {
                 str v_ety = get_elem_ty(v)
                 if (v_ety != "ptr" && !(len(v_ety) > 4 && str_sub(v_ety, 0, 4) == "del:") && is_evcall == 0) { va_err("VA306", "calling non-function " + v) }
                 if (v_ety == "ptr" || (len(v_ety) > 4 && str_sub(v_ety, 0, 4) == "del:")) {
-                    str args = ""
-                    i32 first = 1
+                    dyn str[] d_aty = []
+                    dyn str[] d_aval = []
                     while (at(")") == 0 && pk_kind(0) != 0) {
                         str ae = gen_expr()
-                        if (first == 0) { args = args + ", " }
-                        args = args + res_ty(ae) + " " + res_val(ae)
-                        first = 0
+                        push(d_aty, res_ty(ae))
+                        push(d_aval, res_val(ae))
                         if (accept(",") == 0) { break }
                     }
                     expect(")")
+                    # Тип возврата и имя делегата из метки del:RET:NAME (у
+                    # лямбд метка без имени — вызов без сверки, как прежде).
+                    str drt = ""
+                    str dnm = ""
+                    if (v_ety != "ptr") {
+                        str dret_full = str_sub(v_ety, 4, len(v_ety))
+                        i32 dcolon = str_find(dret_full, ":")
+                        if (dcolon >= 0) {
+                            drt = str_sub(dret_full, 0, dcolon)
+                            dnm = str_sub(dret_full, dcolon + 1, len(dret_full))
+                        } else {
+                            drt = dret_full
+                        }
+                    } else {
+                        drt = "ptr"
+                    }
+                    # VA325: у именованного делегата сверяем число и типы
+                    # аргументов с сигнатурой (раньше чужой ABI — SEGFAULT).
+                    dyn str[] pty = []
+                    i32 ddi = -1
+                    if (len(dnm) > 0) { ddi = find_del_idx(dnm) }
+                    if (ddi >= 0) {
+                        if (del_np[ddi] > 0) { pty = str_split(del_keys[ddi], ",") }
+                        if (len(d_aty) != del_np[ddi]) {
+                            va_err("VA325", "delegate call signature mismatch: expected (" + del_key_pretty(del_keys[ddi]) + ") -> " + del_rets[ddi] + ", got (" + del_key_pretty(ovl_key(d_aty)) + ")")
+                        } else {
+                            i32 dj = 0
+                            while (dj < del_np[ddi]) {
+                                if (ovl_arg_match(d_aty[dj], pty[dj]) == 0) {
+                                    va_err("VA325", "delegate call signature mismatch: expected (" + del_key_pretty(del_keys[ddi]) + ") -> " + del_rets[ddi] + ", got (" + del_key_pretty(ovl_key(d_aty)) + ")")
+                                    break
+                                }
+                                dj++
+                            }
+                        }
+                    }
+                    # Совместимые аргументы приводятся к типам параметров —
+                    # как в обычном вызове функции (cast_val).
+                    str args = ""
+                    i32 dai = 0
+                    while (dai < len(d_aty)) {
+                        if (dai > 0) { args = args + ", " }
+                        str av = d_aval[dai]
+                        str aty = d_aty[dai]
+                        if (ddi >= 0 && dai < len(pty) && aty != pty[dai]) {
+                            av = cast_val(av, aty, pty[dai])
+                            aty = pty[dai]
+                        }
+                        args = args + aty + " " + av
+                        dai++
+                    }
                     if (v_ety == "ptr") {
                         str hdr = dyn_hdr_of(get_var_ptr_ref(v), "ptr")
                         str lp = fresh_tmp(); emit("  %" + lp + " = getelementptr inbounds %__DynArr, ptr %" + hdr + ", i32 0, i32 1")
@@ -2893,7 +2994,6 @@ str gen_primary() {
                         emit(en + ":")
                         return "i32:0"
                     }
-                    str drt = str_sub(v_ety, 4, len(v_ety))
                     str fp = fresh_tmp(); emit("  %" + fp + " = load ptr, ptr " + get_var_ptr_ref(v))
                     if (drt == "void") {
                         emit("  call void %" + fp + "(" + args + ")")
@@ -3252,16 +3352,32 @@ str gen_primary() {
                 tk_pos++
                 str idx = gen_expr()
                 expect("]")
+                # NULL-словарь (поле свежего объекта) читается как пустой —
+                # значение по умолчанию, без SEGFAULT. Как в ветке внешнего
+                # чтения obj.field[key] в 04_ops. D6 P2.
+                str dslot = fresh_tmp(); emit("  %" + dslot + " = alloca i64")
                 str hdr = fresh_tmp()
                 emit("  %" + hdr + " = load ptr, ptr " + get_var_ptr_ref(v))
+                str dzn = fresh_tmp(); emit("  %" + dzn + " = icmp eq ptr %" + hdr + ", null")
+                str dgl = fresh_lbl("dgl"); str dgc = fresh_lbl("dgc"); str dgm = fresh_lbl("dgm")
+                emit("  br i1 %" + dzn + ", label %" + dgl + ", label %" + dgc)
+                emit(dgl + ":")
+                emit("  store i64 0, ptr %" + dslot)
+                emit("  br label %" + dgm)
+                emit(dgc + ":")
                 str lv = fresh_tmp()
                 emit("  %" + lv + " = call i64 @__dict_get(ptr %" + hdr + ", ptr " + res_val(idx) + ")")
+                emit("  store i64 %" + lv + ", ptr %" + dslot)
+                emit("  br label %" + dgm)
+                emit(dgm + ":")
+                str drv = fresh_tmp()
+                emit("  %" + drv + " = load i64, ptr %" + dslot)
                 if (ety == "__dict_s") {
                     str sp = fresh_tmp()
-                    emit("  %" + sp + " = inttoptr i64 %" + lv + " to ptr")
+                    emit("  %" + sp + " = inttoptr i64 %" + drv + " to ptr")
                     return "i8*:%" + sp
                 }
-                return "i64:%" + lv
+                return "i64:%" + drv
             }
             if (vt0 == "ptr" && ety != "") {
                 tk_pos++

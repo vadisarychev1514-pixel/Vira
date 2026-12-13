@@ -1,0 +1,13 @@
+# UdpClient (гл. 22): класс-билтин над fd (тип — i32), send_to/recv,
+# локальный ping-pong по loopback. Раньше UdpClient не покрывался
+# ни одним тестом сьютов (wiki-пример гл. 22 — тот же ping-pong).
+
+int main() {
+    UdpClient srv = UdpClient(44901)
+    UdpClient cli = UdpClient(0)
+    cli.send_to("127.0.0.1", 44901, "UDP_PING")
+    str msg = srv.recv(1024)
+    print(msg)
+    if (msg != "UDP_PING") { return 1 }
+    return 0
+}
