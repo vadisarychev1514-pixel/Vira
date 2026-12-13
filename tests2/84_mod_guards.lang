@@ -1,4 +1,6 @@
 # modpow/modinv при mod=0: 0 / -1, без VA413; parse-функции на мусоре не бросают VA502.
+import date;
+import scalar;
 i32 main() {
     print(modpow_i64(2, 10, 0))
     print(modpow_i64(2, 10, 1000))

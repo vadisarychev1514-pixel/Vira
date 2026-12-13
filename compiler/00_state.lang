@@ -294,7 +294,14 @@ global i32 g_emit_obj = 0
 
 global dyn str[] memo_fns = []
 
+# Строгий импорт: какие библиотеки прелюдии реально импортированы в файле
+# пользователя (любой `import`/`lazy import` без кавычек). Библиотека считается
+# доступной, если она явно импортирована, либо — для обратной совместимости —
+# если включён soft-режим (g_strict_import == 0).
+global dyn str[] g_imp_libs = []
+global i32 g_strict_import = 1
 global dyn str[] g_lib_names = []
+global dyn str[] g_lib_of = []
 global dyn str[] g_lib_texts = []
 global dyn i64[] g_lib_lens = []
 global dyn i64[] g_lib_need = []

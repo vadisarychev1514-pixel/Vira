@@ -1,4 +1,15 @@
 # Замена бесполезных conv_*/clock_*: 63 полезные функции прелюдии (зеркала — gen_b10.py).
+import arr_i64;
+import date;
+import frac;
+import graph;
+import icplx;
+import mat;
+import polynomial;
+import prob;
+import scalar;
+import stats;
+import str;
 int main() {
     print(frac_make_i64(6, -8))
     print(frac_make_i64(-6, -8))

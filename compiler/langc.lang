@@ -14,6 +14,8 @@
 #   compiler/08_driver.lang   — драйвер, CLI, LSP
 #   compiler/09_strlib.lang   — строковый рантайм
 
+# без import; это внутренний файл, гейтинг к нему не применяется.
+#pragma no_strict_import — компилятор использует прелюдию как глобальные функции
 import "00_state.lang"
 import "01_lexer.lang"
 import "02_types.lang"

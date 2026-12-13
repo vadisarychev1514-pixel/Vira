@@ -1,3 +1,6 @@
+import arr_i32;
+import arr_i64;
+import strarr;
 int main() {
     dyn i64[] a = [5, 1, 4, 1, 5, 9, 2]
     print(i64arr_second_max(a), i64arr_second_min(a), i64arr_kth_smallest(a, 0), i64arr_kth_largest(a, 0))

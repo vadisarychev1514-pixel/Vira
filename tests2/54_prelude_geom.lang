@@ -1,3 +1,5 @@
+import geom;
+import scalar;
 int main() {
     print(pt_dx_i64(1, 2, 4, 2))
     print(pt_dx_i64(5, -3, -2, 7))

@@ -2,6 +2,9 @@
 # runtime/prelude/strarr.lang скриптом tools/gen_std_modules.py.
 # Не править вручную: правки вносить в прелюдию и перегенерировать.
 
+import str;
+import scalar;
+
 module strarr {
 # Библиотека прелюдии Vira: strarr (133 функций). Генерируется tools/gen_prelude.py;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).

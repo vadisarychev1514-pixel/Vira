@@ -2,6 +2,10 @@
 # runtime/prelude/str.lang скриптом tools/gen_std_modules.py.
 # Не править вручную: правки вносить в прелюдию и перегенерировать.
 
+import strarr;
+import utf8;
+import scalar;
+
 module strlib {
 # Библиотека прелюдии Vira: str (347 функций). Генерируется tools/gen_prelude.py;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).

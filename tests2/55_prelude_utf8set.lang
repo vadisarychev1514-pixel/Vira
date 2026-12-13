@@ -1,4 +1,9 @@
 # Batch 8: UTF-8/bytes, iset, conversions.
+import bytes;
+import iset;
+import scalar;
+import str;
+import utf8;
 int main() {
     dyn i64[] v1 = [255, 65, 128]
     dyn i64[] v2 = [208, 159, 209, 128, 208, 184]

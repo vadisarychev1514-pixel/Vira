@@ -1,3 +1,5 @@
+import graph;
+import mat;
 int main() {
     dyn i64[] m = [1, 2, 3, 4, 5, 6]
     dyn i64[] v3 = [1, 1, 1]
