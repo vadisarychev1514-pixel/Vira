@@ -1,0 +1,10 @@
+# prob_* при переполнении pd^n не падают VA413, а отдают 0; числитель
+# сокращается пошагово, поэтому большие n,k считаются корректно.
+i32 main() {
+    print(prob_binomial_pmf_x1000000_i64(100, 100, 100, 100))
+    print(prob_binomial_cdf_le_x1000000_i64(100, 100, 100, 100))
+    print(prob_at_least_one_success_x1000000_i64(100, 100, 100))
+    print(prob_binomial_pmf_x1000000_i64(5, 2, 1, 2))
+    print(prob_binomial_pmf_x1000000_i64(60, 30, 1, 2))
+    return 0
+}

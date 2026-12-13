@@ -7,7 +7,9 @@ module set {
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub i64 set_bit_i64(i64 x, i64 b) {
-    return x | (1 << b)
+    i64 k = b % 64
+    if (k < 0) { k += 64 }
+    return x | (1 << k)
 }
 
     pub dyn i64[] set_from_i64(dyn i64[] a) {

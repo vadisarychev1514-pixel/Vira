@@ -613,7 +613,9 @@ fn("catalan_i64", "i64 catalan_i64(i64 n)", """
     return binomial_i64(2 * n, n) - binomial_i64(2 * n, n + 1)
 """)
 fn("modpow_i64", "i64 modpow_i64(i64 base, i64 exp, i64 mod)", """
+    if (mod == 0) { return 0 }
     if (mod == 1) { return 0 }
+    if (mod < 0) { mod = -mod }
     i64 r = 1
     i64 b = ((base % mod) + mod) % mod
     i64 e = exp
@@ -650,6 +652,8 @@ fn("bezout_i64", "dyn i64[] bezout_i64(i64 a, i64 b)", """
     return out
 """)
 fn("modinv_i64", "i64 modinv_i64(i64 a, i64 mod)", """
+    if (mod == 0) { return -1 }
+    if (mod < 0) { mod = -mod }
     dyn i64[] bez = bezout_i64(((a % mod) + mod) % mod, mod)
     if (bez[0] != 1) { return -1 }
     return ((bez[1] % mod) + mod) % mod
@@ -882,16 +886,24 @@ fn("bit_parity_i64", "i32 bit_parity_i64(i64 x)", """
     return popcount(x) % 2
 """)
 fn("set_bit_i64", "i64 set_bit_i64(i64 x, i64 b)", """
-    return x | (1 << b)
+    i64 k = b % 64
+    if (k < 0) { k += 64 }
+    return x | (1 << k)
 """)
 fn("clear_bit_i64", "i64 clear_bit_i64(i64 x, i64 b)", """
-    return x & (0 - (1 << b) - 1)
+    i64 k = b % 64
+    if (k < 0) { k += 64 }
+    return x & (0 - (1 << k) - 1)
 """)
 fn("toggle_bit_i64", "i64 toggle_bit_i64(i64 x, i64 b)", """
-    return x ^ (1 << b)
+    i64 k = b % 64
+    if (k < 0) { k += 64 }
+    return x ^ (1 << k)
 """)
 fn("test_bit_i64", "i32 test_bit_i64(i64 x, i64 b)", """
-    if ((x >> b) & 1) { return 1 }
+    i64 k = b % 64
+    if (k < 0) { k += 64 }
+    if ((x >>> k) & 1) { return 1 }
     return 0
 """)
 fn("morton_encode", "i64 morton_encode(i64 x, i64 y)", """
@@ -1197,10 +1209,17 @@ fn("format_iso_date", "str format_iso_date(i64 y, i64 m, i64 d)", """
     return format_int_pad(y, 4) + "-" + format_int_pad(m, 2) + "-" + format_int_pad(d, 2)
 """)
 fn("parse_iso_date", "dyn i64[] parse_iso_date(str s)", """
-    dyn str[] parts = str_split(s, "-")
     dyn i64[] out
+    dyn str[] parts = str_split(s, "-")
     i64 i = 0
-    while (i < len(parts)) { push(out, str_to_i(str_trim(parts[i]))); i++ }
+    while (i < len(parts)) {
+        str t = str_trim(parts[i])
+        if (len(t) == 0) { return out }
+        i64 j = 0
+        while (j < len(t)) { if (t[j] < 48 || t[j] > 57) { return out } j++ }
+        push(out, str_to_i(t))
+        i++
+    }
     return out
 """)
 fn("weekday_name", "str weekday_name(i64 z)", """
@@ -1305,7 +1324,14 @@ fn("parse_i64_list", "dyn i64[] parse_i64_list(str s)", """
     i64 i = 0
     while (i < len(parts)) {
         str t = str_trim(parts[i])
-        if (len(t) > 0) { push(out, str_to_i(t)) }
+        if (len(t) > 0) {
+            i64 j = 0
+            i32 ok = 1
+            if (t[0] == 45 || t[0] == 43) { j = 1 }
+            if (j >= len(t)) { ok = 0 }
+            while (j < len(t)) { if (t[j] < 48 || t[j] > 57) { ok = 0 } j++ }
+            if (ok == 1) { push(out, str_to_i(t)) }
+        }
         i++
     }
     return out
@@ -12131,23 +12157,60 @@ def convprob_family_new():
 
 
 
+    # Помощники для prob_*: переполнение i64 при степени/произведении.
+    # Возвращают 1, если результат не влезает в i64 (тогда prob_* отдают 0
+    # вместо аварийного деления на ноль).
+    add("prob_mul_overflows_i64", "i32", "i64 a, i64 b", """
+        if (a == 0 || b == 0) { return 0 }
+        if (a == -1 && b == -9223372036854775808 - 1) { return 1 }
+        if (b == -1 && a == -9223372036854775808 - 1) { return 1 }
+        i64 r = a * b
+        if (a != 0 && r / a != b) { return 1 }
+        return 0
+    """)
+
+    add("prob_pow_overflows_i64", "i32", "i64 base, i64 n", """
+        if (n <= 0) { return 0 }
+        if (base == 0 || base == 1) { return 0 }
+        if (base == -1) { return 0 }
+        i64 r = 1
+        i64 i = 0
+        while (i < n) {
+            if (prob_mul_overflows_i64(r, base) == 1) { return 1 }
+            r = r * base
+            i++
+        }
+        return 0
+    """)
+
     add("prob_binomial_pmf_x1000000_i64", "i64", "i64 n, i64 k, i64 pn, i64 pd", """
         if (pd <= 0 || pn < 0 || pn > pd || n < 0) { return 0 }
         if (k < 0 || k > n) { return 0 }
-        i64 p1 = 1
-        i64 i = 0
-        while (i < k) { p1 *= pn; i++ }
-        i64 p2 = 1
-        i = 0
-        while (i < n - k) { p2 *= (pd - pn); i++ }
+        if (prob_pow_overflows_i64(pd, n) == 1) { return 0 }
         i64 den = 1
-        i = 0
+        i64 i = 0
         while (i < n) { den *= pd; i++ }
-        return binomial_i64(n, k) * p1 * p2 * 1000000 / den
+        # Считаем числитель по слогам, сокращая на den на каждом шаге, чтобы
+        # binomial(n,k)*pn^k*(pd-pn)^(n-k) не переполнял i64 раньше времени.
+        i64 acc = 1
+        i64 j = 0
+        while (j < k) {
+            acc = acc * pn
+            if (acc > den) { acc = den }
+            j++
+        }
+        j = 0
+        while (j < n - k) {
+            acc = acc * (pd - pn)
+            if (acc > den) { acc = den }
+            j++
+        }
+        return binomial_i64(n, k) * 1000000 * acc / den
     """)
 
     add("prob_binomial_cdf_le_x1000000_i64", "i64", "i64 n, i64 k, i64 pn, i64 pd", """
         if (pd <= 0 || pn < 0 || pn > pd || n < 0) { return 0 }
+        if (prob_pow_overflows_i64(pd, n) == 1) { return 0 }
         i64 den = 1
         i64 i = 0
         while (i < n) { den *= pd; i++ }
@@ -12168,6 +12231,7 @@ def convprob_family_new():
 
     add("prob_at_least_one_success_x1000000_i64", "i64", "i64 n, i64 pn, i64 pd", """
         if (pd <= 0 || n < 0) { return 0 }
+        if (prob_pow_overflows_i64(pd, n) == 1 || prob_pow_overflows_i64(pd - pn, n) == 1) { return 0 }
         i64 den = 1
         i64 i = 0
         while (i < n) { den *= pd; i++ }
@@ -12184,6 +12248,7 @@ def convprob_family_new():
 
     add("prob_binomial_variance_x1000000_i64", "i64", "i64 n, i64 pn, i64 pd", """
         if (pd == 0) { return 0 }
+        if (prob_mul_overflows_i64(pd, pd) == 1) { return 0 }
         return n * pn * (pd - pn) * 1000000 / (pd * pd)
     """)
 

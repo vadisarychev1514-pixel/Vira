@@ -77,19 +77,14 @@ module date {
 }
 
     pub dyn i64[] parse_iso_date(str s) {
-    dyn str[] parts = str_split(s, "-")
     dyn i64[] out
+    dyn str[] parts = str_split(s, "-")
     i64 i = 0
     while (i < len(parts)) {
         str t = str_trim(parts[i])
         if (len(t) == 0) { return out }
         i64 j = 0
-        i32 bad = 0
-        while (j < len(t)) {
-            if (t[j] < 48 || t[j] > 57) { bad = 1 }
-            j++
-        }
-        if (bad == 1) { return out }
+        while (j < len(t)) { if (t[j] < 48 || t[j] > 57) { return out } j++ }
         push(out, str_to_i(t))
         i++
     }
