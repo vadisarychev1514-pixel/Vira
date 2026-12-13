@@ -419,9 +419,13 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     if (keep_ll == 0 && emit_obj == 0) {
         if (file_read(cfile) == chash && len(file_read(cbin)) > 0) {
             sys_exec("cp " + cbin + " " + out_path + " && chmod +x " + out_path)
-            i64 dt_c = now_ms() - t0
-            print("-> " + out_path + " (cached, " + str_from_i64(dt_c) + " ms)")
-            return 0
+            # Кэш мог быть вытеснен/повреждён параллельной сборкой — если копия
+            # не появилась, падаем на обычную компиляцию вместо "cached".
+            if (len(file_read(out_path)) > 0) {
+                i64 dt_c = now_ms() - t0
+                print("-> " + out_path + " (cached, " + str_from_i64(dt_c) + " ms)")
+                return 0
+            }
         }
     }
     while (len(memo_fns) > 0) { pop(memo_fns) }
@@ -940,9 +944,13 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     }
     if (emit_obj == 0) {
         mkdir_one(cdir)
-        file_write(cfile, chash)
+        # Порядок важен для параллельных сборок: сначала кладём бинарник в кэш
+        # (через временное имя + атомарный mv), и только потом — hash. Иначе
+        # другой процесс увидит новый hash при отсутствующем .bin и упадёт
+        # с "cannot open ...bin.o".
+        sys_exec("cp " + out_path + " " + cbin + ".tmp.$$ && chmod +x " + cbin + ".tmp.$$ && mv -f " + cbin + ".tmp.$$ " + cbin)
         if (len(fh_str) > 0) { file_write(cdir + "/" + base + ".fhash", fh_str) }
-        sys_exec("cp " + out_path + " " + cbin + " && chmod +x " + cbin)
+        file_write(cfile, chash)
     }
     i64 dt = now_ms() - t0
     print("-> " + out_path + " (embedded LLVM+LLD, " + str_from_i64(dt) + " ms)")
