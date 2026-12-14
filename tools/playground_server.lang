@@ -144,6 +144,7 @@ Response handle_run(Request req) {
     remove_file(va)
     remove_file(outf)
     remove_file(codef)
+    remove_file(basename(base))
     str ok = "false"
     if (exit_code == 0) { ok = "true" }
     str body = "{\"ok\":" + ok + ",\"stdout\":\"" + json_escape(output) + "\",\"stderr\":\"\",\"exit\":" + str_from_i64((i64)exit_code) + ",\"ms\":" + str_from_i64(ms) + "}"

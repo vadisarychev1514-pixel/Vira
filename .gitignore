@@ -50,3 +50,4 @@ vgcore.*
 *.recs.json
 docs/.vira_book_tmp/
 bench20/results_*/bins/
+vira_pl_*
