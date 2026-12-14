@@ -2,6 +2,8 @@ name: Deploy wiki to GitHub Pages
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
   schedule:
     # Ежедневно подхватывать свежие правки вики (wiki-репозиторий не запускает Actions сам)
     - cron: "0 6 * * *"
