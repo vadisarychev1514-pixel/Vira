@@ -414,6 +414,8 @@ done
 # ---------- сборка страниц ----------
 OLYMP_NAV=''
 [ ${#OLYMP_SLUGS[@]} -gt 0 ] && OLYMP_NAV="<a href=\"${OLYMP_SLUGS[0]}\">Олимпиадник</a>"
+# Фон «Сотворение»: ASCII-рука из кода Vira — статический фрагмент, вшивается в шапку один раз.
+subph "$SITE_TEMPLATES/header.tmpl" '__ASCII__' "$SITE_TEMPLATES/ascii_art.html" "$TMP/header_ascii.html"
 
 total=${#E_SLUGS[@]}
 i=0
@@ -450,7 +452,7 @@ while [ $i -lt $total ]; do
     printf '%s' "$OLYMP_NAV" > "$TMP/olympnav.txt"
     subph "$SITE_TEMPLATES/head.tmpl" '__TITLE__' "$TMP/title.txt" "$TMP/head1.html"
     subph "$TMP/head1.html" '__CSS__' "$SITE_TEMPLATES/style.css" "$TMP/head2.html"
-    subph "$SITE_TEMPLATES/header.tmpl" '__BODYCLASS__' "$TMP/bodyclass.txt" "$TMP/hdr1.html"
+    subph "$TMP/header_ascii.html" '__BODYCLASS__' "$TMP/bodyclass.txt" "$TMP/hdr1.html"
     subph "$TMP/hdr1.html" '__OLYMP_NAV__' "$TMP/olympnav.txt" "$TMP/hdr2.html"
     subph "$SITE_TEMPLATES/footer.tmpl" '__RUNJS__' "$SITE_TEMPLATES/site.js" "$TMP/foot.html"
 
