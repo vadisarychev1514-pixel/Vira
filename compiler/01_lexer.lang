@@ -237,6 +237,10 @@ str preprocess(str src) {
             }
             if (pp_is_prelude_lib(mod_nm) == 1) {
                 if (is_in_list(g_imp_libs, mod_nm) == 0) { push(g_imp_libs, mod_nm) }
+                if (mod_nm == "math") {
+                    if (is_in_list(g_imp_libs, "scalar") == 0) { push(g_imp_libs, "scalar") }
+                    if (is_in_list(g_imp_libs, "float") == 0) { push(g_imp_libs, "float") }
+                }
                 push(out, "# vira_lazy_import:" + mod_nm)
                 if (len(alias_nm) > 0 && alias_nm != mod_nm) {
                     push(al_no, alias_nm); push(al_re, mod_nm)
