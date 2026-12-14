@@ -1,9 +1,9 @@
-# std/icplx.va — модуль icplx (import "std/icplx.va"), сгенерирован из
-# runtime/prelude/icplx.lang скриптом tools/gen_std_modules.py.
-# Не править вручную: правки вносить в прелюдию и перегенерировать.
+# std/icplx.va — модуль icplx (import "std/icplx.va"), зеркало
+# runtime/prelude/icplx.lang (синхронизируется вручную).
+# Не править вручную: правки вносить в прелюдию и зеркало следом.
 
 module icplx {
-# Библиотека прелюдии Vira: icplx (5 функций). Генерируется tools/gen_prelude.py;
+# Библиотека прелюдии Vira: icplx (5 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub dyn i64[] icplx_add_i64(dyn i64[] a, dyn i64[] b) {

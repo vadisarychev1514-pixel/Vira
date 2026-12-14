@@ -1,2 +1,4 @@
-*.va linguist-detectable=true linguist-language=C#
-*.lang linguist-detectable=true linguist-language=C#
+*.va linguist-detectable=true linguist-language=LLVM
+*.lang linguist-detectable=true linguist-language=LLVM
+*.js linguist-generated=true
+*.sh linguist-generated=true

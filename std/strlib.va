@@ -1,13 +1,13 @@
-# std/strlib.va — модуль strlib (import "std/strlib.va"), сгенерирован из
-# runtime/prelude/str.lang скриптом tools/gen_std_modules.py.
-# Не править вручную: правки вносить в прелюдию и перегенерировать.
+# std/strlib.va — модуль strlib (import "std/strlib.va"), зеркало
+# runtime/prelude/str.lang (синхронизируется вручную).
+# Не править вручную: правки вносить в прелюдию и зеркало следом.
 
 import strarr;
 import utf8;
 import scalar;
 
 module strlib {
-# Библиотека прелюдии Vira: str (347 функций). Генерируется tools/gen_prelude.py;
+# Библиотека прелюдии Vira: str (347 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub i32 str_contains(str s, str sub) {
@@ -379,6 +379,7 @@ module strlib {
     i64 i = 0
     while (i < len(s)) {
         i32 c = s[i]
+        if (c < 0) { c += 256 }
         r = r + chr(hexd[c / 16]) + chr(hexd[c % 16])
         i++
     }

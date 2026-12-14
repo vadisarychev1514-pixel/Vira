@@ -1,12 +1,12 @@
-# std/date.va — модуль date (import "std/date.va"), сгенерирован из
-# runtime/prelude/date.lang скриптом tools/gen_std_modules.py.
-# Не править вручную: правки вносить в прелюдию и перегенерировать.
+# std/date.va — модуль date (import "std/date.va"), зеркало
+# runtime/prelude/date.lang (синхронизируется вручную).
+# Не править вручную: правки вносить в прелюдию и зеркало следом.
 
 import str;
 import scalar;
 
 module date {
-# Библиотека прелюдии Vira: date (67 функций). Генерируется tools/gen_prelude.py;
+# Библиотека прелюдии Vira: date (67 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub i32 is_leap_year(i64 y) {

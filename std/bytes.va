@@ -1,11 +1,11 @@
-# std/bytes.va — модуль bytes (import "std/bytes.va"), сгенерирован из
-# runtime/prelude/bytes.lang скриптом tools/gen_std_modules.py.
-# Не править вручную: правки вносить в прелюдию и перегенерировать.
+# std/bytes.va — модуль bytes (import "std/bytes.va"), зеркало
+# runtime/prelude/bytes.lang (синхронизируется вручную).
+# Не править вручную: правки вносить в прелюдию и зеркало следом.
 
 import scalar;
 
 module bytes {
-# Библиотека прелюдии Vira: bytes (22 функций). Генерируется tools/gen_prelude.py;
+# Библиотека прелюдии Vira: bytes (22 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub i64 bytes_sum_i64(dyn i64[] a) {

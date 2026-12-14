@@ -1,11 +1,11 @@
-# std/floatlib.va — модуль floatlib (import "std/floatlib.va"), сгенерирован из
-# runtime/prelude/float.lang скриптом tools/gen_std_modules.py.
-# Не править вручную: правки вносить в прелюдию и перегенерировать.
+# std/floatlib.va — модуль floatlib (import "std/floatlib.va"), зеркало
+# runtime/prelude/float.lang (синхронизируется вручную).
+# Не править вручную: правки вносить в прелюдию и зеркало следом.
 
 import scalar;
 
 module floatlib {
-# Библиотека прелюдии Vira: float (47 функций). Генерируется tools/gen_prelude.py;
+# Библиотека прелюдии Vira: float (47 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub i32 f_is_nan(double x) {

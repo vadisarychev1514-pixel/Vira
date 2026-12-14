@@ -1,12 +1,12 @@
-# std/strarr.va — модуль strarr (import "std/strarr.va"), сгенерирован из
-# runtime/prelude/strarr.lang скриптом tools/gen_std_modules.py.
-# Не править вручную: правки вносить в прелюдию и перегенерировать.
+# std/strarr.va — модуль strarr (import "std/strarr.va"), зеркало
+# runtime/prelude/strarr.lang (синхронизируется вручную).
+# Не править вручную: правки вносить в прелюдию и зеркало следом.
 
 import str;
 import scalar;
 
 module strarr {
-# Библиотека прелюдии Vira: strarr (133 функций). Генерируется tools/gen_prelude.py;
+# Библиотека прелюдии Vira: strarr (133 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub dyn str[] strarr_dedupe(dyn str[] a) {

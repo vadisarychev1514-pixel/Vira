@@ -1,11 +1,11 @@
-# std/geom.va — модуль geom (import "std/geom.va"), сгенерирован из
-# runtime/prelude/geom.lang скриптом tools/gen_std_modules.py.
-# Не править вручную: правки вносить в прелюдию и перегенерировать.
+# std/geom.va — модуль geom (import "std/geom.va"), зеркало
+# runtime/prelude/geom.lang (синхронизируется вручную).
+# Не править вручную: правки вносить в прелюдию и зеркало следом.
 
 import scalar;
 
 module geom {
-# Библиотека прелюдии Vira: geom (129 функций). Генерируется tools/gen_prelude.py;
+# Библиотека прелюдии Vira: geom (129 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub i64 rect_area_i64(i64 w, i64 h) {

@@ -1,6 +1,6 @@
-# std/scalar.va — модуль scalar (import "std/scalar.va"), сгенерирован из
-# runtime/prelude/scalar.lang скриптом tools/gen_std_modules.py.
-# Не править вручную: правки вносить в прелюдию и перегенерировать.
+# std/scalar.va — модуль scalar (import "std/scalar.va"), зеркало
+# runtime/prelude/scalar.lang (синхронизируется вручную).
+# Не править вручную: правки вносить в прелюдию и зеркало следом.
 
 import arr_i64;
 import utf8;
@@ -8,7 +8,7 @@ import date;
 import str;
 
 module scalar {
-# Библиотека прелюдии Vira: scalar (378 функций). Генерируется tools/gen_prelude.py;
+# Библиотека прелюдии Vira: scalar (378 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub i32 num_is_prime(i64 n) {
@@ -416,10 +416,10 @@ module scalar {
 
     pub i64 gray_decode_i64(i64 g) {
     i64 x = g
-    i64 s = g >> 1
+    i64 s = g >>> 1
     while (s != 0) {
         x ^= s
-        s >>= 1
+        s = s >>> 1
     }
     return x
 }

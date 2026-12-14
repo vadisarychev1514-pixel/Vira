@@ -1,11 +1,11 @@
-# std/prob.va — модуль prob (import "std/prob.va"), сгенерирован из
-# runtime/prelude/prob.lang скриптом tools/gen_std_modules.py.
-# Не править вручную: правки вносить в прелюдию и перегенерировать.
+# std/prob.va — модуль prob (import "std/prob.va"), зеркало
+# runtime/prelude/prob.lang (синхронизируется вручную).
+# Не править вручную: правки вносить в прелюдию и зеркало следом.
 
 import scalar;
 
 module prob {
-# Библиотека прелюдии Vira: prob (13 функций). Генерируется tools/gen_prelude.py;
+# Библиотека прелюдии Vira: prob (13 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub i32 prob_mul_overflows_i64(i64 a, i64 b) {

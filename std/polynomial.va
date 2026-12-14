@@ -1,9 +1,9 @@
-# std/polynomial.va — модуль polynomial (import "std/polynomial.va"), сгенерирован из
-# runtime/prelude/polynomial.lang скриптом tools/gen_std_modules.py.
-# Не править вручную: правки вносить в прелюдию и перегенерировать.
+# std/polynomial.va — модуль polynomial (import "std/polynomial.va"), зеркало
+# runtime/prelude/polynomial.lang (синхронизируется вручную).
+# Не править вручную: правки вносить в прелюдию и зеркало следом.
 
 module polynomial {
-# Библиотека прелюдии Vira: polynomial (5 функций). Генерируется tools/gen_prelude.py;
+# Библиотека прелюдии Vira: polynomial (5 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub i64 polynomial_eval_i64(dyn i64[] c, i64 x) {

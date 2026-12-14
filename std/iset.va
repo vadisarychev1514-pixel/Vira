@@ -1,11 +1,11 @@
-# std/iset.va — модуль iset (import "std/iset.va"), сгенерирован из
-# runtime/prelude/iset.lang скриптом tools/gen_std_modules.py.
-# Не править вручную: правки вносить в прелюдию и перегенерировать.
+# std/iset.va — модуль iset (import "std/iset.va"), зеркало
+# runtime/prelude/iset.lang (синхронизируется вручную).
+# Не править вручную: правки вносить в прелюдию и зеркало следом.
 
 import arr_i64;
 
 module iset {
-# Библиотека прелюдии Vira: iset (29 функций). Генерируется tools/gen_prelude.py;
+# Библиотека прелюдии Vira: iset (29 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub dyn i64[] iset_normalize_copy_i64(dyn i64[] a) {

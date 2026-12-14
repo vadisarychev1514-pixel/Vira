@@ -289,7 +289,7 @@ str preprocess(str src) {
                 if (mod_nm == "math") {
                     if (is_in_list(g_imp_libs, "scalar") == 0) { push(g_imp_libs, "scalar") }
                     if (is_in_list(g_imp_libs, "float") == 0) { push(g_imp_libs, "float") }
-                    # Составной python-модуль math: scalar + floatlib целиком.
+                    # Составной модуль math: scalar + floatlib целиком.
                     dyn str[] mfiles = []
                     push(mfiles, "std/scalar.va")
                     push(mfiles, "std/floatlib.va")
