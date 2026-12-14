@@ -56,12 +56,11 @@ i128 diameter2(dyn i64[] xs, dyn i64[] ys) {
         i64 ni = (i + 1) % n
         i64 ex = xs[ni] - xs[i]
         i64 ey = ys[ni] - ys[i]
-        loop {
+        while (true) {
             i64 nj = (j + 1) % n
-            i128 cur = cross128(ex, ey, xs[nj] - xs[i], ys[nj] - ys[i])
-            i64 j2 = (j + 1) % n
-            i128 nxt = cross128(ex, ey, xs[j2] - xs[i], ys[j2] - ys[i])
-            if (nxt > cur) { j = j2 } else { break }
+            i128 cur = cross128(ex, ey, xs[j] - xs[i], ys[j] - ys[i])
+            i128 nxt = cross128(ex, ey, xs[nj] - xs[i], ys[nj] - ys[i])
+            if (nxt > cur) { j = nj } else { break }
         }
         i128 d = dist2(xs[i], ys[i], xs[j], ys[j])
         if (d > best) { best = d }
