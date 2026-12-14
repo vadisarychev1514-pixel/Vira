@@ -135,7 +135,7 @@ Response handle_run(Request req) {
     str codef = base + ".code"
     file_write(va, code)
     i64 t0 = now_ms()
-    sys_exec("timeout 10 " + g_langbin + " run " + va + " > " + outf + " 2>&1; echo $? > " + codef)
+    sys_exec("ulimit -v 1048576; timeout 10 " + g_langbin + " run " + va + " > " + outf + " 2>&1; echo $? > " + codef)
     i64 ms = now_ms() - t0
     str output = file_read(outf)
     i32 exit_code = str_to_i(str_trim(file_read(codef)))

@@ -16,13 +16,15 @@ var w=b.closest('.code-run');var src=w.querySelector('.code-src');
 var out=w.querySelector('.run-out');
 if(!out){out=document.createElement('pre');out.className='run-out run-pending';out.textContent='выполняю…';w.appendChild(out);}
 b.disabled=true;out.className='run-out run-pending';out.textContent='выполняю…';
-fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:src.textContent})})
-.then(function(r){if(!r.ok)throw new Error('status '+r.status);return r.json()})
-.then(function(d){
+function doFetch(url){return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:src.textContent})}).then(function(r){if(!r.ok)throw new Error('status '+r.status);return r.json()});}
+function showResult(d){
 if(d.ok){out.className='run-out run-ok';out.textContent=d.stdout||'(пустой вывод)';}
 else{out.className='run-out run-err';out.textContent=(d.stdout||d.stderr||'ошибка')+(d.exit!=null?'\nкод завершения: '+d.exit:'');}
-out.textContent+='\n— '+d.ms+' мс';b.disabled=false;})
-.catch(function(err){out.className='run-out run-err';out.textContent='плейграунд недоступен — сервер не запущен (tools/playground_server.lang)';b.disabled=false;});
+out.textContent+='\n— '+d.ms+' мс';b.disabled=false;}
+doFetch(API).then(showResult).catch(function(e){
+  if(API.charAt(0)==='/')return doFetch('http://localhost:8765/api/run').then(showResult);
+  throw e;
+}).catch(function(err){out.className='run-out run-err';out.textContent='плейграунд недоступен — сервер не запущен (tools/playground_server.lang)';b.disabled=false;});
 });
 })();
 </script>
