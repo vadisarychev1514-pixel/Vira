@@ -12,7 +12,6 @@ BOOK_SRC="${BOOK_SRC:-$SCRIPT_DIR/../docs}"
 WIKI_DIR="${WIKI_DIR:-wiki}"
 OUT="${OUT:-_site}"
 PANDOC_BIN="${PANDOC:-pandoc}"
-PLAY_API_URL="${PLAY_API_URL:-/api/run}"
 GH_BLOB='https://github.com/vadisarychev1514-pixel/Vira/blob/main/docs/'
 
 TMP="$(mktemp -d)"
@@ -228,67 +227,6 @@ fix_book_special() { # <in.html> <out.html>
     sed -i 's|href="\.\./|href="https://github.com/vadisarychev1514-pixel/Vira/blob/main/|g' "$2"
 }
 
-add_runners() { # <in.html> <out.html>
-    awk -v infile="$1" -v outfile="$2" '
-        function is_vira_lang(l,   x) {
-            x = tolower(l)
-            return (x == "va" || x == "vira" || x == "lang")
-        }
-        function wrap(code) {
-            return "<div class=\"code-run\" data-kind=\"vira\">" \
-                   "<div class=\"code-bar\"><span class=\"code-lang\">Vira</span>" \
-                   "<button class=\"run-btn\" type=\"button\">▶ Запустить</button></div>" \
-                   "<pre><code>" code "</code></pre>" \
-                   "<pre class=\"code-src\">" code "</pre></div>"
-        }
-        BEGIN {
-            buf = ""
-            while ((getline line < infile) > 0) buf = buf line "\n"
-            close(infile)
-            rest = buf; out = ""
-            while (length(rest) > 0) {
-                i1 = index(rest, "<pre")
-                if (i1 == 0) { out = out rest; break }
-                out = out substr(rest, 1, i1 - 1)
-                rest = substr(rest, i1)
-                # конец открывающего тега <pre ...>
-                gt = index(rest, ">")
-                if (gt == 0) { out = out rest; break }
-                pretag = substr(rest, 1, gt)
-                after = substr(rest, gt + 1)
-                lang = ""
-                codestart = 0
-                if (substr(after, 1, 6) == "<code>") {
-                    codestart = gt + 7
-                    if (pretag ~ /class="[^"]*"/) {
-                        q1 = index(pretag, "class=\"") + 7
-                        q2 = index(substr(pretag, q1), "\"")
-                        lang = substr(pretag, q1, q2 - 1)
-                    }
-                } else if (substr(after, 1, 6) == "<code ") {
-                    # <pre><code class="language-X"> (формат python-markdown, на всякий случай)
-                    q1 = index(after, "class=\"language-") + 16
-                    q2 = index(substr(after, q1), "\"")
-                    lang = substr(after, q1, q2 - 1)
-                    codestart = gt + index(after, ">") + 1
-                }
-                if (codestart == 0) { out = out pretag; rest = after; continue }
-                tail = substr(rest, codestart)
-                ci = index(tail, "</code></pre>")
-                if (ci == 0) { out = out rest; break }
-                code = substr(tail, 1, ci - 1)
-                chunk = substr(rest, 1, codestart + ci + 12 - 1)
-                use = 0
-                if (is_vira_lang(lang)) use = 1
-                else if (lang == "" && code ~ /(^|[^A-Za-z0-9_])(int|i32|i64|void)[ \t]+main[ \t]*\(/) use = 1
-                out = out (use ? wrap(code) : chunk)
-                rest = substr(rest, codestart + ci + 12)
-            }
-            printf "%s", out > outfile
-            close(outfile)
-        }
-    '
-}
 
 # Относительные ссылки от корня сайта (book/, olymp/, wiki/, index.html) -> от каталога страницы.
 fix_relative() { # <in.html> <out.html> <depth>
@@ -449,8 +387,7 @@ for f in "$BOOK_SRC"/olymp/*.md; do
     title="$(title_of "$f")"
     sed '1{/^# /d}' "$f" > "$TMP/olymp_body.md"
     render_md "$TMP/olymp_body.md" "$TMP/olymp_raw.html"
-    fix_links "$TMP/olymp_raw.html" "$TMP/olymp_fix.html" 'olymp/'
-    add_runners "$TMP/olymp_fix.html" "$TMP/olymp_${stem}.html" 
+    fix_links "$TMP/olymp_raw.html" "$TMP/olymp_${stem}.html" 'olymp/' 
     OLYMP_SLUGS+=("olymp/${stem}.html")
     OLYMP_TITLES+=("$title")
     OLYMP_FILES+=("$TMP/olymp_${stem}.html")
@@ -478,8 +415,7 @@ if [ -d "$WIKI_DIR" ]; then
         wiki_convert "$f" "$TMP/wiki_body.md"
         render_md "$TMP/wiki_body.md" "$TMP/wiki_raw.html"
         mark_cards "$TMP/wiki_raw.html" "$TMP/wiki_cards.html"
-        fix_links "$TMP/wiki_cards.html" "$TMP/wiki_fix.html" 'wiki/'
-        add_runners "$TMP/wiki_fix.html" "$TMP/wiki_${stem}.html" 
+        fix_links "$TMP/wiki_cards.html" "$TMP/wiki_${stem}.html" 'wiki/' 
         WIKI_SLUGS+=("wiki/${stem}.html")
         WIKI_TITLES+=("$title")
         WIKI_FILES+=("$TMP/wiki_${stem}.html")
@@ -504,24 +440,6 @@ HOME_BODY="$TMP/home.html"
         cards="${cards}</ul>"
         printf '%s\n' "$cards"
     fi
-    printf '%s\n' '<h2 id="playground">Плейграунд — код исполняется прямо на странице</h2>'
-    printf '%s\n' '<p class="lede">Кнопка «Запустить» у каждого примера в учебнике и сборнике компилирует и выполняет программу на сервере с настоящим компилятором Vira — как ячейка в notebook.</p>'
-    cat <<'DEMO' > "$TMP/demo.html"
-<div class="code-run" data-kind="vira"><div class="code-bar"><span class="code-lang">Vira</span><button class="run-btn" type="button">▶ Запустить</button></div><pre><code>i32 main() {
-    print("Привет, Vira!")
-    i64 s = 0
-    for i in 1..=100 { s = s + i }
-    print("сумма 1..100 =", s)
-    return 0
-}</code></pre><pre class="code-src">i32 main() {
-    print("Привет, Vira!")
-    i64 s = 0
-    for i in 1..=100 { s = s + i }
-    print("сумма 1..100 =", s)
-    return 0
-}</pre></div>
-DEMO
-    printf '%s\n' '@DEMO@'
     if [ ${#WIKI_SLUGS[@]} -gt 0 ]; then
         printf '%s\n' '<h2 id="wiki">Справочник вики</h2>'
         printf '%s\n' '<p class="lede">Компактная карта языка: главы-справочники, коды ошибок VA и справочник прелюдии (1866 функций).</p>'
@@ -573,7 +491,6 @@ OLYMP_NAV=''
 [ ${#OLYMP_SLUGS[@]} -gt 0 ] && OLYMP_NAV="<a href=\"${OLYMP_SLUGS[0]}\">Олимпиадник</a>"
 # Фон «Сотворение»: ASCII-рука из кода Vira — статический фрагмент, вшивается в шапку один раз.
 subph "$SITE_TEMPLATES/header.tmpl" '__ASCII__' "$SITE_TEMPLATES/ascii_art.html" "$TMP/header_ascii.html"
-printf '%s' "$PLAY_API_URL" > "$TMP/playapi.txt"
 
 total=${#E_SLUGS[@]}
 i=0
@@ -583,14 +500,11 @@ while [ $i -lt $total ]; do
     case "$slug" in
         book/*)
             fix_book_special "$body_in" "$TMP/page_fix_$i.html"
-            fix_links "$TMP/page_fix_$i.html" "$TMP/page_fix2_$i.html" 'book/'
-            add_runners "$TMP/page_fix2_$i.html" "$body" 
+            fix_links "$TMP/page_fix_$i.html" "$body" 'book/' 
             ;;
         index.html)
             fix_book_special "$body_in" "$TMP/page_fix_$i.html"
-            fix_links "$TMP/page_fix_$i.html" "$TMP/page_fix2_$i.html" ''
-            add_runners "$TMP/page_fix2_$i.html" "$TMP/page_ran_$i.html"
-            subph "$TMP/page_ran_$i.html" '@DEMO@' "$TMP/demo.html" "$body"
+            fix_links "$TMP/page_fix_$i.html" "$body" ''
             ;;
         *)
             cp "$body_in" "$body"
@@ -613,8 +527,7 @@ while [ $i -lt $total ]; do
     printf '%s' "$bodyclass" > "$TMP/bodyclass.txt"
     printf '%s' "$OLYMP_NAV" > "$TMP/olympnav.txt"
     subph "$SITE_TEMPLATES/head.tmpl" '__TITLE__' "$TMP/title.txt" "$TMP/head1.html"
-    subph "$TMP/head1.html" '__PLAY_API__' "$TMP/playapi.txt" "$TMP/head1b.html"
-    subph "$TMP/head1b.html" '__CSS__' "$SITE_TEMPLATES/style.css" "$TMP/head2.html"
+    subph "$TMP/head1.html" '__CSS__' "$SITE_TEMPLATES/style.css" "$TMP/head2.html"
     subph "$TMP/header_ascii.html" '__BODYCLASS__' "$TMP/bodyclass.txt" "$TMP/hdr1.html"
     subph "$TMP/hdr1.html" '__OLYMP_NAV__' "$TMP/olympnav.txt" "$TMP/hdr2.html"
     subph "$SITE_TEMPLATES/footer.tmpl" '__RUNJS__' "$SITE_TEMPLATES/site.js" "$TMP/foot.html"
