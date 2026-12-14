@@ -21,10 +21,12 @@ function showResult(d){
 if(d.ok){out.className='run-out run-ok';out.textContent=d.stdout||'(пустой вывод)';}
 else{out.className='run-out run-err';out.textContent=(d.stdout||d.stderr||'ошибка')+(d.exit!=null?'\nкод завершения: '+d.exit:'');}
 out.textContent+='\n— '+d.ms+' мс';b.disabled=false;}
-doFetch(API).then(showResult).catch(function(e){
-  if(API.charAt(0)==='/')return doFetch('http://localhost:8765/api/run').then(showResult);
-  throw e;
-}).catch(function(err){out.className='run-out run-err';out.textContent='плейграунд недоступен — сервер не запущен (tools/playground_server.lang)';b.disabled=false;});
+var CANDIDATES=[API,'/api/run','http://localhost:8765/api/run'].filter(function(u,i,a){return a.indexOf(u)===i;});
+function tryNext(i){
+  if(i>=CANDIDATES.length)throw new Error('all endpoints failed');
+  return doFetch(CANDIDATES[i]).then(showResult).catch(function(e){return tryNext(i+1);});
+}
+tryNext(0).catch(function(err){out.className='run-out run-err';out.textContent='плейграунд недоступен — сервер не запущен (tools/playground_server.lang)';b.disabled=false;});
 });
 })();
 </script>
