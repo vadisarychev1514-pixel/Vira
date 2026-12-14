@@ -50,7 +50,7 @@ int main() {
 | `tests/`, `tests2/` | два тестовых сьюта: 76 прогонов из 77 файлов (`t19_inc.lang` — include-фрагмент) + 86, из них 85 со сверкой stdout с `.expected` |
 | `bench20/` | бенчмарки против C++ / C# / Go (19 аспектов) |
 | `std/` | 29 модулей: 19 сгенерированных из прелюдии (`arr_i64`, `arr_i32`, `strarr`, `mat`, `graph`, `frac`, `icplx`, `polynomial`, `prob`, `stats`, `utf8`, `bytes`, `iset`, `geom`, `date`, `str`, `float`, `set`, `scalar`) + 10 рукописных (`collections`, `json`, `path`, `process`, `time`, `http`, `http_server`, `regex`, `fs`, `olymp`) |
-| `tools/` | генератор прелюдии, VSCode-расширение, генератор ноутбука |
+| `tools/` | генератор ноутбука, VSCode-расширение, плейграунд-сервер сайта (`playground_server.lang`: статика + исполнение блоков `/api/run`) |
 | `assets/` | логотипы |
 
 ## Сборка компилятора с исходников

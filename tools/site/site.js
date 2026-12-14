@@ -8,5 +8,21 @@ if(t){var r2=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r2.
 },{passive:true});
 var pb=document.createElement('div');pb.className='read-progress';document.body.appendChild(pb);
 addEventListener('scroll',function(){var h=document.documentElement;var p=h.scrollTop/(h.scrollHeight-h.clientHeight||1);pb.style.transform='scaleX('+p+')';},{passive:true});
+var meta=document.querySelector('meta[name="vira-play-api"]');
+var API=(meta&&meta.content)?meta.content:'/api/run';
+document.addEventListener('click',function(ev){
+var b=ev.target.closest?ev.target.closest('.run-btn'):null;if(!b)return;
+var w=b.closest('.code-run');var src=w.querySelector('.code-src');
+var out=w.querySelector('.run-out');
+if(!out){out=document.createElement('pre');out.className='run-out run-pending';out.textContent='выполняю…';w.appendChild(out);}
+b.disabled=true;out.className='run-out run-pending';out.textContent='выполняю…';
+fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:src.textContent})})
+.then(function(r){return r.json()})
+.then(function(d){
+if(d.ok){out.className='run-out run-ok';out.textContent=d.stdout||'(пустой вывод)';}
+else{out.className='run-out run-err';out.textContent=(d.stdout||d.stderr||'ошибка')+(d.exit!=null?'\nкод завершения: '+d.exit:'');}
+out.textContent+='\n— '+d.ms+' мс';b.disabled=false;})
+.catch(function(err){out.className='run-out run-err';out.textContent='плейграунд недоступен: '+err;b.disabled=false;});
+});
 })();
 </script>

@@ -1,0 +1,250 @@
+# tools/playground_server.lang — самодостаточный плейграунд-сервер Vira.
+#
+# Как использовать: собрать и запустить рядом с собранным сайтом:
+#   ./lang build tools/playground_server.lang -o playground_server
+#   ./playground_server --port 8765 --lang ./lang --site _site
+# Зачем: сервер отдаёт статический сайт (_site) и исполняет код кнопок
+#   «Запустить» на страницах: POST /api/run {"code": "..."} -> JSON
+#   {ok, stdout, stderr, exit, ms}. Код выполняется настоящим ./lang,
+#   с таймаутом 10 секунд, каждый запрос — в своём временном файле.
+# Сайт можно собрать под этот сервер извне: PLAY_API_URL=http://host:8765/api/run
+#   (переменная окружения tools/build_site.sh при сборке сайта), либо просто
+#   открыть сайт с этого сервера — тогда работает относительный /api/run.
+# Самопроверка: ./playground_server --smoke --port 18765 --lang ./lang --site _site
+
+import "std/http.va";
+
+global i32 g_port = 8765;
+global str g_langbin = "./lang";
+global str g_site = "_site";
+global i64 g_counter = 0;
+global i32 g_ready = 0;
+
+Response send_resp(i32 status, str ctype, str body) {
+    Response r = new Response()
+    r.status = status
+    r.content_type = ctype
+    r.body = body
+    r.keep_alive = 1
+    return r
+}
+
+Response json_resp(i32 status, str body) {
+    return send_resp(status, "application/json", body)
+}
+
+str hex2_of(i32 c) {
+    str digits = "0123456789abcdef"
+    i64 hi = c / 16
+    i64 lo = c % 16
+    return str_sub(digits, hi, hi + 1) + str_sub(digits, lo, lo + 1)
+}
+
+i64 hex4_of(str s) {
+    i64 v = 0
+    i64 i = 0
+    while (i < 4 && i < len(s)) {
+        i32 c = s[i]
+        i64 d = 0
+        if (c >= 48 && c <= 57) { d = c - 48 }
+        elif (c >= 97 && c <= 102) { d = c - 87 }
+        elif (c >= 65 && c <= 70) { d = c - 55 }
+        v = v * 16 + d
+        i++
+    }
+    return v
+}
+
+# JSON-экранирование (байтово: UTF-8 проходит как есть, спецсимволы — в \u/\n/...).
+str json_escape(str s) {
+    str out = ""
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c == 34) { out = out + "\\\"" }
+        elif (c == 92) { out = out + "\\\\" }
+        elif (c == 10) { out = out + "\\n" }
+        elif (c == 13) { out = out + "\\r" }
+        elif (c == 9) { out = out + "\\t" }
+        elif (c < 32) { out = out + "\\u00" + hex2_of(c) }
+        else { out = out + str_sub(s, i, i + 1) }
+        i++
+    }
+    return out
+}
+
+str json_unescape(str s) {
+    str out = ""
+    i64 i = 0
+    while (i < len(s)) {
+        i32 c = s[i]
+        if (c == 92 && i + 1 < len(s)) {
+            i32 n = s[i + 1]
+            if (n == 110) { out = out + "\n"; i += 2 }
+            elif (n == 114) { out = out + "\r"; i += 2 }
+            elif (n == 116) { out = out + "\t"; i += 2 }
+            elif (n == 34) { out = out + chr(34); i += 2 }
+            elif (n == 92) { out = out + chr(92); i += 2 }
+            elif (n == 47) { out = out + "/"; i += 2 }
+            elif (n == 98) { out = out + chr(8); i += 2 }
+            elif (n == 102) { out = out + chr(12); i += 2 }
+            elif (n == 117 && i + 5 < len(s)) {
+                out = out + chr(hex4_of(str_sub(s, i + 2, i + 6)))
+                i += 6
+            } else {
+                out = out + str_sub(s, i + 1, i + 2)
+                i += 2
+            }
+        } else {
+            out = out + str_sub(s, i, i + 1)
+            i++
+        }
+    }
+    return out
+}
+
+# Достать строковое поле JSON {"code": "..."} из тела запроса.
+str extract_code(str body) {
+    i64 k = str_find(body, "\"code\"")
+    if (k < 0) { return "" }
+    i64 colon = str_find(str_sub(body, k, len(body)), ":")
+    if (colon < 0) { return "" }
+    i64 start = k + colon + 1
+    while (start < len(body) && (body[start] == 32 || body[start] == 9 || body[start] == 10 || body[start] == 13)) { start++ }
+    if (start >= len(body) || body[start] != 34) { return "" }
+    i64 i = start + 1
+    while (i < len(body)) {
+        i32 c = body[i]
+        if (c == 92) { i += 2; cont }
+        if (c == 34) { break }
+        i++
+    }
+    if (i > len(body)) { i = len(body) }
+    return json_unescape(str_sub(body, start + 1, i))
+}
+
+Response handle_run(Request req) {
+    str code = extract_code(req.body)
+    if (len(code) == 0) {
+        return json_resp(400, "{\"ok\":false,\"error\":\"empty code\"}")
+    }
+    g_counter = g_counter + 1
+    str base = "/tmp/vira_pl_" + str_from_i64(now_ms()) + "_" + str_from_i64(g_counter)
+    str va = base + ".va"
+    str outf = base + ".out"
+    str codef = base + ".code"
+    file_write(va, code)
+    i64 t0 = now_ms()
+    sys_exec("timeout 10 " + g_langbin + " run " + va + " > " + outf + " 2>&1; echo $? > " + codef)
+    i64 ms = now_ms() - t0
+    str output = file_read(outf)
+    i32 exit_code = str_to_i(str_trim(file_read(codef)))
+    i64 arrow = str_find(output, "\n-> ")
+    if (arrow >= 0) { output = str_sub(output, 0, arrow + 1) }
+    remove_file(va)
+    remove_file(outf)
+    remove_file(codef)
+    str ok = "false"
+    if (exit_code == 0) { ok = "true" }
+    str body = "{\"ok\":" + ok + ",\"stdout\":\"" + json_escape(output) + "\",\"stderr\":\"\",\"exit\":" + str_from_i64((i64)exit_code) + ",\"ms\":" + str_from_i64(ms) + "}"
+    return json_resp(200, body)
+}
+
+str mime_of(str path) {
+    if (str_ends_with(path, ".html")) { return "text/html; charset=utf-8" }
+    if (str_ends_with(path, ".css")) { return "text/css; charset=utf-8" }
+    if (str_ends_with(path, ".js")) { return "text/javascript; charset=utf-8" }
+    if (str_ends_with(path, ".svg")) { return "image/svg+xml" }
+    if (str_ends_with(path, ".png")) { return "image/png" }
+    if (str_ends_with(path, ".jpg")) { return "image/jpeg" }
+    if (str_ends_with(path, ".txt")) { return "text/plain; charset=utf-8" }
+    return "application/octet-stream"
+}
+
+Response route(Request req) {
+    if (req.method == "POST" && req.path == "/api/run") {
+        return handle_run(req)
+    }
+    if (req.method != "GET") {
+        return json_resp(405, "{\"error\":\"method not allowed\"}")
+    }
+    if (req.path == "/health") {
+        return json_resp(200, "{\"status\":\"ok\"}")
+    }
+    str p = req.path
+    i64 q = str_find(p, "?")
+    if (q >= 0) { p = str_sub(p, 0, q) }
+    if (p == "/") { p = "/index.html" }
+    if (str_find(p, "..") >= 0) {
+        return json_resp(404, "{\"error\":\"not found\"}")
+    }
+    str body = file_read(g_site + p)
+    if (len(body) == 0) {
+        return json_resp(404, "{\"error\":\"not found\"}")
+    }
+    return send_resp(200, mime_of(p), body)
+}
+
+class App implements IHandler {
+    Response handle(Request req) {
+        return route(req)
+    }
+}
+
+void serve_worker() {
+    App h = new App()
+    Server s = Server.listen(g_port, h)
+    g_ready = 1
+    s.serve()
+}
+
+str http_exchange(str raw_req) {
+    i32 fd = tcp_connect("127.0.0.1", g_port)
+    if (fd < 0) { return "" }
+    tcp_send(fd, raw_req)
+    str resp = tcp_recv_request(fd, 65536)
+    tcp_close(fd)
+    return resp
+}
+
+i32 expect_contains(str hay, str needle, str what) {
+    if (str_find(hay, needle) < 0) {
+        print("smoke FAIL:", what, "missing", needle)
+        return 1
+    }
+    print("smoke ok:", what)
+    return 0
+}
+
+i32 main(i32 argc, str* argv) {
+    bool smoke = false
+    for i in 1..argc {
+        if (argv[i] == "--smoke") { smoke = true }
+        elif (argv[i] == "--port" && i + 1 < argc) { g_port = str_to_i(argv[i + 1]) }
+        elif (argv[i] == "--lang" && i + 1 < argc) { g_langbin = argv[i + 1] }
+        elif (argv[i] == "--site" && i + 1 < argc) { g_site = argv[i + 1] }
+    }
+
+    if (!smoke) {
+        print($"playground server: port {g_port}, lang {g_langbin}, site {g_site}")
+        serve_worker()
+        return 0
+    }
+
+    Thread t = Thread(serve_worker)
+    t.start()
+    while (g_ready == 0) { wait(1) }
+
+    i32 rc = 0
+    rc += expect_contains(http_exchange("GET /health HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"), "\"status\":\"ok\"", "GET /health")
+    str code_json = "{\"code\":\"i32 main() { print(6 * 7); return 0 }\"}"
+    str post = "POST /api/run HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: " + str_from_i64((i64)len(code_json)) + "\r\n\r\n" + code_json
+    str run_resp = http_exchange(post)
+    rc += expect_contains(run_resp, "\"ok\":true", "POST /api/run ok")
+    rc += expect_contains(run_resp, "42", "POST /api/run stdout has 42")
+    rc += expect_contains(http_exchange("GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"), "Vira", "GET / serves site")
+    rc += expect_contains(http_exchange("GET /nope HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"), "404", "GET /nope is 404")
+    if (rc != 0) { return 1 }
+    print("smoke: playground server ok")
+    return 0
+}
