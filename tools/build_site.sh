@@ -219,10 +219,75 @@ mark_cards() { # <in.html> <out.html>
 fix_book_special() { # <in.html> <out.html>
     local f="$1" name q
     cp "$f" "$2"
-    for name in 'ДОКУМЕНТАЦИЯ' 'ПРЕЛЮДИЯ'; do
+    sed -i 's|href="УЧЕБНИК\.md|href="index.html|g' "$2"
+    for name in 'ДОКУМЕНТАЦИЯ' 'ПРЕЛЮДИЯ_1864'; do
         q="$(urlquote "$name")"
         sed -i "s|href=\"${name}\.md|href=\"${GH_BLOB}${q}.md|g" "$2"
     done
+    sed -i 's|href="\.\./|href="https://github.com/vadisarychev1514-pixel/Vira/blob/main/|g' "$2"
+}
+
+# Относительные ссылки от корня сайта (book/, olymp/, wiki/, index.html) -> от каталога страницы.
+fix_relative() { # <in.html> <out.html> <depth>
+    if [ "$3" -eq 0 ]; then cp "$1" "$2"; return; fi
+    awk -v infile="$1" -v outfile="$2" -v depth="$3" '
+        BEGIN {
+            pref = ""
+            for (d = 0; d < depth; d++) pref = pref "../"
+            buf = ""
+            while ((getline line < infile) > 0) buf = buf line "\n"
+            close(infile)
+            rest = buf; out = ""
+            while (length(rest) > 0) {
+                i1 = index(rest, "href=\"")
+                if (i1 == 0) { out = out rest; break }
+                out = out substr(rest, 1, i1 + 5)
+                rest = substr(rest, i1 + 6)
+                q = index(rest, "\"")
+                if (q == 0) { out = out rest; break }
+                val = substr(rest, 1, q - 1)
+                rest = substr(rest, q)
+                if (val ~ /^(book\/|olymp\/|wiki\/|index\.html)/) val = pref val
+                out = out val
+            }
+            printf "%s", out > outfile
+            close(outfile)
+        }'
+}
+
+# Вики-ссылки [[Заголовок|Страница]] и [[Заголовок]] -> markdown [текст](страница.md) по карте заголовков.
+wiki_convert() { # <in.md> <out.md>
+    awk -v mapfile="$TMP/wiki_map.tsv" -v infile="$1" -v outfile="$2" '
+        BEGIN {
+            while ((getline l < mapfile) > 0) {
+                t = index(l, "\t")
+                if (t > 0) map[substr(l, 1, t - 1)] = substr(l, t + 1)
+            }
+            close(mapfile)
+            out = ""
+            while ((getline line < infile) > 0) {
+                rest = line; buf = ""
+                while (length(rest) > 0) {
+                    i1 = index(rest, "[[")
+                    if (i1 == 0) { buf = buf rest; break }
+                    j = index(substr(rest, i1 + 2), "]]")
+                    if (j == 0) { buf = buf rest; break }
+                    inner = substr(rest, i1 + 2, j - 1)
+                    buf = buf substr(rest, 1, i1 - 1)
+                    p = index(inner, "|")
+                    if (p > 0) {
+                        text = substr(inner, 1, p - 1); dest = substr(inner, p + 1)
+                    } else {
+                        text = inner; dest = (inner in map) ? map[inner] : inner
+                    }
+                    buf = buf "[" text "](" dest ".md)"
+                    rest = substr(rest, i1 + 2 + j + 1)
+                }
+                out = out buf "\n"
+            }
+            printf "%s", out > outfile
+            close(outfile)
+        }'
 }
 
 cards_html() { # строки <li>... уже готовы вперемешку — собирает <ul class="cards">
@@ -330,6 +395,15 @@ done
 # ---------- вики ----------
 WIKI_SLUGS=(); WIKI_TITLES=(); WIKI_FILES=()
 if [ -d "$WIKI_DIR" ]; then
+    : > "$TMP/wiki_map.tsv"
+    for f in "$WIKI_DIR"/*.md; do
+        [ -e "$f" ] || continue
+        base="$(basename "$f")"
+        case "$base" in _*) continue ;; esac
+        stem="${base%.md}"
+        [ "$base" = 'Home.md' ] && stem='index'
+        printf '%s\t%s\n' "$(title_of "$f")" "$stem" >> "$TMP/wiki_map.tsv"
+    done
     for f in "$WIKI_DIR"/*.md; do
         [ -e "$f" ] || continue
         base="$(basename "$f")"
@@ -337,7 +411,7 @@ if [ -d "$WIKI_DIR" ]; then
         stem="${base%.md}"
         [ "$base" = 'Home.md' ] && stem='index'
         title="$(title_of "$f")"
-        sed -E 's/\[\[([^]|]+)\|([^]]+)\]\]/[\1](\2.md)/g; s/\[\[([^]]+)\]\]/[\1](\1.md)/g' "$f" > "$TMP/wiki_body.md"
+        wiki_convert "$f" "$TMP/wiki_body.md"
         render_md "$TMP/wiki_body.md" "$TMP/wiki_raw.html"
         mark_cards "$TMP/wiki_raw.html" "$TMP/wiki_cards.html"
         fix_links "$TMP/wiki_cards.html" "$TMP/wiki_${stem}.html" 'wiki/' 
@@ -428,7 +502,8 @@ while [ $i -lt $total ]; do
             fix_links "$TMP/page_fix_$i.html" "$TMP/page_body_$i.html" 'book/' 
             ;;
         index.html)
-            cp "$body_in" "$body"
+            fix_book_special "$body_in" "$TMP/page_fix_$i.html"
+            fix_links "$TMP/page_fix_$i.html" "$body" ''
             ;;
         *)
             cp "$body_in" "$body"
@@ -482,6 +557,10 @@ while [ $i -lt $total ]; do
         printf '</main>\n'
         cat "$TMP/foot.html"
     } > "$dest"
+    depth=0
+    case "$slug" in */*) depth=1 ;; esac
+    fix_relative "$dest" "$TMP/page_rel.html" "$depth"
+    mv "$TMP/page_rel.html" "$dest"
     i=$((i+1))
 done
 
