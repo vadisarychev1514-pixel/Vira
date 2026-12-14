@@ -317,6 +317,10 @@ global dyn str[] g_lib_texts = []
 global dyn i64[] g_lib_lens = []
 global dyn i64[] g_lib_need = []
 global dyn i64[] g_lib_stack = []
+# Бакеты pl_find по первому байту имени: g_lib_bidx — перестановка индексов,
+# сгруппированная по первому байту; g_lib_bstart[c]..g_lib_bstart[c+1] — диапазон бакета c (257 границ, последний — пустые имена).
+global dyn i64[] g_lib_bidx = []
+global dyn i64[] g_lib_bstart = []
 global i32 g_lib_tried = 0
 global i32 g_lib_loaded = 0
 global i32 g_pl_ok = 0

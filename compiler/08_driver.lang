@@ -133,6 +133,18 @@ i64 pl_find(str t) {
     i64 tl = len(t)
     if (tl == 0) { return -1 }
     i32 fc = t[0]
+    if (len(g_lib_bidx) == len(g_lib_names) && len(g_lib_bstart) == 257) {
+        i64 c = fc
+        if (c < 0) { c += 256 }
+        i64 i = g_lib_bstart[c]
+        i64 end = g_lib_bstart[c + 1]
+        while (i < end) {
+            i64 idx = g_lib_bidx[i]
+            if (g_lib_lens[idx] == tl && g_lib_names[idx] == t) { return idx }
+            i++
+        }
+        return -1
+    }
     i64 i = 0
     while (i < len(g_lib_names)) {
         if (g_lib_lens[i] == tl) {
@@ -142,6 +154,47 @@ i64 pl_find(str t) {
         i++
     }
     return -1
+}
+
+void pl_build_buckets() {
+    while (len(g_lib_bidx) > 0) { pop(g_lib_bidx) }
+    while (len(g_lib_bstart) > 0) { pop(g_lib_bstart) }
+    i64 b = 0
+    while (b < 257) { push(g_lib_bstart, 0); b++ }
+    i64 i = 0
+    while (i < len(g_lib_names)) {
+        str nm = g_lib_names[i]
+        i64 fc = 256
+        if (len(nm) > 0) {
+            fc = nm[0]
+            if (fc < 0) { fc += 256 }
+        }
+        g_lib_bstart[fc + 1] = g_lib_bstart[fc + 1] + 1
+        i++
+    }
+    b = 0
+    while (b < 256) {
+        g_lib_bstart[b + 1] = g_lib_bstart[b + 1] + g_lib_bstart[b]
+        b++
+    }
+    i = 0
+    while (i < len(g_lib_names)) { push(g_lib_bidx, 0); i++ }
+    dyn i64[] cursor = []
+    b = 0
+    while (b < 256) { push(cursor, g_lib_bstart[b]); b++ }
+    push(cursor, 0)
+    i = 0
+    while (i < len(g_lib_names)) {
+        str nm = g_lib_names[i]
+        i64 fc = 256
+        if (len(nm) > 0) {
+            fc = nm[0]
+            if (fc < 0) { fc += 256 }
+        }
+        g_lib_bidx[cursor[fc]] = i
+        cursor[fc] = cursor[fc] + 1
+        i++
+    }
 }
 
 void pl_mark_tok(str tok) {
@@ -228,7 +281,10 @@ void pl_load_libs() {
         }
         li++
     }
-    if (len(g_lib_names) > 0) { g_lib_loaded = 1 }
+    if (len(g_lib_names) > 0) {
+        pl_build_buckets()
+        g_lib_loaded = 1
+    }
 }
 
 str lazy_prelude_for(str user_src) {
