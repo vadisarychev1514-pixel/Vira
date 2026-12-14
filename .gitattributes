@@ -2,3 +2,4 @@
 *.lang linguist-detectable=true linguist-language=LLVM
 *.js linguist-generated=true
 *.sh linguist-generated=true
+*.css linguist-generated=true
