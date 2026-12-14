@@ -1,0 +1,17 @@
+# Blueprint для Render (бесплатный тариф): https://render.com/docs/blueprint-spec
+# Деплой: New -> Blueprint -> подключить репозиторий Vira -> Apply.
+# После деплоя адрес сервиса (https://vira-playground.onrender.com или свой
+# из суффикса) вписать в .github/workflows/pages.yml как PLAY_API_URL:
+#   PLAY_API_URL: https://vira-playground.onrender.com/api/run
+# и запушить — сайт начнёт исполнять код на этом сервере. Бесплатно, но сервис
+# «спит» после 15 минут простоя (первый запрос будит ~1 минуту), 512 МБ RAM,
+# 750 часов в месяц.
+services:
+  - type: web
+    name: vira-playground
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        generateValue: true
