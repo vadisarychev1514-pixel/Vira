@@ -17,12 +17,12 @@ var out=w.querySelector('.run-out');
 if(!out){out=document.createElement('pre');out.className='run-out run-pending';out.textContent='выполняю…';w.appendChild(out);}
 b.disabled=true;out.className='run-out run-pending';out.textContent='выполняю…';
 fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:src.textContent})})
-.then(function(r){return r.json()})
+.then(function(r){if(!r.ok)throw new Error('status '+r.status);return r.json()})
 .then(function(d){
 if(d.ok){out.className='run-out run-ok';out.textContent=d.stdout||'(пустой вывод)';}
 else{out.className='run-out run-err';out.textContent=(d.stdout||d.stderr||'ошибка')+(d.exit!=null?'\nкод завершения: '+d.exit:'');}
 out.textContent+='\n— '+d.ms+' мс';b.disabled=false;})
-.catch(function(err){out.className='run-out run-err';out.textContent='плейграунд недоступен: '+err;b.disabled=false;});
+.catch(function(err){out.className='run-out run-err';out.textContent='плейграунд недоступен — сервер не запущен (tools/playground_server.lang)';b.disabled=false;});
 });
 })();
 </script>
