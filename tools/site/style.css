@@ -128,3 +128,77 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-2;pointer-events:none
 .ascii-bg .c-ident{color:#93c5fd}
 .ascii-bg .c-punct{color:#c7cedb}
 }
+/* ---- liquid glass v4: плавающая пилюля-навигация, линзовые карточки,
+   стеклянный код, живая aurora-подложка. Акцент — палитра ASCII-фона. ---- */
+:root{--accent:#2563eb;--accent2:#7c3aed;--glass-strong:rgba(255,255,255,.66);--glass-soft:rgba(255,255,255,.40);--edge-hi:rgba(255,255,255,.85);--edge-lo:rgba(15,23,42,.10);--shadow-glass:0 12px 40px rgba(31,38,135,.13),0 2px 10px rgba(31,38,135,.06);--code-bg:linear-gradient(160deg,rgba(244,248,255,.72),rgba(235,240,255,.52))}
+@media (prefers-color-scheme: dark){:root{--accent:#93c5fd;--accent2:#c4b5fd;--glass-strong:rgba(32,32,38,.68);--glass-soft:rgba(32,32,38,.44);--edge-hi:rgba(255,255,255,.30);--edge-lo:rgba(0,0,0,.40);--shadow-glass:0 12px 40px rgba(0,0,0,.5),0 2px 10px rgba(0,0,0,.35);--code-bg:linear-gradient(160deg,rgba(20,23,34,.78),rgba(14,16,24,.66))}}
+html{scrollbar-gutter:stable}
+body{background:radial-gradient(900px 520px at 88% -8%,rgba(37,99,235,.14),transparent 60%),radial-gradient(760px 480px at -12% 14%,rgba(124,58,237,.11),transparent 58%),radial-gradient(700px 520px at 55% 108%,rgba(16,185,129,.10),transparent 62%),var(--bg)}
+body::before{background:radial-gradient(40% 44% at 16% 18%,rgba(59,130,246,.20),transparent 70%),radial-gradient(36% 42% at 84% 10%,rgba(217,70,239,.15),transparent 70%),radial-gradient(46% 48% at 72% 86%,rgba(52,211,153,.14),transparent 72%),radial-gradient(30% 34% at 30% 78%,rgba(245,158,11,.10),transparent 70%)}
+@media (prefers-color-scheme: dark){body::before{opacity:.6}}
+::selection{background:var(--accent);color:#fff}
+@media (prefers-color-scheme: dark){::selection{color:#0b0b12}}
+:focus-visible{outline-color:var(--accent)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(125,125,135,.45);border-radius:980px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+/* плавающая стеклянная навигация */
+.nav{top:14px;width:calc(100% - 28px);max-width:1080px;margin:16px auto 0;border:1px solid var(--glass-line);border-radius:28px;background:linear-gradient(135deg,var(--glass-strong),var(--glass-soft));-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);box-shadow:inset 0 1px 0 var(--edge-hi),inset 0 -1px 0 var(--edge-lo),var(--shadow-glass)}
+.nav-in{height:auto;padding:12px 20px}
+.brand b{font-size:17px}
+.brand b::after{content:"";display:inline-block;width:7px;height:7px;margin-left:9px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 0 10px rgba(124,58,237,.5);vertical-align:2px}
+.nav-links a{padding:8px 14px;border-radius:980px;transition:background .25s ease,color .25s ease}
+.nav-links a:hover{background:rgba(255,255,255,.55);color:var(--ink)}
+@media (prefers-color-scheme: dark){.nav-links a:hover{background:rgba(255,255,255,.10)}}
+/* статистика — стеклянные пилюли */
+.stats{background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.stats-in div{min-width:132px;padding:18px 26px;border:1px solid var(--glass-line);border-radius:24px;background:linear-gradient(150deg,var(--glass-strong),var(--glass-soft));-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:inset 0 1px 0 var(--edge-hi),inset 0 -1px 0 var(--edge-lo),var(--shadow-glass)}
+.stats-in b{color:var(--ink)}
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+.stats-in b{background:linear-gradient(120deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+}
+/* типографика */
+h1,h2{text-wrap:balance}
+a{text-decoration-color:rgba(37,99,235,.45)}
+@media (prefers-color-scheme: dark){a{text-decoration-color:rgba(147,197,253,.5)}}
+/* стеклянные карточки */
+.cards a{background:linear-gradient(150deg,var(--glass-strong),var(--glass-soft));-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-radius:26px;box-shadow:inset 0 1px 0 var(--edge-hi),inset 0 -1px 0 var(--edge-lo),var(--shadow-glass);transition:transform .35s cubic-bezier(.2,.8,.25,1),box-shadow .35s ease}
+.cards a:hover{transform:translateY(-4px);box-shadow:inset 0 1px 0 var(--edge-hi),inset 0 -1px 0 var(--edge-lo),0 22px 54px rgba(31,38,135,.18)}
+.cards a:active{transform:translateY(-1px) scale(.995)}
+.cards .num{color:var(--accent)}
+/* стеклянный код */
+code{background:linear-gradient(150deg,var(--glass-soft),rgba(255,255,255,.18));border:1px solid var(--hairline);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+pre{background:var(--code-bg);border:1px solid var(--glass-line);border-radius:20px;box-shadow:inset 0 1px 0 var(--edge-hi),0 10px 30px rgba(31,38,135,.08);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%)}
+.code-run{border-radius:20px;background:var(--code-bg);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);box-shadow:inset 0 1px 0 var(--edge-hi),0 12px 36px rgba(31,38,135,.10)}
+.code-bar{background:linear-gradient(150deg,var(--glass-strong),var(--glass-soft))}
+.run-out{background:linear-gradient(150deg,var(--glass-soft),transparent)}
+.run-btn{background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.26));box-shadow:inset 0 1px 0 var(--edge-hi),inset 0 -1px 0 var(--edge-lo),0 4px 14px rgba(31,38,135,.12)}
+@media (prefers-color-scheme: dark){.run-btn{background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.05))}}
+th{background:var(--glass-strong)}
+/* листалка и подвал — стеклянные пилюли */
+.pg{background:linear-gradient(150deg,var(--glass-strong),var(--glass-soft));border-radius:980px;box-shadow:inset 0 1px 0 var(--edge-hi),inset 0 -1px 0 var(--edge-lo),var(--shadow-glass)}
+.pg.next{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 28px rgba(76,58,237,.35)}
+@media (prefers-color-scheme: dark){.pg.next{background:linear-gradient(135deg,#93c5fd,#c4b5fd);color:#0b0b12}}
+.pg.next:hover{opacity:.92}
+footer{max-width:1080px;width:calc(100% - 28px);margin:70px auto 20px;padding:20px 26px;border:1px solid var(--glass-line);border-radius:24px;background:linear-gradient(150deg,var(--glass-strong),var(--glass-soft));-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 0 var(--edge-hi),var(--shadow-glass)}
+.read-progress{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+/* доступность: непрозрачный fallback вместо стекла */
+@media (prefers-reduced-transparency: reduce){
+:root{--glass:rgba(255,255,255,.95);--glass-strong:rgba(255,255,255,.97);--glass-soft:rgba(255,255,255,.94)}
+.nav,.stats-in div,.cards a,.pg,.code-run,pre,code,.run-btn,.code-bar,.run-out,footer{-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark){
+:root{--glass:rgba(24,24,28,.97);--glass-strong:rgba(24,24,28,.98);--glass-soft:rgba(24,24,28,.96)}
+}
+@media (max-width:640px){
+.nav{top:10px;width:calc(100% - 20px);margin-top:12px;border-radius:24px}
+footer{width:calc(100% - 20px);margin-bottom:14px}
+}
+/* v4.1: пилюля-навигации без turbulence-искажения (на радиусе 28px оно
+   «плавит» край и даёт квадратные углы слоя ::before) — чистый blur+saturate
+   и скруглённые псевдоэлементы; ссылки навигации контрастнее. */
+.nav{overflow:hidden}
+.nav::before{border-radius:inherit;-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%)}
+.nav::after{border-radius:inherit}
+.nav-links a{color:var(--ink);opacity:.72}
+.nav-links a:hover{opacity:1}
