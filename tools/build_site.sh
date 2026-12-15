@@ -84,7 +84,10 @@ split_sections() {
 }
 
 render_md() { # <in.md> <out.html>
-    "$PANDOC_BIN" -f markdown-tex_math_dollars-tex_math_single_backslash-smart-raw_tex -t html5 "$1" > "$2"
+    # Математика $...$ включается (раньше tex_math_dollars был выключен, и
+    # формулы учебника оставались сырым текстом вида "$V = n - k + 1$").
+    # --mathml: нативный MathML без внешних JS-библиотек (офлайн-дружественно).
+    "$PANDOC_BIN" -f markdown-smart-raw_tex -t html5 --mathml "$1" > "$2"
 }
 
 # Литеральная замена всех вхождений плейсхолдера содержимым файла-замены
