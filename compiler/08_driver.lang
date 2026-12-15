@@ -351,6 +351,152 @@ str lazy_prelude_for(str user_src) {
     return out
 }
 
+# --- Слайсер рантаймов ---------------------------------------------------
+# runtime/*.ll режутся на define-блоки по именам функций; в модуль попадают
+# только блоки, достижимые из сидов (тело программы + уже собранный rt),
+# плюс always-текст файла (declare/глобалы/типы) целиком. Раньше файлы
+# включались целиком по одному упоминанию символа (sd_runtime.ll — 189 КБ,
+# 113 функций по триггеру "@__fn_"): мост гонял default<O3> по всему объёму
+# и холодная сборка print(deg2rad(30)) стоила ~600 мс при 7 мс драйвера.
+
+i64 rts_name_char(i64 c) {
+    if (c >= 65 && c <= 90) { return 1 }
+    if (c >= 97 && c <= 122) { return 1 }
+    if (c >= 48 && c <= 57) { return 1 }
+    if (c == 95 || c == 46 || c == 36) { return 1 }
+    return 0
+}
+
+i64 rts_find(str nm) {
+    i64 i = 0
+    while (i < len(g_rts_names)) {
+        if (g_rts_names[i] == nm) { return i }
+        i++
+    }
+    return -1
+}
+
+# Отметить все чанки, упомянутые как @name в тексте; новые — в стек на обход.
+# ВАЖНО: сырой i8* вместо text[i] — индекс строки платит strlen на каждый байт
+# (квадратично на длинных текстах; на теле компилятора это были сотни секунд).
+void rts_scan(str text) {
+    i64 n = len(text)
+    i8* p = text
+    i64 i = 0
+    while (i < n) {
+        i64 c = p[i]
+        if (c < 0) { c += 256 }
+        if (c == 64) {
+            i++
+            str nm = ""
+            while (i < n) {
+                i64 d = p[i]
+                if (d < 0) { d += 256 }
+                if (rts_name_char(d) == 0) { break }
+                nm = nm + chr(d)
+                i++
+            }
+            if (len(nm) > 0) {
+                i64 idx = rts_find(nm)
+                if (idx >= 0 && g_rts_sel[idx] == 0) {
+                    g_rts_sel[idx] = 1
+                    push(g_rts_stack, idx)
+                }
+            }
+        } else {
+            i++
+        }
+    }
+}
+
+void rts_index() {
+    if (g_rts_loaded == 1) { return }
+    g_rts_loaded = 1
+    dyn str[] files = []
+    push(files, "sd_runtime.ll")
+    push(files, "bi_runtime.ll")
+    push(files, "dec_runtime.ll")
+    push(files, "arena_runtime.ll")
+    push(files, "net_runtime.ll")
+    i64 fi = 0
+    while (fi < len(files)) {
+        str text = read_rt(files[fi])
+        dyn str[] lines = str_split(text, "\n")
+        str always = ""
+        dyn str[] cur = []
+        str curname = ""
+        i32 indef = 0
+        i64 li = 0
+        while (li < len(lines)) {
+            str ln = lines[li]
+            if (indef == 0 && len(ln) > 7 && str_sub(ln, 0, 7) == "define ") {
+                indef = 1
+                while (len(cur) > 0) { pop(cur) }
+                push(cur, ln)
+                curname = ""
+                i64 at = str_find(ln, "@")
+                if (at >= 0) {
+                    i64 j = at + 1
+                    while (j < len(ln)) {
+                        i64 d = ln[j]
+                        if (d < 0) { d += 256 }
+                        if (rts_name_char(d) == 0) { break }
+                        curname = curname + chr(d)
+                        j++
+                    }
+                }
+            } elif (indef == 1) {
+                push(cur, ln)
+                if (ln == "}") {
+                    push(g_rts_names, curname)
+                    push(g_rts_texts, str_join(cur, "\n") + "\n")
+                    push(g_rts_file, fi)
+                    push(g_rts_sel, 0)
+                    indef = 0
+                }
+            } else {
+                always = always + ln + "\n"
+            }
+            li++
+        }
+        push(g_rts_always, always)
+        fi++
+    }
+}
+
+# Текст рантаймов для программы: достижимые чанки (+ always-текст их файлов).
+str rts_slice_all(str seeds) {
+    rts_index()
+    i64 i = 0
+    while (i < len(g_rts_sel)) { g_rts_sel[i] = 0; i++ }
+    while (len(g_rts_stack) > 0) { pop(g_rts_stack) }
+    dyn i64[] fuse = []
+    i64 fi0 = 0
+    while (fi0 < 5) { push(fuse, 0); fi0++ }
+    rts_scan(seeds)
+    while (len(g_rts_stack) > 0) {
+        i64 idx = pop(g_rts_stack)
+        fuse[g_rts_file[idx]] = 1
+        rts_scan(g_rts_texts[idx])
+    }
+    # always-текст (declare/глобалы/типы) включаем от ВСЕХ файлов всегда:
+    # чанки одного файла вызывают libc/интринсики, объявленные в always-блоке
+    # другого (напр. bi_runtime зовёт @calloc, объявлен он только в sd) —
+    # при целых файлах это работало само, при слайсинге нужен общий always.
+    str out = ""
+    i64 fi = 0
+    while (fi < 5) {
+        out = out + g_rts_always[fi]
+        fi++
+    }
+    i = 0
+    while (i < len(g_rts_names)) {
+        if (g_rts_sel[i] == 1) { out = out + g_rts_texts[i] }
+        i++
+    }
+    return out
+}
+
 # Импортирована ли библиотека (по имени файла или модуля) в текущем файле.
 i32 pl_lib_imported(str lib) {
     str nm = lib
@@ -829,19 +975,15 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         rt = rt + "define internal void @__dyn_print(%__Dyn %d) {\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %pf, label %cb\npf:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  call void @__print_f(double %fv)\n  ret void\ncb:\n  %isb = icmp eq i8 %tag, 2\n  br i1 %isb, label %pb, label %cs\npb:\n  %iv32 = trunc i128 %val to i32\n  call i32 (ptr, ...) @printf(ptr @.str_dyn_b, i32 %iv32)\n  ret void\ncs:\n  %iss = icmp eq i8 %tag, 5\n  br i1 %iss, label %ps, label %cbi\nps:\n  %sp = inttoptr i128 %val to ptr\n  call i32 (ptr, ...) @printf(ptr @.fmt_s, ptr %sp)\n  ret void\ncbi:\n  %isbi = icmp eq i8 %tag, 4\n  br i1 %isbi, label %pbi, label %pi\npbi:\n  call void @__print_i128(i128 %val)\n  ret void\npi:\n  %i64v = trunc i128 %val to i64\n  call i32 (ptr, ...) @printf(ptr @.fmt_i, i64 %i64v)\n  ret void\n}\n\n"
     }
     if (str_find(body, "@__bi_") >= 0) {
-        rt = rt + read_rt("bi_runtime.ll")
+        # bi_runtime.ll целиком не включается — ниже rts_slice_all.
         rt = rt + "define internal ptr @__bi_from_str(ptr %s) {\nentry:\n  %c0 = load i8, ptr %s\n  %isn = icmp eq i8 %c0, 45\n  %isp = icmp eq i8 %c0, 43\n  %hs = or i1 %isn, %isp\n  %st = select i1 %hs, i64 1, i64 0\n  %z0 = call ptr @__bi_from_u64(i64 0)\n  %ten = call ptr @__bi_from_u64(i64 10)\n  br label %lp\nlp:\n  %i = phi i64 [ %st, %entry ], [ %ni, %sb ]\n  %acc = phi ptr [ %z0, %entry ], [ %nacc, %sb ]\n  %cp = getelementptr inbounds i8, ptr %s, i64 %i\n  %ch = load i8, ptr %cp\n  %ge0 = icmp uge i8 %ch, 48\n  %le9 = icmp ule i8 %ch, 57\n  %dig = and i1 %ge0, %le9\n  br i1 %dig, label %sb, label %dn\nsb:\n  %d8 = sub i8 %ch, 48\n  %d64 = zext i8 %d8 to i64\n  %db = call ptr @__bi_from_u64(i64 %d64)\n  %a10 = call ptr @__bi_mul(ptr %acc, ptr %ten)\n  %nacc = call ptr @__bi_add(ptr %a10, ptr %db)\n  %ni = add i64 %i, 1\n  br label %lp\ndn:\n  br i1 %isn, label %neg, label %pos\nneg:\n  %z1 = call ptr @__bi_from_u64(i64 0)\n  %res = call ptr @__bi_sub(ptr %z1, ptr %acc)\n  ret ptr %res\npos:\n  ret ptr %acc\n}\n"
         rt = rt + "define internal ptr @__bi_read() {\nentry:\n  %buf = alloca [4096 x i8]\n  store i8 0, ptr %buf\n  call i32 (ptr, ...) @scanf(ptr @.sc_bi, ptr %buf)\n  %r = call ptr @__bi_from_str(ptr %buf)\n  ret ptr %r\n}\n"
     }
-    if (str_find(body, "@__dec_") >= 0) {
-        rt = rt + read_rt("dec_runtime.ll")
-    }
-    if (str_find(body, "@__dict_") >= 0 || str_find(body, "@__str_split") >= 0 || str_find(body, "@__str_join") >= 0 || str_find(body, "@__str_trim") >= 0 || str_find(body, "@__str_find") >= 0 || str_find(body, "@__str_replace") >= 0 || str_find(body, "@__str_to_") >= 0 || str_find(body, "@__radix_sort") >= 0 || str_find(body, "@__sort_") >= 0 || str_find(body, "@__fn_") >= 0 || str_find(body, "@__map_") >= 0 || str_find(body, "@__pq_") >= 0 || str_find(body, "@__bi_") >= 0) {
-        rt = rt + read_rt("sd_runtime.ll")
-    }
-    if (str_find(body, "@__ar_") >= 0 || str_find(body, "@__sb_") >= 0) {
-        rt = rt + read_rt("arena_runtime.ll")
-    }
+    # dec_runtime.ll целиком не включается — ниже rts_slice_all.
+    # Рантаймы (sd/bi/dec/arena/net) — только достижимые define-блоки из
+    # сидов body+rt вместо целых файлов: мост оптимизирует крошечный модуль,
+    # а не 330 КБ мёртвого IR (холодная сборка была ~600 мс на O3 по sd).
+    rt = rt + rts_slice_all(body + "\n" + rt)
     if (str_find(body, "@__net_") >= 0 || str_find(body, "@__json_") >= 0) {
         push(hparts2, "declare i32 @socket(i32, i32, i32)\n")
         push(hparts2, "declare i32 @accept4(i32, ptr, ptr, i32)\n")
@@ -904,7 +1046,8 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         push(hparts2, "@.str_m_del = private unnamed_addr constant [7 x i8] c\"DELETE\\00\"\n")
         push(hparts2, "@.str_hdr_txt = private unnamed_addr constant [27 x i8] c\"Content-Type: text/plain\\0D\\0A\\00\"\n")
         push(hparts2, "@.fmt_add_hdr = private unnamed_addr constant [11 x i8] c\"%s%s: %s\\0D\\0A\\00\"\n")
-        rt = rt + read_rt("net_runtime.ll")
+        # net_runtime.ll целиком не включается — rts_slice_all выше (сиды
+        # содержат @__net_/@__json_ из тела, чанки net уже отобраны).
     }
     if (str_find(body, "@__net_epoll") >= 0) {
         push(hparts2, "%epoll_event = type <{ i32, i64 }>\n")

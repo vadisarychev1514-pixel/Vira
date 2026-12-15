@@ -325,6 +325,19 @@ global i32 g_lib_tried = 0
 global i32 g_lib_loaded = 0
 global i32 g_pl_ok = 0
 
+# Слайсер рантаймов: define-блоки runtime/*.ll по именам функций. В модуль
+# попадает только достижимое из тела программы (+ always-текст файла:
+# declare/глобалы/типы). Раньше включался весь файл целиком (sd_runtime.ll —
+# 189 КБ / 113 функций) по одному упоминанию @__fn_: мост гонял O3 по всему
+# объёму (~600 мс на холодную сборку даже для print(deg2rad(30))).
+global dyn str[] g_rts_names = []   # имена чанков (без @)
+global dyn str[] g_rts_texts = []   # тексты define-блоков целиком
+global dyn i64[] g_rts_file = []    # файл чанка: 0=sd 1=bi 2=dec 3=arena 4=net
+global dyn str[] g_rts_always = []  # always-текст файла (не-define строки)
+global dyn i64[] g_rts_sel = []     # выбран ли чанк в текущей сборке
+global dyn i64[] g_rts_stack = []
+global i32 g_rts_loaded = 0
+
 global dyn str[] g_lsp_pl_names = []
 global dyn str[] g_lsp_pl_sigs = []
 global i32 g_lsp_pl_ready = 0
