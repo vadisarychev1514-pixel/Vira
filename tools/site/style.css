@@ -202,3 +202,14 @@ footer{width:calc(100% - 20px);margin-bottom:14px}
 .nav::after{border-radius:inherit}
 .nav-links a{color:var(--ink);opacity:.72}
 .nav-links a:hover{opacity:1}
+/* v4.2: стеклянный лист под контент — без него ASCII-фон просвечивал сквозь
+   абзацы и выглядел артефактами рендеринга на плотных страницах учебника.
+   Лист размывает фон под текстом; по краям «Сотворение» остаётся видно. */
+:root{--sheet:linear-gradient(165deg,rgba(255,255,255,.46),rgba(255,255,255,.24))}
+@media (prefers-color-scheme: dark){:root{--sheet:linear-gradient(165deg,rgba(34,34,42,.50),rgba(22,22,28,.34));--glass-soft:rgba(32,32,38,.40)}}
+main{background:var(--sheet);border:1px solid var(--glass-line);border-radius:28px;margin-top:26px;padding:52px 40px 44px;-webkit-backdrop-filter:blur(18px) saturate(155%);backdrop-filter:blur(18px) saturate(155%);box-shadow:inset 0 1px 0 var(--edge-hi),var(--shadow-glass)}
+@media (prefers-color-scheme: dark){.ascii-bg{opacity:.22}}
+@media (max-width:640px){main{padding:36px 20px 24px;border-radius:22px;margin-top:18px}}
+@media (prefers-reduced-transparency: reduce){main{-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-reduced-transparency: reduce){:root{--sheet:rgba(255,255,255,.96)}}
+@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark){:root{--sheet:rgba(22,22,27,.98)}}
