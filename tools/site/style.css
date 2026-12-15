@@ -213,3 +213,8 @@ main{background:var(--sheet);border:1px solid var(--glass-line);border-radius:28
 @media (prefers-reduced-transparency: reduce){main{-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-reduced-transparency: reduce){:root{--sheet:rgba(255,255,255,.96)}}
 @media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark){:root{--sheet:rgba(22,22,27,.98)}}
+/* v4.3: backdrop-filter на мелких текстовых элементах (inline code, кнопка
+   запуска, шапка/вывод блока) Chrome растрирует вместе с текстом — буквы
+   выглядят размытыми. Там оставляем полупрозрачный фон без блюра; сам блюр
+   остаётся на крупных панелях (nav, лист main, карточки, pre). */
+code,.run-btn,.code-bar,.run-out{-webkit-backdrop-filter:none;backdrop-filter:none}
