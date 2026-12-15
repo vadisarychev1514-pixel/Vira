@@ -1539,9 +1539,13 @@ void lsp_load_std() {
     dyn str[] roots = []
     push(roots, "std/")
     if (len(bdir) > 0) { push(roots, bdir + "std/") }
+    str edir = exe_dir()
+    if (len(edir) > 0) { push(roots, edir + "std/") }
     push(roots, "runtime/../std/")
     if (len(bdir) > 0) { push(roots, bdir + "runtime/../std/") }
+    if (len(edir) > 0) { push(roots, edir + "runtime/../std/") }
     if (len(bdir) > 0) { push(roots, bdir + "share/vira/std/") }
+    if (len(edir) > 0) { push(roots, edir + "share/vira/std/") }
     push(roots, "/usr/local/share/vira/std/")
     push(roots, "/usr/local/share/ct/std/")
     dyn str[] seenbase = []

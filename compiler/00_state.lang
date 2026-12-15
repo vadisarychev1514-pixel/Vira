@@ -367,6 +367,12 @@ global i64 g_lsp_res_depth = 0
 
 global str g_argv0 = ""
 
+# Реальный каталог исполняемого файла (через /proc/self/exe): автоопределение
+# папки пакета независимо от cwd, PATH и симлинков (важно для запуска с флешки).
+global str g_exe_dir = ""
+global i32 g_exe_dir_done = 0
+global i64 g_exe_seq = 0
+
 global dyn str[] pp_names = []
 
 global dyn str[] pp_vals = []
@@ -924,11 +930,37 @@ i32 str_ends(str s, str suf) {
     return 0
 }
 
+# Реальный каталог бинаря (кэшируется — read_rt вызывается на каждый файл
+# рантайма). Работает с любого cwd, при запуске по голому имени из PATH и
+# через симлинк — в отличие от get_dir(argv[0]).
+# ВАЖНО: /proc/self/exe читать нельзя — sys_exec запускает оболочку, и self
+# окажется ею. Родитель оболочки ($PPID в ней) — сам компилятор.
+str exe_dir() {
+    if (g_exe_dir_done == 1) { return g_exe_dir }
+    g_exe_dir_done = 1
+    g_exe_seq++
+    str tp = "/tmp/vira_exe_" + str_from_i64(g_exe_seq) + "_" + str_from_i64(now_ms()) + ".txt"
+    sys_exec("readlink /proc/$PPID/exe > \"" + tp + "\" 2>/dev/null")
+    str p = str_trim(file_read(tp))
+    sys_exec("rm -f \"" + tp + "\"")
+    if (len(p) > 0) { g_exe_dir = get_dir(p) }
+    return g_exe_dir
+}
+
 str read_rt(str name) {
     str r = file_read(name)
     if (len(r) > 0) { return r }
     r = file_read("runtime/" + name)
     if (len(r) > 0) { return r }
+    str edir = exe_dir()
+    if (len(edir) > 0) {
+        r = file_read(edir + name)
+        if (len(r) > 0) { return r }
+        r = file_read(edir + "runtime/" + name)
+        if (len(r) > 0) { return r }
+        r = file_read(edir + "share/vira/" + name)
+        if (len(r) > 0) { return r }
+    }
     str bdir = get_dir(g_argv0)
     if (len(bdir) > 0) {
         r = file_read(bdir + name)
