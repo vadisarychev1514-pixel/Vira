@@ -282,39 +282,30 @@ str preprocess(str src) {
             }
             if (mod_nm == "slow" || mod_nm == "future" || mod_nm == "__future__" || mod_nm == "gc" || mod_nm == "hyprland" || mod_nm == "pep8") {
                 push(out, "import " + mod_nm + ";")
-            } else {
-                str inc_p = "std/" + mod_nm + ".va"
-                if (mod_nm == "float") { inc_p = "std/floatlib.va" }
-                if (mod_nm == "str") { inc_p = "std/strlib.va" }
-                if (pp_is_prelude_lib(mod_nm) == 1) {
-                    if (is_in_list(g_imp_libs, mod_nm) == 0) { push(g_imp_libs, mod_nm) }
-                }
-                str inc_src = ""
+            } elif (pp_is_prelude_lib(mod_nm) == 1) {
+                # Библиотека прелюдии: как lazy import — текст std-файлов НЕ
+                # включается. Раньше обычный import встраивал scalar.va +
+                # floatlib.va (и рекурсивно их импорты) целиком в исходник:
+                # 100+ КБ лишнего текста и ~6 с парсинга/кодгена на каждую
+                # холодную сборку. Драйвер подмешает используемые функции
+                # ленивой прелюдией по g_imp_libs — то же множество функций.
+                if (is_in_list(g_imp_libs, mod_nm) == 0) { push(g_imp_libs, mod_nm) }
                 if (mod_nm == "math") {
                     if (is_in_list(g_imp_libs, "scalar") == 0) { push(g_imp_libs, "scalar") }
                     if (is_in_list(g_imp_libs, "float") == 0) { push(g_imp_libs, "float") }
-                    # Составной модуль math: scalar + floatlib целиком.
-                    dyn str[] mfiles = []
-                    push(mfiles, "std/scalar.va")
-                    push(mfiles, "std/floatlib.va")
-                    i64 mf = 0
-                    while (mf < len(mfiles)) {
-                        str mfs = resolve_import_src(mfiles[mf])
-                        if (len(mfs) > 0 && is_in_list(imp_seen, mfiles[mf]) == 0) {
-                            push(imp_seen, mfiles[mf])
-                            push(out, preprocess(mfs))
-                        }
-                        mf++
-                    }
-                    inc_src = "math"
-                } else {
-                    inc_src = resolve_import_src(inc_p)
                 }
-                if (len(inc_src) == 0 && mod_nm != "math") {
+                push(out, "# vira_lazy_import:" + mod_nm)
+                if (len(alias_nm) > 0 && alias_nm != mod_nm) {
+                    push(al_no, alias_nm); push(al_re, mod_nm)
+                }
+            } else {
+                str inc_p = "std/" + mod_nm + ".va"
+                str inc_src = resolve_import_src(inc_p)
+                if (len(inc_src) == 0) {
                     inc_p = mod_nm + ".va"
                     inc_src = resolve_import_src(inc_p)
                 }
-                if (len(inc_src) > 0 && mod_nm != "math") {
+                if (len(inc_src) > 0) {
                     if (is_in_list(imp_seen, inc_p) == 0) {
                         push(imp_seen, inc_p)
                         push(out, preprocess(inc_src))
@@ -326,7 +317,7 @@ str preprocess(str src) {
                             push(al_no, alias_nm); push(al_re, real_nm)
                         }
                     }
-                } elif (mod_nm != "math") {
+                } else {
                     va_err("VA208", "import not found: " + mod_nm)
                     push(out, ln)
                 }
