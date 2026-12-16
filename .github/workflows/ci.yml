@@ -5,12 +5,24 @@ name: CI
 # (--emit-obj), линковка вручную clang++ + LLVM 19 + статик-архивы LLD.
 on:
   push:
-    branches: [LANG]
+    branches: [main, LANG]
     tags: ['v*']
+    # Правки только документации/сайта не требуют сборки компилятора.
+    paths-ignore:
+      - 'docs/**'
+      - 'tools/site/**'
+      - 'tools/build_site.sh'
+      - 'README.md'
+      - '.github/workflows/pages.yml'
   pull_request:
-    # LANG — после merge релизной ветки; release/** — PRы волн OD-2
-    # (workflow из merge-рефа запускается и на PR, добавляющем этот файл).
-    branches: [LANG, 'release/**']
+    # main — основная ветка (сюда пушим); LANG — релизная; release/** — PRы волн OD-2.
+    branches: [main, LANG, 'release/**']
+    paths-ignore:
+      - 'docs/**'
+      - 'tools/site/**'
+      - 'tools/build_site.sh'
+      - 'README.md'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 concurrency:

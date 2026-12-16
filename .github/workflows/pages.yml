@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -22,12 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main (учебник + олимпиадный сборник)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           path: book-src
 
       - name: Checkout wiki (справочник)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: vadisarychev1514-pixel/vira.wiki
           path: wiki
@@ -38,9 +39,29 @@ jobs:
           BOOK_SRC=book-src/docs WIKI_DIR=wiki OUT=_site bash book-src/tools/build_site.sh
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: ./_site
 
+      # На schedule-запусках deploy-pages иногда сразу после upload получал
+      # «Found 0 artifact(s)» (метаданные артефакта ещё не видны API).
+      # Ждём, пока артефакт github-pages появится в API запуска.
+      - name: Wait for artifact visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            count=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+              --jq '[.artifacts[] | select(.name == "github-pages")] | length' 2>/dev/null || echo 0)
+            if [ "$count" -ge 1 ]; then
+              echo "artifact github-pages виден в API (попытка $i)"
+              exit 0
+            fi
+            echo "артефакт ещё не виден (попытка $i), ждём 5 с"
+            sleep 5
+          done
+          echo "::error::артефакт github-pages не появился за 50 с"
+          exit 1
+
       - name: Deploy to GitHub Pages
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
