@@ -39,7 +39,7 @@ jobs:
           BOOK_SRC=book-src/docs WIKI_DIR=wiki OUT=_site bash book-src/tools/build_site.sh
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ./_site
 

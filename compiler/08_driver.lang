@@ -729,13 +729,6 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     push(hparts, "declare i64 @fread(ptr, i64, i64, ptr)\n")
     push(hparts, "declare i64 @fwrite(ptr, i64, i64, ptr)\n")
     str hdr = str_join(hparts, "")
-    i32 edi = 0
-    while (edi < len(extern_decls)) {
-        if (str_find(hdr, "@" + extern_fn_names[edi] + "(") < 0) {
-            hdr = hdr + extern_decls[edi] + "\n"
-        }
-        edi++
-    }
     dyn str[] hparts2 = []
     push(hparts2, "@.fmt_i = private unnamed_addr constant [6 x i8] c\"%lld \\00\"\n")
     push(hparts2, "@.fmt_u = private unnamed_addr constant [6 x i8] c\"%llu \\00\"\n")
@@ -1140,6 +1133,18 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         push(hparts2, "none:\n")
         push(hparts2, "  ret i32 -1\n")
         push(hparts2, "}\n")
+    }
+    # Пользовательские extern-декларации добавляем только теперь, когда уже
+    # собран текст рантайма: always-блок runtime/*.ll сам объявляет libc-функции
+    # (puts, strlen, atoi...), и вторая декларация с другими атрибутами даёт
+    # LLVM «invalid redefinition of function». Дедуп идёт по hdr и по rt.
+    i32 edi = 0
+    while (edi < len(extern_decls)) {
+        str en = "@" + extern_fn_names[edi] + "("
+        if (str_find(hdr, en) < 0 && str_find(rt, en) < 0) {
+            hdr = hdr + extern_decls[edi] + "\n"
+        }
+        edi++
     }
     hdr = hdr + str_join(hparts2, "")
     str out = hdr + rt + body
