@@ -1,6 +1,6 @@
 ; LLVM-19 decimal: %Dec = {i128 mantissa, i32 scale}. value = m / 10^scale
 %Dec = type { i128, i32 }
-@.dfmt = private unnamed_addr constant [4 x i8] c"%s\0A\00"
+@.dfmt = private unnamed_addr constant [3 x i8] c"%s\00"
 @.d0 = private unnamed_addr constant [2 x i8] c"0\00"
 
 define internal ptr @dalloc(i128 %m, i32 %sc) {
@@ -87,20 +87,22 @@ entry:
   %gt = icmp sgt i32 %sca, %scb
   br i1 %gt, label %aUp, label %chk
 aUp:
+  ; sca > scb: приводим b (меньшая шкала) к шкале a
   %diff = sub i32 %sca, %scb
   %p10 = call i128 @pow10(i32 %diff)
-  %va2 = mul i128 %va, %p10
-  %sum = add i128 %va2, %vb
+  %vb2a = mul i128 %vb, %p10
+  %sum = add i128 %va, %vb2a
   %r = call ptr @dalloc(i128 %sum, i32 %sca)
   ret ptr %r
 chk:
   %gt2 = icmp sgt i32 %scb, %sca
   br i1 %gt2, label %bUp, label %same
 bUp:
+  ; scb > sca: приводим a (меньшая шкала) к шкале b
   %diff2 = sub i32 %scb, %sca
   %p10b = call i128 @pow10(i32 %diff2)
-  %vb2 = mul i128 %vb, %p10b
-  %sum2 = add i128 %va, %vb2
+  %va2b = mul i128 %va, %p10b
+  %sum2 = add i128 %va2b, %vb
   %r2 = call ptr @dalloc(i128 %sum2, i32 %scb)
   ret ptr %r2
 same:
@@ -204,13 +206,16 @@ frac:
   %fp = srem i128 %m, %p
   %ip64 = trunc i128 %ip to i64
   %fp64 = trunc i128 %fp to i64
-  %buf2 = call ptr @malloc(i64 128)
-  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %buf2, i64 128, ptr @.dfmt2, i64 %ip64, i32 %sc, i64 %fp64)
+  %buf2 = call ptr @malloc(i64 160)
+  %sign = select i1 %neg, ptr @.dminus, ptr @.dempty
+  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %buf2, i64 160, ptr @.dfmt2, ptr %sign, i64 %ip64, i32 %sc, i64 %fp64)
   ret ptr %buf2
 }
 
 
-@.dfmt2 = private unnamed_addr constant [12 x i8] c"%lld.%0*lld\00"
+@.dfmt2 = private unnamed_addr constant [14 x i8] c"%s%lld.%0*lld\00"
+@.dminus = private unnamed_addr constant [2 x i8] c"-\00"
+@.dempty = private unnamed_addr constant [1 x i8] c"\00"
 
 define void @__dec_print(ptr %a) {
 entry:

@@ -1,0 +1,16 @@
+# bdecimal: сложение/вычитание с разными шкалами (0 и 6), знак дробной части,
+# деление с точностью 6 знаков.
+i32 main() {
+    bdecimal one = 1
+    bdecimal half = one / 2
+    print(one + half)
+    print(half - one)
+    print(one + half + half)
+    bdecimal a = 110 / (2 + 0)
+    bdecimal b = a * half
+    print(b / one)
+    print((one + one) / (3 * 2 - 1 * 2))
+    print((36 * one / 6 - 6))
+    print(one / 3)
+    return 0
+}
