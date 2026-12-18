@@ -1,0 +1,37 @@
+# bdecimal: произвольная точность (мантисса bi + шкала), точные литералы,
+# большие степени 10**100, деление с точной шкалой вплоть до 10000 знаков.
+i32 main() {
+    bdecimal x = 0.6931471805599453
+    print(x)
+    bdecimal a = 0.1 + 0.2
+    print(a)
+    bdecimal third = 1 / 3
+    print(third)
+    bdecimal e = 1e-5
+    print(e)
+    bdecimal f = 1.5e2
+    print(f)
+    bdecimal neg = -1 / 3
+    print(neg)
+    print(neg < 0)
+    bdecimal h = 2 ** -1
+    print(h)
+    bdecimal big = 10 ** 100
+    print(big)
+    bdecimal tiny = 1 / (10 ** 100)
+    print(tiny)
+    bdecimal huge = 1 / (10 ** 10000)
+    print(huge)
+    bdecimal arr = 0
+    bdecimal[] aa = [0.1, 0.2]
+    print(aa)
+    bdecimal inc = 0.5
+    inc++
+    print(inc)
+    inc += 0.25
+    print(inc)
+    bi b = 10 ** 100
+    bdecimal frombi = b
+    print(frombi)
+    return 0
+}

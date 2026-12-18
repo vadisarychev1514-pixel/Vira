@@ -819,7 +819,13 @@ str gen_postfix() {
         str cur = fresh_tmp()
         emit("  %" + cur + " = load " + vt + ", ptr " + vp)
         str nv = fresh_tmp()
-        if (vt == "%__Bi*") {
+        if (vt == "%Dec*") {
+            str dfn = "__dec_add"
+            if (op == "--") { dfn = "__dec_sub" }
+            str done = fresh_tmp()
+            emit("  %" + done + " = call ptr @__dec_from_i128(i128 1)")
+            emit("  %" + nv + " = call ptr @" + dfn + "(ptr %" + cur + ", ptr %" + done + ")")
+        } elif (vt == "%__Bi*") {
             str bfn = "__bi_add"
             if (op == "--") { bfn = "__bi_sub" }
             str one = fresh_tmp()
@@ -884,7 +890,9 @@ str gen_unary() {
             return pt2 + ":%" + rr2
         }
         str r = fresh_tmp()
-        if (t == "%__Bi*") {
+        if (t == "%Dec*") {
+            emit("  %" + r + " = call ptr @__dec_neg(ptr " + res_val(e) + ")")
+        } elif (t == "%__Bi*") {
             str z = fresh_tmp()
             emit("  %" + z + " = call ptr @__bi_from_u64(i64 0)")
             emit("  %" + r + " = call ptr @__bi_sub(ptr %" + z + ", ptr " + res_val(e) + ")")
@@ -909,10 +917,53 @@ str gen_unary() {
     return gen_postfix()
 }
 
+i32 is_small_exp_lit(str v) {
+    if (len(v) == 0 || len(v) > 2) { return 0 }
+    i64 r = 0
+    i64 i = 0
+    while (i < len(v)) {
+        if (v[i] < 48 || v[i] > 57) { return 0 }
+        r = r * 10 + (v[i] - 48)
+        i++
+    }
+    if (r >= 0 && r <= 18) { return 1 }
+    return 0
+}
+
 str gen_pow() {
     str e = gen_unary()
     if (accept("**") == 1) {
         str r = gen_pow()
+        str lt = res_ty(e)
+        str rt = res_ty(r)
+        if (lt == "%Dec*" || rt == "%Dec*") {
+            str base = cast_val(res_val(e), lt, "%Dec*")
+            str exp64 = cast_val(res_val(r), rt, "i64")
+            str res = fresh_tmp()
+            emit("  %" + res + " = call ptr @__dec_pow(ptr " + base + ", i64 " + exp64 + ")")
+            return "%Dec*:%" + res
+        }
+        if (lt == "%__Bi*" || rt == "%__Bi*") {
+            str base = cast_val(res_val(e), lt, "%__Bi*")
+            str exp64 = cast_val(res_val(r), rt, "i64")
+            str res = fresh_tmp()
+            emit("  %" + res + " = call ptr @__dec_bipow(ptr " + base + ", i64 " + exp64 + ")")
+            return "%__Bi*:%" + res
+        }
+        if (g_dec_ctx == 1) {
+            str base = cast_val(res_val(e), lt, "%Dec*")
+            str exp64 = cast_val(res_val(r), rt, "i64")
+            str res = fresh_tmp()
+            emit("  %" + res + " = call ptr @__dec_pow(ptr " + base + ", i64 " + exp64 + ")")
+            return "%Dec*:%" + res
+        }
+        if (is_small_exp_lit(res_val(r)) == 0) {
+            str base = cast_val(res_val(e), lt, "%__Bi*")
+            str exp64 = cast_val(res_val(r), rt, "i64")
+            str res = fresh_tmp()
+            emit("  %" + res + " = call ptr @__dec_bipow(ptr " + base + ", i64 " + exp64 + ")")
+            return "%__Bi*:%" + res
+        }
         str t = res_ty(e)
         if (res_ty(r) == "i64") { t = "i64" }
         str a64 = cast_val(res_val(e), res_ty(e), "i64")
@@ -1077,6 +1128,22 @@ str gen_mul() {
         str ov = try_op_overload(op, e, r)
         if (ov != "") { e = ov; cont }
         str lt = res_ty(e); str rt = res_ty(r)
+        if (lt == "%Dec*" || rt == "%Dec*" || (g_dec_ctx == 1 && (int_bits(lt) > 0 || lt == "%__Bi*") && (int_bits(rt) > 0 || rt == "%__Bi*"))) {
+            str da = cast_val(res_val(e), lt, "%Dec*")
+            str db = cast_val(res_val(r), rt, "%Dec*")
+            str fn = "__dec_mul"
+            if (op == "/") { fn = "__dec_div" }
+            if (op == "%") { fn = "__dec_mod" }
+            if (op == "/" || op == "%") {
+                str dmz = fresh_tmp(); emit("  %" + dmz + " = call i32 @__dec_iszero(ptr " + db + ")")
+                str dmzb = fresh_tmp(); emit("  %" + dmzb + " = icmp ne i32 %" + dmz + ", 0")
+                emit_rt_raise_if("%" + dmzb, ".rt_name_div0")
+            }
+            str res = fresh_tmp()
+            emit("  %" + res + " = call ptr @" + fn + "(ptr " + da + ", ptr " + db + ")")
+            e = "%Dec*:%" + res
+            cont
+        }
         if (lt == "%__Bi*" || rt == "%__Bi*") {
             str da = cast_val(res_val(e), lt, "%__Bi*")
             str db = cast_val(res_val(r), rt, "%__Bi*")
@@ -1091,23 +1158,6 @@ str gen_mul() {
             str res = fresh_tmp()
             emit("  %" + res + " = call ptr @" + bfn + "(ptr " + da + ", ptr " + db + ")")
             e = "%__Bi*:%" + res
-            cont
-        }
-        if (lt == "%Dec*" || rt == "%Dec*") {
-            str da = cast_val(res_val(e), lt, "%Dec*")
-            str db = cast_val(res_val(r), rt, "%Dec*")
-            str fn = "__dec_mul"
-            if (op == "/") { fn = "__dec_div" }
-            if (op == "%") { fn = "__dec_mod" }
-            if (op == "/" || op == "%") {
-                str dmp = fresh_tmp(); emit("  %" + dmp + " = getelementptr inbounds %Dec, ptr " + db + ", i32 0, i32 0")
-                str dmv = fresh_tmp(); emit("  %" + dmv + " = load i128, ptr %" + dmp)
-                str dmz = fresh_tmp(); emit("  %" + dmz + " = icmp eq i128 %" + dmv + ", 0")
-                emit_rt_raise_if("%" + dmz, ".rt_name_div0")
-            }
-            str res = fresh_tmp()
-            emit("  %" + res + " = call ptr @" + fn + "(ptr " + da + ", ptr " + db + ")")
-            e = "%Dec*:%" + res
             cont
         }
         if (va_is_str_ty(lt) == 1 || va_is_str_ty(rt) == 1) { va_err("VA310", "invalid operands for operator " + op) }
@@ -1179,6 +1229,16 @@ str gen_add() {
         if (ov != "") { e = ov; cont }
         str lt = res_ty(e)
         str rt = res_ty(r)
+        if (lt == "%Dec*" || rt == "%Dec*" || (g_dec_ctx == 1 && (int_bits(lt) > 0 || lt == "%__Bi*") && (int_bits(rt) > 0 || rt == "%__Bi*"))) {
+            str da = cast_val(res_val(e), lt, "%Dec*")
+            str db = cast_val(res_val(r), rt, "%Dec*")
+            str fn = "__dec_add"
+            if (op == "-") { fn = "__dec_sub" }
+            str res = fresh_tmp()
+            emit("  %" + res + " = call ptr @" + fn + "(ptr " + da + ", ptr " + db + ")")
+            e = "%Dec*:%" + res
+            cont
+        }
         if (lt == "%__Bi*" || rt == "%__Bi*") {
             str da = cast_val(res_val(e), lt, "%__Bi*")
             str db = cast_val(res_val(r), rt, "%__Bi*")
@@ -1187,16 +1247,6 @@ str gen_add() {
             str res = fresh_tmp()
             emit("  %" + res + " = call ptr @" + fn + "(ptr " + da + ", ptr " + db + ")")
             e = "%__Bi*:%" + res
-            cont
-        }
-        if (lt == "%Dec*" || rt == "%Dec*") {
-            str da = cast_val(res_val(e), lt, "%Dec*")
-            str db = cast_val(res_val(r), rt, "%Dec*")
-            str fn = "__dec_add"
-            if (op == "-") { fn = "__dec_sub" }
-            str res = fresh_tmp()
-            emit("  %" + res + " = call ptr @" + fn + "(ptr " + da + ", ptr " + db + ")")
-            e = "%Dec*:%" + res
             cont
         }
         if (op == "+" && lt == "i8*" && rt == "i8*") {
@@ -1402,22 +1452,6 @@ str gen_cmp() {
             e = "i1:%" + nres2
             cont
         }
-        if (lt == "%__Bi*" || rt == "%__Bi*") {
-            str da = cast_val(res_val(e), lt, "%__Bi*")
-            str db = cast_val(res_val(r), rt, "%__Bi*")
-            str cr = fresh_tmp()
-            emit("  %" + cr + " = call i32 @__bi_cmp(ptr " + da + ", ptr " + db + ")")
-            str bpred = "eq"
-            if (op == "!=") { bpred = "ne" }
-            if (op == "<") { bpred = "slt" }
-            if (op == ">") { bpred = "sgt" }
-            if (op == "<=") { bpred = "sle" }
-            if (op == ">=") { bpred = "sge" }
-            str res = fresh_tmp()
-            emit("  %" + res + " = icmp " + bpred + " i32 %" + cr + ", 0")
-            e = "i1:%" + res
-            cont
-        }
         if (lt == "%Dec*" || rt == "%Dec*") {
             str da = cast_val(res_val(e), lt, "%Dec*")
             str db = cast_val(res_val(r), rt, "%Dec*")
@@ -1431,6 +1465,22 @@ str gen_cmp() {
             if (op == ">=") { dpred = "sge" }
             str res = fresh_tmp()
             emit("  %" + res + " = icmp " + dpred + " i32 %" + cr + ", 0")
+            e = "i1:%" + res
+            cont
+        }
+        if (lt == "%__Bi*" || rt == "%__Bi*") {
+            str da = cast_val(res_val(e), lt, "%__Bi*")
+            str db = cast_val(res_val(r), rt, "%__Bi*")
+            str cr = fresh_tmp()
+            emit("  %" + cr + " = call i32 @__bi_cmp(ptr " + da + ", ptr " + db + ")")
+            str bpred = "eq"
+            if (op == "!=") { bpred = "ne" }
+            if (op == "<") { bpred = "slt" }
+            if (op == ">") { bpred = "sgt" }
+            if (op == "<=") { bpred = "sle" }
+            if (op == ">=") { bpred = "sge" }
+            str res = fresh_tmp()
+            emit("  %" + res + " = icmp " + bpred + " i32 %" + cr + ", 0")
             e = "i1:%" + res
             cont
         }
@@ -1670,8 +1720,11 @@ str gen_expr() {
         if (accept("]") == 1 && (at("=") == 1 || at("+=") == 1 || at("-=") == 1 || at("*=") == 1 || at("/=") == 1 || at("%=") == 1 || at("&=") == 1 || at("|=") == 1 || at("^=") == 1 || at("<<=") == 1 || at(">>=") == 1)) {
             str op = pk_val(0)
             tk_pos++
-            str rhs = gen_expr()
             str vt = get_var_ty(vname)
+            i32 idx_decsv = g_dec_ctx
+            if (vt == "%Dec*" || get_elem_ty(vname) == "%Dec*") { g_dec_ctx = 1 }
+            str rhs = gen_expr()
+            g_dec_ctx = idx_decsv
             str vp = get_var_ptr_ref(vname)
             str ety = get_elem_ty(vname)
             if (vt == "i8*" && ety == "__rostr") {
@@ -1741,8 +1794,11 @@ str gen_expr() {
         str vname = pk_val(0) + "__" + pk_val(2)
         str op = pk_val(3)
         tk_pos += 4
-        str rhs = gen_expr()
         str vt = get_var_ty(vname)
+        i32 sf_decsv = g_dec_ctx
+        if (vt == "%Dec*") { g_dec_ctx = 1 }
+        str rhs = gen_expr()
+        g_dec_ctx = sf_decsv
         str vp = "@" + vname
         str rv = cast_val(res_val(rhs), res_ty(rhs), vt)
         if (op == "=") {
@@ -1822,7 +1878,10 @@ str gen_expr() {
                 return lr9
             }
         }
+        i32 fld_decsv = g_dec_ctx
+        if (vt == "%Dec*") { g_dec_ctx = 1 }
         str rhs = gen_expr()
+        g_dec_ctx = fld_decsv
         if (op == "=" && va_compat_ty(res_ty(rhs), vt, res_val(rhs)) == 0) { va_err("VA302", "assignment type mismatch for field " + fld_n) }
         str rv = cast_val(res_val(rhs), res_ty(rhs), vt)
         if (op == "=") {
@@ -1891,9 +1950,12 @@ str gen_expr() {
             str lr8 = gen_dyn_literal(get_var_ptr_ref(vname), get_elem_ty(vname))
             return lr8
         }
-        str rhs = gen_expr()
         str vt = get_var_ty(vname)
         str vp = get_var_ptr_ref(vname)
+        i32 asg_decsv = g_dec_ctx
+        if (vt == "%Dec*") { g_dec_ctx = 1 }
+        str rhs = gen_expr()
+        g_dec_ctx = asg_decsv
         if (is_in_list(const_names, vname) == 1) { va_err("VA326", "cannot assign to constant " + vname) }
         # VA325: повторное присваивание функции делегату — сверка сигнатуры
         # (как при объявлении; раньше — тихий SEGFAULT при вызове).

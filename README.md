@@ -19,7 +19,7 @@
 ./lang build hello.va -o hello && ./hello
 ./lang test                        # основной сьют (76 прогонов из 77 файлов,
                                    # t19_inc.lang — include-фрагмент)
-./lang test2                       # второй сьют (86 тестов, 85 из них —
+./lang test2                       # второй сьют (106 тестов, 105 из них —
                                    # сверка stdout с .expected)
 ./lang book docs/УЧЕБНИК.md       # проверить все блоки учебника
 ```
@@ -47,7 +47,7 @@ int main() {
 | `compiler/` | точка входа `langc.lang`, модули компилятора `00`–`09`, C++-мост `llvm_bridge.cpp` |
 | `runtime/` | LLVM IR рантаймов (`sd_`, `bi_`, `dec_`, `arena_`, `net_`) и прелюдия: полная `prelude.lang` + ленивые библиотеки `prelude/<lib>.lang` |
 | `docs/` | документация и учебник (ровно два `.md` + `.ipynb`) |
-| `tests/`, `tests2/` | два тестовых сьюта: 76 прогонов из 77 файлов (`t19_inc.lang` — include-фрагмент) + 86, из них 85 со сверкой stdout с `.expected` |
+| `tests/`, `tests2/` | два тестовых сьюта: 76 прогонов из 77 файлов (`t19_inc.lang` — include-фрагмент) + 106, из них 105 со сверкой stdout с `.expected` |
 | `bench20/` | бенчмарки против C++ / C# / Go (19 аспектов) |
 | `std/` | 29 модулей: 19 сгенерированных из прелюдии (`arr_i64`, `arr_i32`, `strarr`, `mat`, `graph`, `frac`, `icplx`, `polynomial`, `prob`, `stats`, `utf8`, `bytes`, `iset`, `geom`, `date`, `str`, `float`, `set`, `scalar`) + 10 рукописных (`collections`, `json`, `path`, `process`, `time`, `http`, `http_server`, `regex`, `fs`, `olymp`) |
 | `tools/` | генератор ноутбука, VSCode-расширение, плейграунд-сервер сайта (`playground_server.lang`: статика + исполнение блоков `/api/run`) |

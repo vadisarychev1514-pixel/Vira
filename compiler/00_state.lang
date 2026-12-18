@@ -297,6 +297,10 @@ global i32 if_suppr_also = 0
 
 global i32 cur_depth = 0
 
+# Ожидаемый целевой тип bdecimal (%Dec*): точные литералы и десятичная
+# арифметика в правой части bdecimal-объявления/присваивания/возврата.
+global i32 g_dec_ctx = 0
+
 global i32 try_depth = 0
 
 global i32 g_opt_lvl = 0

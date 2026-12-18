@@ -231,7 +231,10 @@ void gen_decl() {
             str data = fresh_tmp(); emit("  %" + data + " = load ptr, ptr %" + dp)
             i64 idx = 0
             while (at("]") == 0 && pk_kind(0) != 0) {
+                i32 dyn_decsv = g_dec_ctx
+                if (ety == "%Dec*") { g_dec_ctx = 1 }
                 str ev = gen_expr()
+                g_dec_ctx = dyn_decsv
                 str cv = cast_val(res_val(ev), res_ty(ev), ety)
                 str ep = fresh_tmp(); emit("  %" + ep + " = getelementptr inbounds " + ety + ", ptr %" + data + ", i64 " + str_from_i64(idx))
                 emit("  store " + ety + " " + cv + ", ptr %" + ep)
@@ -281,7 +284,10 @@ void gen_decl() {
             expect("[")
             i32 idx = 0
             while (at("]") == 0 && pk_kind(0) != 0) {
+                i32 fix_decsv = g_dec_ctx
+                if (ety == "%Dec*") { g_dec_ctx = 1 }
                 str ev = gen_expr()
+                g_dec_ctx = fix_decsv
                 str cv = cast_val(res_val(ev), res_ty(ev), ety)
                 str ep = fresh_tmp()
                 emit("  %" + ep + " = getelementptr inbounds " + lty + ", ptr %" + reg + ", i64 0, i64 " + str_from_i64(idx))
@@ -315,7 +321,10 @@ void gen_decl() {
         str reg = fresh_tmp()
         emit("  %" + reg + " = alloca " + lty)
         if (accept("=") == 1) {
+            i32 dcl_decsv = g_dec_ctx
+            g_dec_ctx = 1
             str ie = gen_expr()
+            g_dec_ctx = dcl_decsv
             str iv = cast_val(res_val(ie), res_ty(ie), "%Dec*")
             emit("  store " + lty + " " + iv + ", ptr %" + reg)
         } else {
@@ -989,7 +998,10 @@ void gen_stmt() {
             blk_term = 1
             return
         }
+        i32 ret_decsv = g_dec_ctx
+        if (cur_ret_ty == "%Dec*") { g_dec_ctx = 1 }
         str e = gen_expr()
+        g_dec_ctx = ret_decsv
         accept(";")
         if (cur_ret_ty == "void") { va_err("VA316", "return with expression in void function") }
         elif (va_compat_ty(res_ty(e), cur_ret_ty, res_val(e)) == 0) { va_err("VA303", "return type mismatch") }
@@ -1183,6 +1195,8 @@ void gen_stmt() {
                     emit("  call void @__print_f0(double " + pdv + ")")
                 } elif (parr_ety == "ptr" || parr_ety == "i8*") {
                     emit("  call i32 (ptr, ...) @printf(ptr @.fmt_raw_s, ptr %" + pev + ")")
+                } elif (parr_ety == "%Dec*") {
+                    emit("  call void @__dec_print(ptr %" + pev + ")")
                 } elif (parr_ety[len(parr_ety) - 1] == 42) {
                     str pai = fresh_tmp()
                     emit("  %" + pai + " = ptrtoint " + parr_ety + " %" + pev + " to i64")

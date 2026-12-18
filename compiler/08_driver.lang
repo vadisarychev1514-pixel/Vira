@@ -557,7 +557,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         if (len(cur_src_dir) == 0) { cdir0 = ".vira_cache" }
         i64 fh = -3750763034362895579
         fh = hash64_more(fh, src)
-        fh = hash64_more(fh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=60|")
+        fh = hash64_more(fh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=61|")
         fh = hash64_more(fh, read_rt("net_runtime.ll"))
         fh = hash64_more(fh, "|")
         fh = hash64_more(fh, read_rt("sd_runtime.ll"))
@@ -609,7 +609,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     # cv: бампить при изменениях header-шаблонов драйвера (epoll/net) и рантаймов
     i64 hh = -3750763034362895579
     hh = hash64_more(hh, prep_src)
-    hh = hash64_more(hh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=60|")
+    hh = hash64_more(hh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=61|")
     hh = hash64_more(hh, read_rt("net_runtime.ll"))
     hh = hash64_more(hh, "|")
     hh = hash64_more(hh, read_rt("sd_runtime.ll"))
@@ -871,7 +871,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         rt = rt + "  %p1 = getelementptr inbounds %__DynArr, ptr %h, i32 0, i32 1\n  store i64 0, ptr %p1\n"
         rt = rt + "  %p2 = getelementptr inbounds %__DynArr, ptr %h, i32 0, i32 2\n  store i64 %cap, ptr %p2\n"
         rt = rt + "  %p3 = getelementptr inbounds %__DynArr, ptr %h, i32 0, i32 3\n  store i64 %fl, ptr %p3\n  ret ptr %h\n}\n"
-        rt = rt + "define internal void @__dynarr_ensure(ptr %h, i64 %esz) alwaysinline {\n"
+        rt = rt + "define internal void @__dynarr_ensure(ptr %h, i64 %esz) noinline {\n"
         rt = rt + "  %p1 = getelementptr inbounds %__DynArr, ptr %h, i32 0, i32 1\n  %ln = load i64, ptr %p1\n"
         rt = rt + "  %p2 = getelementptr inbounds %__DynArr, ptr %h, i32 0, i32 2\n  %cp = load i64, ptr %p2\n"
         rt = rt + "  %full = icmp sge i64 %ln, %cp\n  br i1 %full, label %g, label %ok\ng:\n  call void @__dynarr_grow(ptr %h, i64 %esz)\n  br label %ok\nok:\n  ret void\n}\n"

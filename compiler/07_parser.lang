@@ -15,7 +15,10 @@ void emit_globals_init() {
         } elif (g_init_pos[gi] >= 0) {
             i32 sv = tk_pos
             tk_pos = g_init_pos[gi]
+            i32 gi_decsv = g_dec_ctx
+            if (g_tys[gi] == "%Dec*") { g_dec_ctx = 1 }
             str ge = gen_expr()
+            g_dec_ctx = gi_decsv
             tk_pos = sv
             str gv = cast_val(res_val(ge), res_ty(ge), g_tys[gi])
             emit("  store " + g_tys[gi] + " " + gv + ", ptr @" + g_names[gi])
