@@ -108,7 +108,7 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-2;pointer-events:none
 .read-progress{position:fixed;top:0;left:0;width:100%;height:2px;background:linear-gradient(90deg,rgba(120,120,135,.95),rgba(255,255,255,.8));transform-origin:0 0;transform:scaleX(0);z-index:200;pointer-events:none}
 @media (prefers-reduced-motion: reduce){body::before{animation:none}}
 /* ---- фон «Сотворение»: ASCII-руки (кодовая — цветная, обычная — монохром) ---- */
-.ascii-bg{position:fixed;inset:0;z-index:-1;display:grid;place-items:center;overflow:hidden;pointer-events:none;opacity:.13}
+.ascii-bg{position:fixed;inset:0;z-index:-1;display:grid;place-items:center;overflow:hidden;pointer-events:none;opacity:.11;-webkit-mask-image:radial-gradient(ellipse 72% 72% at 50% 48%,#000 35%,transparent 92%);mask-image:radial-gradient(ellipse 72% 72% at 50% 48%,#000 35%,transparent 92%)}
 .ascii-bg pre{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:min(.72vw,1.9vh);line-height:1.02;white-space:pre;color:#1d1d1f;font-weight:600;background:none;border:0;border-radius:0;padding:0;margin:0;overflow:visible;box-shadow:none}
 .ascii-bg .c-type{color:#0891b2}
 .ascii-bg .c-control{color:#9333ea}
@@ -118,7 +118,7 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-2;pointer-events:none
 .ascii-bg .c-ident{color:#2563eb}
 .ascii-bg .c-punct{color:#6b7280}
 @media (prefers-color-scheme: dark){
-.ascii-bg{opacity:.3}
+.ascii-bg{opacity:.20}
 .ascii-bg pre{color:#d9d9d9}
 .ascii-bg .c-type{color:#67e8f9}
 .ascii-bg .c-control{color:#c084fc}
@@ -208,8 +208,8 @@ footer{width:calc(100% - 20px);margin-bottom:14px}
 :root{--sheet:linear-gradient(165deg,rgba(255,255,255,.46),rgba(255,255,255,.24))}
 @media (prefers-color-scheme: dark){:root{--sheet:linear-gradient(165deg,rgba(34,34,42,.50),rgba(22,22,28,.34));--glass-soft:rgba(32,32,38,.40)}}
 main{background:var(--sheet);border:1px solid var(--glass-line);border-radius:28px;margin-top:26px;padding:52px 40px 44px;-webkit-backdrop-filter:blur(18px) saturate(155%);backdrop-filter:blur(18px) saturate(155%);box-shadow:inset 0 1px 0 var(--edge-hi),var(--shadow-glass)}
-@media (prefers-color-scheme: dark){.ascii-bg{opacity:.22}}
-@media (max-width:640px){main{padding:36px 20px 24px;border-radius:22px;margin-top:18px}}
+@media (prefers-color-scheme: dark){.ascii-bg{opacity:.20}}
+@media (max-width:640px){.ascii-bg{opacity:.07}.ascii-bg pre{font-size:1.1vw}main{padding:36px 20px 24px;border-radius:22px;margin-top:18px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}.cards a,pre,.code-run{-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-reduced-transparency: reduce){main{-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-reduced-transparency: reduce){:root{--sheet:rgba(255,255,255,.96)}}
 @media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark){:root{--sheet:rgba(22,22,27,.98)}}

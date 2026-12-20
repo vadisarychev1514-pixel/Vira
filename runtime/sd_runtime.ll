@@ -190,7 +190,7 @@ entry:
   %an = add nuw nsw i64 %slen, 1
   %arena = tail call noalias noundef ptr @malloc(i64 noundef %an)
   tail call void @llvm.memcpy.p0.p0.i64(ptr align 1 %arena, ptr nonnull align 1 %s, i64 %an, i1 false)
-  %arr0 = tail call noalias noundef ptr @malloc(i64 noundef 64)
+  %arr0 = tail call noalias noundef ptr @malloc(i64 noundef 128)
   %is1 = icmp eq i64 %seplen, 1
   br i1 %is1, label %chk1, label %fill
 chk1:
@@ -200,7 +200,7 @@ chk1:
 fill:
   %fs = phi i64 [ 0, %entry ], [ 0, %chk1 ], [ %fnext, %nosep ]
   %fi = phi i64 [ 0, %entry ], [ 0, %chk1 ], [ %fi1, %nosep ]
-  %cap = phi i64 [ 8, %entry ], [ 8, %chk1 ], [ %capn, %nosep ]
+  %cap = phi i64 [ 16, %entry ], [ 16, %chk1 ], [ %capn, %nosep ]
   %arr = phi ptr [ %arr0, %entry ], [ %arr0, %chk1 ], [ %arrn, %nosep ]
   %fsge = getelementptr i8, ptr %s, i64 %fs
   %fp = tail call ptr @strstr(ptr noundef nonnull %fsge, ptr noundef nonnull readonly %sep)
@@ -237,29 +237,27 @@ ftail:
   %h8 = getelementptr i8, ptr %hdr, i64 8
   store i64 %cnt, ptr %h8, align 8
   %h16 = getelementptr i8, ptr %hdr, i64 16
-  store i64 %cnt, ptr %h16, align 8
+  store i64 %cap, ptr %h16, align 8
   %h24 = getelementptr i8, ptr %hdr, i64 24
   store i64 1, ptr %h24, align 8
   ret ptr %hdr
 fill1:
-  %fs1 = phi i64 [ 0, %chk1 ], [ %fnext1, %nosep1 ]
-  %fi1p = phi i64 [ 0, %chk1 ], [ %fi1n, %nosep1 ]
-  %cap1 = phi i64 [ 8, %chk1 ], [ %capn1, %nosep1 ]
-  %arr1 = phi ptr [ %arr0, %chk1 ], [ %arrn1, %nosep1 ]
-  br label %scan
-scan:
-  %off = phi i64 [ 0, %fill1 ], [ %off1, %scanbody ]
-  %idx = add i64 %fs1, %off
-  %sp = getelementptr inbounds nuw i8, ptr %s, i64 %idx
-  %cb = load i8, ptr %sp, align 1
-  %eq = icmp eq i8 %cb, %ch
-  br i1 %eq, label %fsep1, label %scanbody
-scanbody:
-  %off1 = add i64 %off, 1
-  %rem = sub i64 %slen, %fs1
-  %has = icmp ult i64 %off1, %rem
-  br i1 %has, label %scan, label %ftail1
+  %chi = zext i8 %ch to i32
+  %basei = ptrtoint ptr %s to i64
+  br label %scan1
+scan1:
+  %fs1 = phi i64 [ 0, %fill1 ], [ %fnext1, %nosep1 ]
+  %fi1p = phi i64 [ 0, %fill1 ], [ %fi1n, %nosep1 ]
+  %cap1 = phi i64 [ 16, %fill1 ], [ %capn1, %nosep1 ]
+  %arr1 = phi ptr [ %arr0, %fill1 ], [ %arrn1, %nosep1 ]
+  %rem1 = sub i64 %slen, %fs1
+  %sp1 = getelementptr inbounds nuw i8, ptr %s, i64 %fs1
+  %fp1 = tail call ptr @memchr(ptr noundef %sp1, i32 noundef %chi, i64 noundef %rem1)
+  %fn1 = icmp eq ptr %fp1, null
+  br i1 %fn1, label %ftail1, label %fsep1
 fsep1:
+  %fdst1 = ptrtoint ptr %fp1 to i64
+  %idx = sub i64 %fdst1, %basei
   %fi1n = add nuw nsw i64 %fi1p, 1
   %full1 = icmp uge i64 %fi1n, %cap1
   br i1 %full1, label %grow1, label %nosep1
@@ -277,7 +275,7 @@ nosep1:
   %fz1 = getelementptr i8, ptr %arena, i64 %idx
   store i8 0, ptr %fz1, align 1
   %fnext1 = add i64 %idx, 1
-  br label %fill1
+  br label %scan1
 ftail1:
   %tfa1 = getelementptr i8, ptr %arena, i64 %fs1
   %fslot21 = getelementptr ptr, ptr %arr1, i64 %fi1p
@@ -287,7 +285,7 @@ ftail1:
   %h81 = getelementptr i8, ptr %hdr, i64 8
   store i64 %cnt1, ptr %h81, align 8
   %h161 = getelementptr i8, ptr %hdr, i64 16
-  store i64 %cnt1, ptr %h161, align 8
+  store i64 %cap1, ptr %h161, align 8
   %h241 = getelementptr i8, ptr %hdr, i64 24
   store i64 1, ptr %h241, align 8
   ret ptr %hdr
@@ -295,6 +293,16 @@ ftail1:
 
 
 define dso_local noalias noundef ptr @__str_split(ptr noundef %0, ptr noundef readonly %1) local_unnamed_addr {
+  %spl_slen = tail call i64 @strlen(ptr noundef nonnull dereferenceable(1) %1)
+  %spl_zero = icmp eq i64 %spl_slen, 0
+  br i1 %spl_zero, label %EMPTY_SEP, label %FAST
+
+FAST:
+  %fsn = tail call i64 @strlen(ptr noundef nonnull %0)
+  %fsr = tail call noalias noundef ptr @__str_split_fast(ptr noundef nonnull %0, ptr noundef nonnull readonly %1, i64 noundef %spl_slen, i64 noundef %fsn)
+  ret ptr %fsr
+
+EMPTY_SEP:
   %3 = tail call noalias dereferenceable_or_null(32) ptr @malloc(i64 noundef 32)
   %4 = tail call noalias dereferenceable_or_null(64) ptr @malloc(i64 noundef 64)
   store ptr %4, ptr %3, align 8
@@ -304,14 +312,7 @@ define dso_local noalias noundef ptr @__str_split(ptr noundef %0, ptr noundef re
   store i64 8, ptr %6, align 8
   %7 = getelementptr inbounds nuw i8, ptr %3, i64 24
   store i64 1, ptr %7, align 8
-  %8 = tail call i64 @strlen(ptr noundef nonnull dereferenceable(1) %1)
-  %9 = icmp eq i64 %8, 0
-  br i1 %9, label %13, label %FAST
-
-FAST:
-  %fsn = tail call i64 @strlen(ptr noundef nonnull %0)
-  %fsr = tail call noalias noundef ptr @__str_split_fast(ptr noundef nonnull %0, ptr noundef nonnull readonly %1, i64 noundef %8, i64 noundef %fsn)
-  ret ptr %fsr
+  br label %13
 
 10:                                               ; preds = %2
   %11 = tail call ptr @strstr(ptr noundef nonnull dereferenceable(1) %0, ptr noundef nonnull dereferenceable(1) %1)
@@ -416,7 +417,7 @@ FAST:
   %76 = add nuw nsw i64 %59, 1
   %77 = getelementptr inbounds nuw ptr, ptr %74, i64 %59
   store ptr %66, ptr %77, align 8
-  %78 = getelementptr inbounds nuw i8, ptr %60, i64 %8
+  %78 = getelementptr inbounds nuw i8, ptr %60, i64 %spl_slen
   %79 = tail call ptr @strstr(ptr noundef nonnull dereferenceable(1) %78, ptr noundef nonnull dereferenceable(1) %1)
   %80 = icmp eq ptr %79, null
   br i1 %80, label %37, label %56
@@ -447,53 +448,39 @@ empty:
 init:
   %seplen = tail call i64 @strlen(ptr noundef nonnull readonly %sep)
   %sepch = load i8, ptr %sep, align 1
-  %cap0 = shl i64 %n, 4
-  %capmin = add i64 %seplen, 32
-  %capgt = icmp ugt i64 %cap0, %capmin
-  %cap = select i1 %capgt, i64 %cap0, i64 %capmin
-  %buf0 = tail call noalias ptr @malloc(i64 noundef %cap)
-  br label %loop
-loop:
-  %i = phi i64 [ 0, %init ], [ %inext, %tail ]
-  %pos = phi i64 [ 0, %init ], [ %pos2, %tail ]
-  %buf = phi ptr [ %buf0, %init ], [ %buf2, %tail ]
-  %cp = phi i64 [ %cap, %init ], [ %cpf, %tail ]
-  %slot = getelementptr inbounds ptr, ptr %data, i64 %i
-  %ep = load ptr, ptr %slot, align 8
-  %inext = add i64 %i, 1
-  %islast = icmp eq i64 %inext, %n
+  %sep1flag = icmp eq i64 %seplen, 1
+  %nm1 = add nsw i64 %n, -1
+  %sepsum = mul i64 %nm1, %seplen
+  %total0 = add i64 %sepsum, 1
+  br label %sumloop
+sumloop:
+  %si = phi i64 [ 0, %init ], [ %si1, %sumloop ]
+  %sum = phi i64 [ %total0, %init ], [ %sum1, %sumloop ]
+  %sslot = getelementptr inbounds ptr, ptr %data, i64 %si
+  %sep_el = load ptr, ptr %sslot, align 8
+  %elen = tail call i64 @strlen(ptr noundef nonnull readonly %sep_el)
+  %sum1 = add i64 %sum, %elen
+  %si1 = add nuw nsw i64 %si, 1
+  %sdone = icmp eq i64 %si1, %n
+  br i1 %sdone, label %alloc, label %sumloop
+alloc:
+  %buf = tail call noalias ptr @malloc(i64 noundef %sum1)
   br label %copyloop
 copyloop:
-  %k = phi i64 [ 0, %loop ], [ %k1, %doload ]
-  %bufc = phi ptr [ %buf, %loop ], [ %buf2, %doload ]
-  %cpc = phi i64 [ %cp, %loop ], [ %cpf, %doload ]
-  %idx = add i64 %pos, %k
-  %full = icmp uge i64 %idx, %cpc
-  br i1 %full, label %growc, label %doload
-growc:
-  %cpd = shl i64 %cpc, 1
-  %needc = add i64 %idx, 1
-  %bigc = icmp ult i64 %cpd, %needc
-  %cpn = select i1 %bigc, i64 %needc, i64 %cpd
-  %bufn = tail call ptr @realloc(ptr noundef %bufc, i64 noundef %cpn)
-  br label %doload
-doload:
-  %buf2 = phi ptr [ %bufc, %copyloop ], [ %bufn, %growc ]
-  %cpf = phi i64 [ %cpc, %copyloop ], [ %cpn, %growc ]
-  %sp = getelementptr inbounds nuw i8, ptr %ep, i64 %k
-  %ch = load i8, ptr %sp, align 1
-  %dstp = getelementptr inbounds nuw i8, ptr %buf2, i64 %idx
-  store i8 %ch, ptr %dstp, align 1
-  %k1 = add i64 %k, 1
-  %iszero = icmp eq i8 %ch, 0
-  br i1 %iszero, label %aftercopy, label %copyloop
-aftercopy:
-  %need = add i64 %pos, %k
+  %i = phi i64 [ 0, %alloc ], [ %inext, %tail ]
+  %pos = phi i64 [ 0, %alloc ], [ %pos2, %tail ]
+  %slot = getelementptr inbounds ptr, ptr %data, i64 %i
+  %ep = load ptr, ptr %slot, align 8
+  %clen = tail call i64 @strlen(ptr noundef nonnull readonly %ep)
+  %dstp = getelementptr inbounds nuw i8, ptr %buf, i64 %pos
+  tail call void @llvm.memcpy.p0.p0.i64(ptr align 1 %dstp, ptr nonnull align 1 %ep, i64 %clen, i1 false)
+  %need = add i64 %pos, %clen
+  %inext = add nuw nsw i64 %i, 1
+  %islast = icmp eq i64 %inext, %n
   br i1 %islast, label %finish, label %sepcopy
 sepcopy:
-  %sdst = getelementptr inbounds nuw i8, ptr %buf2, i64 %need
-  %is1 = icmp eq i64 %seplen, 1
-  br i1 %is1, label %sep1, label %sepmem
+  %sdst = getelementptr inbounds nuw i8, ptr %buf, i64 %need
+  br i1 %sep1flag, label %sep1, label %sepmem
 sep1:
   store i8 %sepch, ptr %sdst, align 1
   %need1 = add i64 %need, 1
@@ -504,9 +491,11 @@ sepmem:
   br label %tail
 tail:
   %pos2 = phi i64 [ %need1, %sep1 ], [ %needsep, %sepmem ]
-  br label %loop
+  br label %copyloop
 finish:
-  ret ptr %buf2
+  %endp = getelementptr inbounds nuw i8, ptr %buf, i64 %need
+  store i8 0, ptr %endp, align 1
+  ret ptr %buf
 }
 
 

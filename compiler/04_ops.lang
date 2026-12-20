@@ -1057,9 +1057,7 @@ i32 fix_array_len(str t) {
 }
 
 void emit_rt_check_idx_fix(str idx64, i32 n) {
-    str ng = fresh_tmp(); emit("  %" + ng + " = icmp slt i64 " + idx64 + ", 0")
-    str ge = fresh_tmp(); emit("  %" + ge + " = icmp sge i64 " + idx64 + ", " + str_from_i64(n))
-    str bd = fresh_tmp(); emit("  %" + bd + " = or i1 %" + ng + ", %" + ge)
+    str bd = fresh_tmp(); emit("  %" + bd + " = icmp uge i64 " + idx64 + ", " + str_from_i64(n))
     emit_rt_raise_if("%" + bd, ".rt_name_idx")
 }
 
@@ -1067,18 +1065,14 @@ void emit_rt_check_idx_dyn(str hdr, str idx64) {
     emit_rt_check_nonnull(hdr)
     str lp = fresh_tmp(); emit("  %" + lp + " = getelementptr inbounds %__DynArr, ptr " + hdr + ", i32 0, i32 1")
     str ln = fresh_tmp(); emit("  %" + ln + " = load i64, ptr %" + lp)
-    str ng = fresh_tmp(); emit("  %" + ng + " = icmp slt i64 " + idx64 + ", 0")
-    str ge = fresh_tmp(); emit("  %" + ge + " = icmp sge i64 " + idx64 + ", %" + ln)
-    str bd = fresh_tmp(); emit("  %" + bd + " = or i1 %" + ng + ", %" + ge)
+    str bd = fresh_tmp(); emit("  %" + bd + " = icmp uge i64 " + idx64 + ", %" + ln)
     emit_rt_raise_if("%" + bd, ".rt_name_idx")
 }
 
 void emit_rt_check_idx_str(str sval, str idx64) {
     emit_rt_check_nonnull(sval)
     str ln = fresh_tmp(); emit("  %" + ln + " = call i64 @strlen(ptr " + sval + ")")
-    str ng = fresh_tmp(); emit("  %" + ng + " = icmp slt i64 " + idx64 + ", 0")
-    str gt = fresh_tmp(); emit("  %" + gt + " = icmp sgt i64 " + idx64 + ", %" + ln)
-    str bd = fresh_tmp(); emit("  %" + bd + " = or i1 %" + ng + ", %" + gt)
+    str bd = fresh_tmp(); emit("  %" + bd + " = icmp ugt i64 " + idx64 + ", %" + ln)
     emit_rt_raise_if("%" + bd, ".rt_name_idx")
 }
 
@@ -1279,7 +1273,6 @@ str gen_add() {
             if (int_bits(rt) > int_bits(lt)) { t = rt }
             if (in_checked == 0 && lt == "i32" && rt == "i32" && len(res_val(e)) > 0 && len(res_val(r)) > 0 && res_val(e)[0] != 37 && res_val(e)[0] != 64 && res_val(r)[0] != 37 && res_val(r)[0] != 64) { t = "i64" }
             if (in_checked == 0 && isu == 0 && t == "i32") { t = "i64" }
-            elif (in_checked == 0 && isu == 0 && t == "i64") { t = "i128" }
             str av = cast_val(res_val(e), lt, t)
             str bv = cast_val(res_val(r), rt, t)
             if (in_checked == 1 && (t == "i32" || t == "i64")) {

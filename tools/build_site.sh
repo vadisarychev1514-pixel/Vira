@@ -348,7 +348,7 @@ while IFS="$(printf '\t')" read -r stitle sfile; do
                         CHAP_KICKERS+=("Учебник · Часть $roman")
                         CHAPTERS_COUNT=$((CHAPTERS_COUNT+1))
                         lab="${ctitle#*. }"
-                        TOC="${TOC}<li><a href=\"book/${slug}.html\"><span class=\"num\">Глава $(printf '%02d' "$num")</span><span class=\"tt\">${lab}</span></a></li>"
+                        TOC="${TOC}<li><a href=\"book/${slug}.html\"><span class=\"num\">Глава $(printf '%02d' "$num")</span> <span class=\"tt\">${lab}</span></a></li>"
                         ;;
                 esac
             done < "$TMP/partbody/p$PARTS_COUNT/titles.tsv"

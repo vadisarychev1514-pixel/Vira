@@ -1487,11 +1487,16 @@ define dso_local noalias noundef ptr @__bi_tostr(ptr noundef readonly %0) local_
   %12 = shl i64 %3, 2
   call void @llvm.memcpy.p0.p0.i64(ptr align 4 %9, ptr align 4 %11, i64 %12, i1 false)
   %13 = load i32, ptr %0, align 8
-  %14 = call noalias dereferenceable_or_null(4096) ptr @malloc(i64 noundef 4096) #18
+  %cap_est = mul i64 %3, 10
+  %cap_pad = add i64 %cap_est, 16
+  %cap_lt = icmp ult i64 %cap_pad, 4096
+  %buf_cap = select i1 %cap_lt, i64 4096, i64 %cap_pad
+  %buf_last = add nsw i64 %buf_cap, -1
+  %14 = call noalias ptr @malloc(i64 noundef %buf_cap) #18
   br label %15
 
 15:                                               ; preds = %38, %8
-  %16 = phi i64 [ %39, %38 ], [ 4095, %8 ]
+  %16 = phi i64 [ %39, %38 ], [ %buf_last, %8 ]
   %17 = phi i8 [ %28, %38 ], [ 0, %8 ]
   %18 = phi i64 [ %30, %38 ], [ %3, %8 ]
   %19 = getelementptr inbounds i8, ptr %14, i64 %16
@@ -1569,7 +1574,8 @@ define dso_local noalias noundef ptr @__bi_tostr(ptr noundef readonly %0) local_
 65:                                               ; preds = %58, %61
   %66 = phi i64 [ %60, %58 ], [ %63, %61 ]
   %67 = phi i32 [ %56, %58 ], [ %62, %61 ]
-  %68 = sub nsw i32 4096, %67
+  %cap_i32 = trunc i64 %buf_cap to i32
+  %68 = sub nsw i32 %cap_i32, %67
   %69 = sext i32 %68 to i64
   %70 = call noalias ptr @malloc(i64 noundef %69) #18
   %71 = getelementptr inbounds i8, ptr %14, i64 %66
