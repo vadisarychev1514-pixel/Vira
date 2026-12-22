@@ -5,6 +5,14 @@ lang_new
 lang19_static
 ct
 examples/hello
+# Бинарники примеров рядом с исходниками (./lang run/build)
+examples/01_fib
+examples/02_collections
+examples/03_strings
+examples/04_cli_tool
+examples/05_http_service
+examples/06_text_stats
+examples/07_olymp_dijkstra
 bin/
 build/
 *.o
