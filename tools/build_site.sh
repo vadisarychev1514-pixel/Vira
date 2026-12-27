@@ -429,6 +429,8 @@ fi
 HOME_BODY="$TMP/home.html"
 {
     printf '%s\n' '<p class="lede">Быстрый компилируемый язык системного и прикладного уровня: 100&nbsp;% self-hosted компилятор (<code>langc.lang</code>), бэкенд LLVM&nbsp;19&nbsp;+&nbsp;LLD, честные измерения.</p>'
+    printf '%s\n' '<div class="filter-bar"><label class="sr-only" for="card-filter">Поиск по разделам</label><input id="card-filter" class="filter-input" type="search" name="filter" placeholder="Поиск глав, тем и разделов…" autocomplete="off" spellcheck="false"></div>'
+    printf '%s\n' '<p id="filter-empty" class="filter-empty" role="status" aria-live="polite">Ничего не найдено. Попробуйте другой запрос или нажмите Esc.</p>'
     [ -n "$FRONT_FRAG" ] && cat "$FRONT_FRAG"
     printf '%s\n' "$TOC"
     if [ ${#OLYMP_SLUGS[@]} -gt 0 ]; then
@@ -492,8 +494,7 @@ done
 # ---------- сборка страниц ----------
 OLYMP_NAV=''
 [ ${#OLYMP_SLUGS[@]} -gt 0 ] && OLYMP_NAV="<a href=\"${OLYMP_SLUGS[0]}\">Олимпиадник</a>"
-# Фон «Сотворение»: ASCII-рука из кода Vira — статический фрагмент, вшивается в шапку один раз.
-subph "$SITE_TEMPLATES/header.tmpl" '__ASCII__' "$SITE_TEMPLATES/ascii_art.html" "$TMP/header_ascii.html"
+cp "$SITE_TEMPLATES/header.tmpl" "$TMP/header_ascii.html"
 
 total=${#E_SLUGS[@]}
 i=0
@@ -530,7 +531,13 @@ while [ $i -lt $total ]; do
     printf '%s' "$bodyclass" > "$TMP/bodyclass.txt"
     printf '%s' "$OLYMP_NAV" > "$TMP/olympnav.txt"
     subph "$SITE_TEMPLATES/head.tmpl" '__TITLE__' "$TMP/title.txt" "$TMP/head1.html"
-    subph "$TMP/head1.html" '__CSS__' "$SITE_TEMPLATES/style.css" "$TMP/head2.html"
+    depth=0
+    case "$slug" in */*) depth=1 ;; esac
+    fontpref=''
+    [ "$depth" -eq 1 ] && fontpref='../'
+    printf '%s' "$fontpref" > "$TMP/fontpref.txt"
+    subph "$TMP/head1.html" '__CSS__' "$SITE_TEMPLATES/style.css" "$TMP/head2_raw.html"
+    subph "$TMP/head2_raw.html" '__FONTPREF__' "$TMP/fontpref.txt" "$TMP/head2.html"
     subph "$TMP/header_ascii.html" '__BODYCLASS__' "$TMP/bodyclass.txt" "$TMP/hdr1.html"
     subph "$TMP/hdr1.html" '__OLYMP_NAV__' "$TMP/olympnav.txt" "$TMP/hdr2.html"
     subph "$SITE_TEMPLATES/footer.tmpl" '__RUNJS__' "$SITE_TEMPLATES/site.js" "$TMP/foot.html"
@@ -541,7 +548,7 @@ while [ $i -lt $total ]; do
         cat "$TMP/head2.html"
         cat "$TMP/hdr2.html"
         [ $is_home -eq 1 ] && cat "$SITE_TEMPLATES/stats.html"
-        printf '<main>\n'
+        printf '<main id="main">\n'
         if [ $is_home -eq 0 ]; then
             case "$slug" in
                 book/*|olymp/*)
@@ -567,6 +574,12 @@ while [ $i -lt $total ]; do
     mv "$TMP/page_rel.html" "$dest"
     i=$((i+1))
 done
+
+# шрифты сайта
+if [ -d "$SITE_TEMPLATES/fonts" ]; then
+    mkdir -p "$OUT/fonts"
+    cp -r "$SITE_TEMPLATES/fonts/." "$OUT/fonts/"
+fi
 
 # не-md ассеты вики
 if [ -d "$WIKI_DIR" ]; then
