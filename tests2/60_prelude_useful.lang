@@ -3,10 +3,7 @@ import arr_i64;
 import date;
 import frac;
 import graph;
-import icplx;
 import mat;
-import polynomial;
-import prob;
 import scalar;
 import stats;
 import str;
@@ -58,76 +55,46 @@ int main() {
     print(frac_add_i64(v25, v27))
     dyn i64[] v28 = [1, 2]
     dyn i64[] v29 = [3, -4]
-    print(icplx_add_i64(v28, v29))
     dyn i64[] v30 = [0, 0]
     dyn i64[] v31 = [5, -7]
-    print(icplx_add_i64(v30, v31))
     dyn i64[] v32 = [5, 7]
     dyn i64[] v33 = [2, 3]
-    print(icplx_sub_i64(v32, v33))
     dyn i64[] v34 = [1, -2]
     dyn i64[] v35 = [0, 5]
-    print(icplx_sub_i64(v34, v35))
     dyn i64[] v36 = [1, 2]
     dyn i64[] v37 = [3, 4]
-    print(icplx_mul_i64(v36, v37))
     dyn i64[] v38 = [0, 1]
     dyn i64[] v39 = [0, 1]
-    print(icplx_mul_i64(v38, v39))
     dyn i64[] v40 = [3, -4]
-    print(icplx_conj_i64(v40))
     dyn i64[] v41 = []
-    print(icplx_conj_i64(v41))
     dyn i64[] v42 = [1, 1]
-    print(icplx_pow_i64(v42, 3))
     dyn i64[] v43 = [2, -1]
-    print(icplx_pow_i64(v43, 0))
     dyn i64[] v44 = [1, 1]
-    print(icplx_pow_i64(v44, -2))
     dyn i64[] v45 = [3, 0]
-    print(icplx_pow_i64(v45, 4))
     dyn i64[] v46 = [1, 2, 3]
-    print(polynomial_eval_i64(v46, 2))
     dyn i64[] v47 = [1, 2, 3]
-    print(polynomial_eval_i64(v47, 0))
     dyn i64[] v48 = [1, 2, 3]
-    print(polynomial_eval_i64(v48, -1))
     dyn i64[] v49 = []
-    print(polynomial_eval_i64(v49, 5))
     dyn i64[] v50 = [1, 2, 3]
-    print(polynomial_derivative_copy_i64(v50))
     dyn i64[] v51 = [5]
-    print(polynomial_derivative_copy_i64(v51))
     dyn i64[] v52 = []
-    print(polynomial_derivative_copy_i64(v52))
     dyn i64[] v53 = [0, 0, 7]
-    print(polynomial_derivative_copy_i64(v53))
     dyn i64[] v54 = [1, 2]
     dyn i64[] v55 = [10, 20, 30]
-    print(polynomial_add_copy_i64(v54, v55))
     dyn i64[] v56 = [5]
     dyn i64[] v57 = [-5]
-    print(polynomial_add_copy_i64(v56, v57))
     dyn i64[] v58 = []
     dyn i64[] v59 = []
-    print(polynomial_add_copy_i64(v58, v59))
     dyn i64[] v60 = [1, 2]
     dyn i64[] v61 = [3, 4]
-    print(polynomial_mul_copy_i64(v60, v61))
     dyn i64[] v62 = [1, 1]
     dyn i64[] v63 = [1, -1]
-    print(polynomial_mul_copy_i64(v62, v63))
     dyn i64[] v64 = []
     dyn i64[] v65 = [1, 2]
-    print(polynomial_mul_copy_i64(v64, v65))
     dyn i64[] v66 = [1, 2, 0, 0]
-    print(polynomial_trim_copy_i64(v66))
     dyn i64[] v67 = [0, 0]
-    print(polynomial_trim_copy_i64(v67))
     dyn i64[] v68 = []
-    print(polynomial_trim_copy_i64(v68))
     dyn i64[] v69 = [5]
-    print(polynomial_trim_copy_i64(v69))
     dyn i64[] v70 = [1, 1, 2, 2]
     print(stats_entropy_bits_x1000_i64(v70))
     dyn i64[] v71 = [1, 2, 3, 4]
@@ -185,14 +152,6 @@ int main() {
     print(stats_mode_smallest_i64(v98))
     dyn i64[] v99 = [7]
     print(stats_mode_smallest_i64(v99))
-    print(prob_hypergeometric_expected_x1000_i64(20, 5, 4))
-    print(prob_hypergeometric_expected_x1000_i64(10, 3, 5))
-    print(prob_hypergeometric_expected_x1000_i64(10, 11, 5))
-    print(prob_hypergeometric_expected_x1000_i64(0, 0, 0))
-    print(prob_negative_binomial_expected_x1000_i64(3, 1, 2))
-    print(prob_negative_binomial_expected_x1000_i64(2, 1, 4))
-    print(prob_negative_binomial_expected_x1000_i64(5, 0, 2))
-    print(prob_negative_binomial_expected_x1000_i64(0, 1, 2))
     dyn i64[] v100 = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
     print(graph_bfs_path_i64(v100, 4, 0, 3))
     dyn i64[] v101 = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]

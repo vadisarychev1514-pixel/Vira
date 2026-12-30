@@ -447,7 +447,7 @@ HOME_BODY="$TMP/home.html"
     fi
     if [ ${#WIKI_SLUGS[@]} -gt 0 ]; then
         printf '%s\n' '<h2 id="wiki">Справочник вики</h2>'
-        printf '%s\n' '<p class="lede">Компактная карта языка: главы-справочники, коды ошибок VA и справочник прелюдии (957 функций).</p>'
+        printf '%s\n' '<p class="lede">Компактная карта языка: главы-справочники, коды ошибок VA и справочник прелюдии (878 функций).</p>'
         cards='<ul class="cards">'
         i=0
         while [ $i -lt ${#WIKI_SLUGS[@]} ]; do

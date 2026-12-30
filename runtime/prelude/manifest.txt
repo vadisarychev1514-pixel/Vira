@@ -1,12 +1,8 @@
 arr_i64.lang
-arr_i32.lang
 strarr.lang
 mat.lang
 graph.lang
 frac.lang
-icplx.lang
-polynomial.lang
-prob.lang
 stats.lang
 utf8.lang
 bytes.lang
@@ -15,5 +11,4 @@ geom.lang
 date.lang
 str.lang
 float.lang
-set.lang
 scalar.lang

@@ -2,22 +2,15 @@
 
 Сгенерировано по актуальным файлам `runtime/prelude/*.lang` и `std/*.va` (после чистки модулей).
 
-- **Канонических модулей:** 31 (+ составной `math` = `scalar` + `float`, зеркала `floatlib` → `float`, `strlib` → `str`)
-- **Всего объявлений (с учётом пересечений):** 1140
-- **Уникальных имён команд:** 1139 (пересечений между модулями: 1)
+- **Канонических модулей:** 26 (+ составной `math` = `scalar` + `float`, зеркала `floatlib` → `float`, `strlib` → `str`)
+- **Всего объявлений (с учётом пересечений):** 1061
+- **Уникальных имён команд:** 1060 (пересечений между модулями: 1)
 - Краткий обзор модулей: [MODULES.md](MODULES.md)
 
 > **Примечание о типах:** в Vira `dyn i32[]`, `dyn i64[]`, `dyn str[]` — это тип **динамического массива** (а не боксинг каждого элемента в `dyn`).
 
-### Пересечения имён между модулями
-
-| Имя | Модули |
-|---|---|
-| `get` | `http`, `json` |
-
 ## Оглавление
 
-- [arr_i32](#arr_i32) — 45 (`import arr_i32`)
 - [arr_i64](#arr_i64) — 75 (`import arr_i64`)
 - [bytes](#bytes) — 22 (`import bytes`)
 - [date](#date) — 31 (`import date`)
@@ -25,13 +18,9 @@
 - [frac](#frac) — 6 (`import frac`)
 - [geom](#geom) — 53 (`import geom`)
 - [graph](#graph) — 75 (`import graph`)
-- [icplx](#icplx) — 5 (`import icplx`)
 - [iset](#iset) — 29 (`import iset`)
 - [mat](#mat) — 57 (`import mat`)
-- [polynomial](#polynomial) — 5 (`import polynomial`)
-- [prob](#prob) — 13 (`import prob`)
 - [scalar](#scalar) — 168 (`import scalar`)
-- [set](#set) — 11 (`import set`)
 - [stats](#stats) — 22 (`import stats`)
 - [str](#str) — 270 (`import str`)
 - [strarr](#strarr) — 36 (`import strarr`)
@@ -48,58 +37,6 @@
 - [regex](#regex) — 15 (`import "std/regex.va"`)
 - [time](#time) — 3 (`import "std/time.va"`)
 - [worm_vira](#worm_vira) — 40 (`import "std/worm_vira.va"`)
-
-## arr_i32
-
-Подключение: `import arr_i32` · Функций/объявлений: **45**
-
-| Имя | Сигнатура |
-|---|---|
-| `i32arr_sum` | `i32 i32arr_sum(dyn i32[] a)` |
-| `i32arr_min` | `i32 i32arr_min(dyn i32[] a)` |
-| `i32arr_max` | `i32 i32arr_max(dyn i32[] a)` |
-| `i32arr_avg_floor` | `i32 i32arr_avg_floor(dyn i32[] a)` |
-| `i32arr_count` | `i32 i32arr_count(dyn i32[] a, i32 v)` |
-| `i32arr_index_of` | `i32 i32arr_index_of(dyn i32[] a, i32 v)` |
-| `i32arr_contains` | `i32 i32arr_contains(dyn i32[] a, i32 v)` |
-| `i32arr_prefix_sums` | `dyn i32[] i32arr_prefix_sums(dyn i32[] a)` |
-| `i32arr_deltas` | `dyn i32[] i32arr_deltas(dyn i32[] a)` |
-| `i32arr_is_sorted` | `i32 i32arr_is_sorted(dyn i32[] a)` |
-| `i32arr_reversed` | `dyn i32[] i32arr_reversed(dyn i32[] a)` |
-| `i32arr_sorted_copy` | `dyn i32[] i32arr_sorted_copy(dyn i32[] a)` |
-| `i32arr_sort_desc` | `dyn i32[] i32arr_sort_desc(dyn i32[] a)` |
-| `i32arr_dedupe` | `dyn i32[] i32arr_dedupe(dyn i32[] a)` |
-| `i32arr_median` | `i32 i32arr_median(dyn i32[] a)` |
-| `i32arr_mode` | `i32 i32arr_mode(dyn i32[] a)` |
-| `i32arr_dot` | `i32 i32arr_dot(dyn i32[] a, dyn i32[] b)` |
-| `i32arr_rotate_left` | `dyn i32[] i32arr_rotate_left(dyn i32[] a, i64 k)` |
-| `i32arr_kth_smallest` | `i32 i32arr_kth_smallest(dyn i32[] a, i64 k)` |
-| `i32arr_kth_largest` | `i32 i32arr_kth_largest(dyn i32[] a, i64 k)` |
-| `i32arr_sum_sq` | `i32 i32arr_sum_sq(dyn i32[] a)` |
-| `i32arr_prod` | `i32 i32arr_prod(dyn i32[] a)` |
-| `i32arr_has_duplicate` | `i32 i32arr_has_duplicate(dyn i32[] a)` |
-| `i32arr_max_subarray_sum` | `i32 i32arr_max_subarray_sum(dyn i32[] a)` |
-| `i32arr_two_sum_index` | `dyn i64[] i32arr_two_sum_index(dyn i32[] a, i32 target)` |
-| `i32arr_majority_element` | `i32 i32arr_majority_element(dyn i32[] a)` |
-| `i32arr_count_distinct` | `i64 i32arr_count_distinct(dyn i32[] a)` |
-| `i32arr_range_sum` | `i32 i32arr_range_sum(dyn i32[] a, i64 lo, i64 hi)` |
-| `i32arr_subarray_copy` | `dyn i32[] i32arr_subarray_copy(dyn i32[] a, i64 lo, i64 hi)` |
-| `i32arr_insert_at` | `dyn i32[] i32arr_insert_at(dyn i32[] a, i64 idx, i32 v)` |
-| `i32arr_remove_at` | `dyn i32[] i32arr_remove_at(dyn i32[] a, i64 idx)` |
-| `i32arr_replace_all` | `dyn i32[] i32arr_replace_all(dyn i32[] a, i32 old_v, i32 new_v)` |
-| `i32arr_lis_length` | `i64 i32arr_lis_length(dyn i32[] a)` |
-| `i32arr_count_inversions` | `i64 i32arr_count_inversions(dyn i32[] a)` |
-| `i32arr_is_sorted_desc` | `i32 i32arr_is_sorted_desc(dyn i32[] a)` |
-| `i32arr_merge_sorted_copy` | `dyn i32[] i32arr_merge_sorted_copy(dyn i32[] a, dyn i32[] b)` |
-| `i32arr_smallest_missing_positive` | `i32 i32arr_smallest_missing_positive(dyn i32[] a)` |
-| `i32arr_last_index_of` | `i64 i32arr_last_index_of(dyn i32[] a, i32 v)` |
-| `i32arr_take` | `dyn i32[] i32arr_take(dyn i32[] a, i64 n)` |
-| `i32arr_drop` | `dyn i32[] i32arr_drop(dyn i32[] a, i64 n)` |
-| `i32arr_concat_array_copy` | `dyn i32[] i32arr_concat_array_copy(dyn i32[] a, dyn i32[] b)` |
-| `i32arr_lower_bound_sorted` | `i64 i32arr_lower_bound_sorted(dyn i32[] a, i32 v)` |
-| `i32arr_upper_bound_sorted` | `i64 i32arr_upper_bound_sorted(dyn i32[] a, i32 v)` |
-| `i32arr_binary_search_sorted` | `i64 i32arr_binary_search_sorted(dyn i32[] a, i32 v)` |
-| `i32arr_sort_unique_copy` | `dyn i32[] i32arr_sort_unique_copy(dyn i32[] a)` |
 
 ## arr_i64
 
@@ -440,18 +377,6 @@
 | `graph_is_complete_undirected_i64` | `i64 graph_is_complete_undirected_i64(dyn i64[] adj, i64 n)` |
 | `graph_edges_flat_i64` | `dyn i64[] graph_edges_flat_i64(dyn i64[] adj, i64 n)` |
 
-## icplx
-
-Подключение: `import icplx` · Функций/объявлений: **5**
-
-| Имя | Сигнатура |
-|---|---|
-| `icplx_add_i64` | `dyn i64[] icplx_add_i64(dyn i64[] a, dyn i64[] b)` |
-| `icplx_sub_i64` | `dyn i64[] icplx_sub_i64(dyn i64[] a, dyn i64[] b)` |
-| `icplx_mul_i64` | `dyn i64[] icplx_mul_i64(dyn i64[] a, dyn i64[] b)` |
-| `icplx_conj_i64` | `dyn i64[] icplx_conj_i64(dyn i64[] a)` |
-| `icplx_pow_i64` | `dyn i64[] icplx_pow_i64(dyn i64[] a, i64 k)` |
-
 ## iset
 
 Подключение: `import iset` · Функций/объявлений: **29**
@@ -551,38 +476,6 @@
 | `mat_is_orthogonal_i64` | `i64 mat_is_orthogonal_i64(dyn i64[] a, i64 n)` |
 | `mat_is_permutation_matrix_i64` | `i64 mat_is_permutation_matrix_i64(dyn i64[] a, i64 n)` |
 | `mat_sum_abs_i64` | `i64 mat_sum_abs_i64(dyn i64[] a, i64 r, i64 c)` |
-
-## polynomial
-
-Подключение: `import polynomial` · Функций/объявлений: **5**
-
-| Имя | Сигнатура |
-|---|---|
-| `polynomial_eval_i64` | `i64 polynomial_eval_i64(dyn i64[] c, i64 x)` |
-| `polynomial_derivative_copy_i64` | `dyn i64[] polynomial_derivative_copy_i64(dyn i64[] c)` |
-| `polynomial_add_copy_i64` | `dyn i64[] polynomial_add_copy_i64(dyn i64[] a, dyn i64[] b)` |
-| `polynomial_mul_copy_i64` | `dyn i64[] polynomial_mul_copy_i64(dyn i64[] a, dyn i64[] b)` |
-| `polynomial_trim_copy_i64` | `dyn i64[] polynomial_trim_copy_i64(dyn i64[] c)` |
-
-## prob
-
-Подключение: `import prob` · Функций/объявлений: **13**
-
-| Имя | Сигнатура |
-|---|---|
-| `prob_mul_overflows_i64` | `i32 prob_mul_overflows_i64(i64 a, i64 b)` |
-| `prob_pow_overflows_i64` | `i32 prob_pow_overflows_i64(i64 base, i64 n)` |
-| `prob_binomial_pmf_x1000000_i64` | `i64 prob_binomial_pmf_x1000000_i64(i64 n, i64 k, i64 pn, i64 pd)` |
-| `prob_binomial_cdf_le_x1000000_i64` | `i64 prob_binomial_cdf_le_x1000000_i64(i64 n, i64 k, i64 pn, i64 pd)` |
-| `prob_at_least_one_success_x1000000_i64` | `i64 prob_at_least_one_success_x1000000_i64(i64 n, i64 pn, i64 pd)` |
-| `prob_binomial_expected_x1000_i64` | `i64 prob_binomial_expected_x1000_i64(i64 n, i64 pn, i64 pd)` |
-| `prob_binomial_variance_x1000000_i64` | `i64 prob_binomial_variance_x1000000_i64(i64 n, i64 pn, i64 pd)` |
-| `prob_fraction_to_percent_x100_i64` | `i64 prob_fraction_to_percent_x100_i64(i64 num, i64 den)` |
-| `prob_and_independent_x1000000_i64` | `i64 prob_and_independent_x1000000_i64(i64 pn1, i64 pd1, i64 pn2, i64 pd2)` |
-| `prob_or_independent_x1000000_i64` | `i64 prob_or_independent_x1000000_i64(i64 pn1, i64 pd1, i64 pn2, i64 pd2)` |
-| `prob_conditional_x1000000_i64` | `i64 prob_conditional_x1000000_i64(i64 an, i64 ad, i64 bn, i64 bd)` |
-| `prob_hypergeometric_expected_x1000_i64` | `i64 prob_hypergeometric_expected_x1000_i64(i64 N, i64 K, i64 n)` |
-| `prob_negative_binomial_expected_x1000_i64` | `i64 prob_negative_binomial_expected_x1000_i64(i64 r, i64 pn, i64 pd)` |
 
 ## scalar
 
@@ -758,24 +651,6 @@
 | `is_weekend_ymd` | `i32 is_weekend_ymd(i64 y, i64 m, i64 d)` |
 | `sub_days_ymd` | `dyn i64[] sub_days_ymd(i64 y, i64 m, i64 d, i64 n)` |
 | `month_name_str` | `str month_name_str(i64 m)` |
-
-## set
-
-Подключение: `import set` · Функций/объявлений: **11**
-
-| Имя | Сигнатура |
-|---|---|
-| `set_bit_i64` | `i64 set_bit_i64(i64 x, i64 b)` |
-| `set_from_i64` | `dyn i64[] set_from_i64(dyn i64[] a)` |
-| `set_contains_i64` | `i32 set_contains_i64(dyn i64[] s, i64 v)` |
-| `set_union_i64` | `dyn i64[] set_union_i64(dyn i64[] a, dyn i64[] b)` |
-| `set_intersect_i64` | `dyn i64[] set_intersect_i64(dyn i64[] a, dyn i64[] b)` |
-| `set_diff_i64` | `dyn i64[] set_diff_i64(dyn i64[] a, dyn i64[] b)` |
-| `set_symdiff_i64` | `dyn i64[] set_symdiff_i64(dyn i64[] a, dyn i64[] b)` |
-| `set_insert_i64` | `dyn i64[] set_insert_i64(dyn i64[] s, i64 v)` |
-| `set_remove_i64` | `dyn i64[] set_remove_i64(dyn i64[] s, i64 v)` |
-| `set_equals_i64` | `i32 set_equals_i64(dyn i64[] a, dyn i64[] b)` |
-| `set_subset_i64` | `i32 set_subset_i64(dyn i64[] a, dyn i64[] b)` |
 
 ## stats
 

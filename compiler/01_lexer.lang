@@ -139,14 +139,10 @@ str pp_apply_alias(str ln, dyn str[] an, dyn str[] ar) {
 i32 pp_is_prelude_lib(str m) {
     if (m == "math") { return 1 }
     if (m == "arr_i64") { return 1 }
-    if (m == "arr_i32") { return 1 }
     if (m == "strarr") { return 1 }
     if (m == "mat") { return 1 }
     if (m == "graph") { return 1 }
     if (m == "frac") { return 1 }
-    if (m == "icplx") { return 1 }
-    if (m == "polynomial") { return 1 }
-    if (m == "prob") { return 1 }
     if (m == "stats") { return 1 }
     if (m == "utf8") { return 1 }
     if (m == "bytes") { return 1 }
@@ -155,7 +151,6 @@ i32 pp_is_prelude_lib(str m) {
     if (m == "date") { return 1 }
     if (m == "str") { return 1 }
     if (m == "float") { return 1 }
-    if (m == "set") { return 1 }
     if (m == "scalar") { return 1 }
     return 0
 }

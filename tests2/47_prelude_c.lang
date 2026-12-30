@@ -1,4 +1,3 @@
-import arr_i32;
 import arr_i64;
 import strarr;
 int main() {

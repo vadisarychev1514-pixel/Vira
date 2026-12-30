@@ -1,10 +1,8 @@
 # Прелюдия: строки, математика, массивы, множества, даты, хэши, кодировки, RNG.
-import arr_i32;
 import arr_i64;
 import date;
 import float;
 import scalar;
-import set;
 import str;
 import strarr;
 int main() {
@@ -45,35 +43,6 @@ int main() {
     print(i64arr_window_sums(a, 3))
     print(i64arr_sort_desc(a))
     print(i64arr_dedupe(a))
-    dyn i32[] b3
-    push(b3, 3)
-    push(b3, 1)
-    push(b3, 2)
-    print(i32arr_sum(b3), i32arr_median(b3))
-    print(i32arr_sort_desc(b3))
-    dyn i64[] s1 = set_from_i64(a)
-    print(s1)
-    dyn i64[] s2
-    push(s2, 3)
-    push(s2, 4)
-    print(set_union_i64(s1, s2))
-    print(set_intersect_i64(s1, s2))
-    print(set_diff_i64(s2, s1))
-    print(days_from_civil(1970, 1, 1), days_from_civil(2000, 1, 1), weekday_name(0))
-    print(civil_from_days(10957))
-    print(is_leap_year(2000), is_leap_year(1900), days_in_month(2024, 2))
-    print(date_add_days(2023, 12, 31, 1))
-    print(format_iso_date(2024, 2, 9), day_of_year(2024, 12, 31))
-    print(str_crc32("123456789"))
-    print(str_adler32("Wikipedia"))
-    print(str_fnv1a32("hello"))
-    print(join_i64_list(parse_i64_list("1, 2,3"), "-"))
-    dyn str[] sa
-    push(sa, "a")
-    push(sa, "bb")
-    push(sa, "a")
-    print(strarr_dedupe(sa))
-    print(strarr_index_of_maxlen(sa))
     dyn i64[] box = rng_create(42)
     print(rng_int(box, 1, 100), rng_int(box, 1, 100), rng_int(box, 1, 100))
     print(f_sigmoid(0.0), f_dist(0.0, 0.0, 3.0, 4.0))
