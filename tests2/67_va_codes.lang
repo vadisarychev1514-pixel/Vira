@@ -29,7 +29,7 @@ str va_case(str tag, str src) {
 }
 
 int main() {
-    print(va_case("undef", "int main() {\n    i32 x = 1\n    y = 2\n    return 0\n}\n"))
+    print(va_case("undef", "int main() {\n    i32 x = 1\n    y + 1\n    return 0\n}\n"))
     print(va_case("syntax", "int main() {\n    i32 x = 1\n"))
     print(va_case("abs", "abstract class A { }\nint main() {\n    A a = A()\n    return 0\n}\n"))
     print(va_case("slow", "import slow\nint main() { return 0 }\n"))

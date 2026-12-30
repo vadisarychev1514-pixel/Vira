@@ -65,4 +65,3 @@ dyn i64[] polynomial_trim_copy_i64(dyn i64[] c) {
         return out
     
 }
-

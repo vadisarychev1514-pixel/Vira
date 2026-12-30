@@ -1,0 +1,1071 @@
+# std/mathanalysis.va — Математический анализ на Vira:
+# численное дифференцирование, интегрирование (трапеции, Симпсон, Ромберг),
+# поиск корней (бисекция, Ньютон, секущие), оптимизация (золотое сечение),
+# ОДУ (Эйлер, Рунге-Кутта 4), вещественные полиномы, ряды Тейлора и пределы.
+# Подключение: import "std/mathanalysis.va" as ma;
+
+delegate double Fn1(double x);
+delegate double Fn2(double x, double y);
+delegate double FnVec(dyn double[] x);
+delegate dyn double[] FnOdeSys(double t, dyn double[] y);
+
+module mathanalysis {
+
+    # === 1. Численное дифференцирование ===
+
+    # Первая производная: центральная разность O(h^2) с заданным шагом h
+    pub double deriv_h(Fn1 f, double x, double h) {
+        if (h <= 0.0) { h = 0.00001 }
+        return (f(x + h) - f(x - h)) / (2.0 * h)
+    }
+
+    # Первая производная со стандартным шагом h = 1e-5
+    pub double deriv(Fn1 f, double x) {
+        return deriv_h(f, x, 0.00001)
+    }
+
+    # Вторая производная: центральная разность второго порядка
+    pub double deriv2_h(Fn1 f, double x, double h) {
+        if (h <= 0.0) { h = 0.0001 }
+        return (f(x + h) - 2.0 * f(x) + f(x - h)) / (h * h)
+    }
+
+    pub double deriv2(Fn1 f, double x) {
+        return deriv2_h(f, x, 0.0001)
+    }
+
+    # Первая производная с экстраполяцией Ричардсона O(h^4)
+    pub double deriv_richardson(Fn1 f, double x) {
+        double h = 0.001
+        double d1 = (f(x + h) - f(x - h)) / (2.0 * h)
+        double h2 = h * 0.5
+        double d2 = (f(x + h2) - f(x - h2)) / (2.0 * h2)
+        return (4.0 * d2 - d1) / 3.0
+    }
+
+    # === 2. Численное интегрирование ===
+
+    # Составной метод трапеций на [a, b] с n разбиениями
+    pub double integrate_trapezoid(Fn1 f, double a, double b, i64 n) {
+        if (n <= 0) { return 0.0 }
+        double h = (b - a) / (double)n
+        double s = 0.5 * (f(a) + f(b))
+        i64 i = 1
+        while (i < n) {
+            s += f(a + (double)i * h)
+            i++
+        }
+        return s * h
+    }
+
+    # Составной метод Симпсона (n округляется вверх до чётного)
+    pub double integrate_simpson(Fn1 f, double a, double b, i64 n) {
+        if (n <= 0) { return 0.0 }
+        if (n % 2 != 0) { n += 1 }
+        double h = (b - a) / (double)n
+        double s = f(a) + f(b)
+        i64 i = 1
+        while (i < n) {
+            double x = a + (double)i * h
+            if (i % 2 == 0) {
+                s += 2.0 * f(x)
+            } else {
+                s += 4.0 * f(x)
+            }
+            i++
+        }
+        return s * h / 3.0
+    }
+
+    # Метод Ромберга (таблица экстраполяции Ричардсона для интеграла)
+    pub double integrate_romberg(Fn1 f, double a, double b, i64 max_steps) {
+        if (max_steps < 1) { max_steps = 1 }
+        if (max_steps > 10) { max_steps = 10 }
+        dyn double[] prev = []
+        dyn double[] curr = []
+        i64 k = 0
+        while (k < max_steps) {
+            push(prev, 0.0)
+            push(curr, 0.0)
+            k++
+        }
+        double h = b - a
+        prev[0] = 0.5 * h * (f(a) + f(b))
+        i64 i = 1
+        while (i < max_steps) {
+            h *= 0.5
+            double sum = 0.0
+            i64 count = ipow(2, i - 1)
+            i64 j = 1
+            while (j <= count) {
+                sum += f(a + (double)(2 * j - 1) * h)
+                j++
+            }
+            curr[0] = 0.5 * prev[0] + h * sum
+            double factor = 4.0
+            i64 m = 1
+            while (m <= i) {
+                curr[m] = curr[m - 1] + (curr[m - 1] - prev[m - 1]) / (factor - 1.0)
+                factor *= 4.0
+                m++
+            }
+            i64 c = 0
+            while (c <= i) {
+                prev[c] = curr[c]
+                c++
+            }
+            i++
+        }
+        return prev[max_steps - 1]
+    }
+
+    # === 3. Поиск корней f(x) = 0 ===
+
+    # Метод бисекции на [a, b] (требует смены знака f(a) * f(b) <= 0)
+    pub Result<double, str> bisect_tol(Fn1 f, double a, double b, double tol, i64 max_iter) {
+        double fa = f(a)
+        double fb = f(b)
+        if (fabs(fa) <= tol) { return Ok(a) }
+        if (fabs(fb) <= tol) { return Ok(b) }
+        if (fa * fb > 0.0) { return Err("bisect: f(a) and f(b) must have opposite signs") }
+        double lo = a
+        double hi = b
+        i64 iter = 0
+        while (iter < max_iter && fabs(hi - lo) > tol) {
+            double mid = 0.5 * (lo + hi)
+            double fm = f(mid)
+            if (fabs(fm) <= tol) { return Ok(mid) }
+            if (fa * fm < 0.0) {
+                hi = mid
+                fb = fm
+            } else {
+                lo = mid
+                fa = fm
+            }
+            iter++
+        }
+        return Ok(0.5 * (lo + hi))
+    }
+
+    pub Result<double, str> bisect(Fn1 f, double a, double b) {
+        return bisect_tol(f, a, b, 0.000000001, 100)
+    }
+
+    # Метод Ньютона (касательных) с численной производной
+    pub Result<double, str> newton_tol(Fn1 f, double x0, double tol, i64 max_iter) {
+        double x = x0
+        i64 iter = 0
+        while (iter < max_iter) {
+            double fx = f(x)
+            if (fabs(fx) <= tol) { return Ok(x) }
+            double df = deriv_h(f, x, 0.00001)
+            if (fabs(df) < 0.000000000001) { return Err("newton: zero derivative encountered") }
+            double x_next = x - fx / df
+            if (fabs(x_next - x) <= tol) { return Ok(x_next) }
+            x = x_next
+            iter++
+        }
+        return Err("newton: did not converge within max_iter")
+    }
+
+    pub Result<double, str> newton(Fn1 f, double x0) {
+        return newton_tol(f, x0, 0.000000001, 50)
+    }
+
+    # Метод секущих
+    pub Result<double, str> secant_tol(Fn1 f, double x0, double x1, double tol, i64 max_iter) {
+        double f0 = f(x0)
+        double f1 = f(x1)
+        i64 iter = 0
+        while (iter < max_iter) {
+            if (fabs(f1) <= tol) { return Ok(x1) }
+            double denom = f1 - f0
+            if (fabs(denom) < 0.000000000001) { return Err("secant: denominator too small") }
+            double x2 = x1 - f1 * (x1 - x0) / denom
+            if (fabs(x2 - x1) <= tol) { return Ok(x2) }
+            x0 = x1
+            f0 = f1
+            x1 = x2
+            f1 = f(x2)
+            iter++
+        }
+        return Err("secant: did not converge within max_iter")
+    }
+
+    pub Result<double, str> secant(Fn1 f, double x0, double x1) {
+        return secant_tol(f, x0, x1, 0.000000001, 50)
+    }
+
+    # === 4. Одномерная оптимизация ===
+
+    # Поиск минимума унимодальной функции на [a, b] методом золотого сечения
+    pub double minimize_golden(Fn1 f, double a, double b) {
+        double tol = 0.00000001
+        double phi = (sqrt(5.0) - 1.0) * 0.5
+        double c = b - phi * (b - a)
+        double d = a + phi * (b - a)
+        double fc = f(c)
+        double fd = f(d)
+        i64 iter = 0
+        while (fabs(b - a) > tol && iter < 200) {
+            if (fc < fd) {
+                b = d
+                d = c
+                fd = fc
+                c = b - phi * (b - a)
+                fc = f(c)
+            } else {
+                a = c
+                c = d
+                fc = fd
+                d = a + phi * (b - a)
+                fd = f(d)
+            }
+            iter++
+        }
+        return 0.5 * (a + b)
+    }
+
+    # Поиск максимума унимодальной функции на [a, b]
+    pub double maximize_golden(Fn1 f, double a, double b) {
+        double tol = 0.00000001
+        double phi = (sqrt(5.0) - 1.0) * 0.5
+        double c = b - phi * (b - a)
+        double d = a + phi * (b - a)
+        double fc = f(c)
+        double fd = f(d)
+        i64 iter = 0
+        while (fabs(b - a) > tol && iter < 200) {
+            if (fc > fd) {
+                b = d
+                d = c
+                fd = fc
+                c = b - phi * (b - a)
+                fc = f(c)
+            } else {
+                a = c
+                c = d
+                fc = fd
+                d = a + phi * (b - a)
+                fd = f(d)
+            }
+            iter++
+        }
+        return 0.5 * (a + b)
+    }
+
+    # === 5. Обыкновенные дифференциальные уравнения (ОДУ) y' = f(x, y) ===
+
+    # Метод Эйлера: приближение y(x_end) при y(x0) = y0
+    pub double ode_euler(Fn2 f, double x0, double y0, double x_end, i64 steps) {
+        if (steps <= 0) { return y0 }
+        double h = (x_end - x0) / (double)steps
+        double x = x0
+        double y = y0
+        i64 i = 0
+        while (i < steps) {
+            y += h * f(x, y)
+            x += h
+            i++
+        }
+        return y
+    }
+
+    # Классический метод Рунге-Кутта 4-го порядка (RK4)
+    pub double ode_rk4(Fn2 f, double x0, double y0, double x_end, i64 steps) {
+        if (steps <= 0) { return y0 }
+        double h = (x_end - x0) / (double)steps
+        double x = x0
+        double y = y0
+        i64 i = 0
+        while (i < steps) {
+            double k1 = f(x, y)
+            double k2 = f(x + 0.5 * h, y + 0.5 * h * k1)
+            double k3 = f(x + 0.5 * h, y + 0.5 * h * k2)
+            double k4 = f(x + h, y + h * k3)
+            y += (h / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+            x += h
+            i++
+        }
+        return y
+    }
+
+    # Траектория решения ОДУ методом RK4: возвращает массив из steps+1 значений y
+    pub dyn double[] ode_rk4_trajectory(Fn2 f, double x0, double y0, double x_end, i64 steps) {
+        dyn double[] ys = [y0]
+        if (steps <= 0) { return ys }
+        double h = (x_end - x0) / (double)steps
+        double x = x0
+        double y = y0
+        i64 i = 0
+        while (i < steps) {
+            double k1 = f(x, y)
+            double k2 = f(x + 0.5 * h, y + 0.5 * h * k1)
+            double k3 = f(x + 0.5 * h, y + 0.5 * h * k2)
+            double k4 = f(x + h, y + h * k3)
+            y += (h / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+            x += h
+            push(ys, y)
+            i++
+        }
+        return ys
+    }
+
+    # === 6. Вещественные полиномы и ряды Тейлора ===
+
+    # Вычисление полинома c[0] + c[1]*x + c[2]*x^2 + ... по схеме Горнера
+    pub double poly_eval(dyn double[] coeffs, double x) {
+        double res = 0.0
+        i64 i = len(coeffs) - 1
+        while (i >= 0) {
+            res = res * x + coeffs[i]
+            i--
+        }
+        return res
+    }
+
+    # Производная вещественного полинома
+    pub dyn double[] poly_deriv(dyn double[] coeffs) {
+        dyn double[] out = []
+        if (len(coeffs) <= 1) {
+            push(out, 0.0)
+            return out
+        }
+        i64 i = 1
+        while (i < len(coeffs)) {
+            push(out, coeffs[i] * (double)i)
+            i++
+        }
+        return out
+    }
+
+    # Первообразная вещественного полинома с константой интегрирования c0
+    pub dyn double[] poly_integral(dyn double[] coeffs, double c0) {
+        dyn double[] out = [c0]
+        i64 i = 0
+        while (i < len(coeffs)) {
+            push(out, coeffs[i] / (double)(i + 1))
+            i++
+        }
+        return out
+    }
+
+    # Ряд Тейлора для e^x (sum_{k=0}^{terms-1} x^k / k!)
+    pub double taylor_exp(double x, i64 terms) {
+        if (terms <= 0) { return 0.0 }
+        double sum = 1.0
+        double term = 1.0
+        i64 k = 1
+        while (k < terms) {
+            term = term * x / (double)k
+            sum += term
+            k++
+        }
+        return sum
+    }
+
+    # Ряд Тейлора для sin(x)
+    pub double taylor_sin(double x, i64 terms) {
+        if (terms <= 0) { return 0.0 }
+        double sum = 0.0
+        double term = x
+        i64 k = 0
+        while (k < terms) {
+            sum += term
+            double d1 = (double)(2 * k + 2)
+            double d2 = (double)(2 * k + 3)
+            term = -term * x * x / (d1 * d2)
+            k++
+        }
+        return sum
+    }
+
+    # Ряд Тейлора для cos(x)
+    pub double taylor_cos(double x, i64 terms) {
+        if (terms <= 0) { return 0.0 }
+        double sum = 0.0
+        double term = 1.0
+        i64 k = 0
+        while (k < terms) {
+            sum += term
+            double d1 = (double)(2 * k + 1)
+            double d2 = (double)(2 * k + 2)
+            term = -term * x * x / (d1 * d2)
+            k++
+        }
+        return sum
+    }
+
+    # === 7. Численный предел последовательности ===
+
+    # Оценка предела последовательности a(n) при увеличении n удвоением
+    pub Result<double, str> limit_seq(Fn1 seq_fn, i64 n_start, i64 n_max, double tol) {
+        if (n_start < 1) { n_start = 1 }
+        i64 n = n_start
+        double prev = seq_fn((double)n)
+        while (n < n_max) {
+            n *= 2
+            double cur = seq_fn((double)n)
+            if (fabs(cur - prev) <= tol) { return Ok(cur) }
+            prev = cur
+        }
+        return Err("limit_seq: sequence did not stabilize before n_max")
+    }
+
+    # === 8. Векторный анализ, кратные интегралы и многомерная оптимизация ===
+
+    # Градиент скалярного поля f(x) в точке x (центральная разность)
+    pub dyn double[] gradient(FnVec f, dyn double[] x, double h) {
+        if (h <= 0.0) { h = 0.00001 }
+        i64 n = len(x)
+        dyn double[] g = []
+        dyn double[] xp = []
+        i64 i = 0
+        while (i < n) { push(xp, x[i]); i++ }
+        i = 0
+        while (i < n) {
+            double orig = xp[i]
+            xp[i] = orig + h
+            double fp = f(xp)
+            xp[i] = orig - h
+            double fm = f(xp)
+            xp[i] = orig
+            push(g, (fp - fm) / (2.0 * h))
+            i++
+        }
+        return g
+    }
+
+    # Матрица Гессе (плоский n*n массив вторых частных производных)
+    pub dyn double[] hessian(FnVec f, dyn double[] x, double h) {
+        if (h <= 0.0) { h = 0.0001 }
+        i64 n = len(x)
+        dyn double[] H = []
+        dyn double[] xp = []
+        i64 i = 0
+        while (i < n) { push(xp, x[i]); i++ }
+        double f0 = f(xp)
+        i = 0
+        while (i < n * n) { push(H, 0.0); i++ }
+        i = 0
+        while (i < n) {
+            double xi = xp[i]
+            xp[i] = xi + h; double fp = f(xp)
+            xp[i] = xi - h; double fm = f(xp)
+            xp[i] = xi
+            H[i * n + i] = (fp - 2.0 * f0 + fm) / (h * h)
+            i64 j = i + 1
+            while (j < n) {
+                double xj = xp[j]
+                xp[i] = xi + h; xp[j] = xj + h; double fpp = f(xp)
+                xp[i] = xi + h; xp[j] = xj - h; double fpm = f(xp)
+                xp[i] = xi - h; xp[j] = xj + h; double fmp = f(xp)
+                xp[i] = xi - h; xp[j] = xj - h; double fmm = f(xp)
+                xp[i] = xi; xp[j] = xj
+                double val = (fpp - fpm - fmp + fmm) / (4.0 * h * h)
+                H[i * n + j] = val
+                H[j * n + i] = val
+                j++
+            }
+            i++
+        }
+        return H
+    }
+
+    # Градиентный спуск для минимизации f(x) с шагом lr
+    pub dyn double[] grad_descent(FnVec f, dyn double[] x0, double lr, i64 max_iter, double tol) {
+        i64 n = len(x0)
+        dyn double[] x = []
+        i64 i = 0
+        while (i < n) { push(x, x0[i]); i++ }
+        i64 iter = 0
+        while (iter < max_iter) {
+            dyn double[] g = gradient(f, x, 0.00001)
+            double norm2 = 0.0
+            i = 0
+            while (i < n) {
+                norm2 += g[i] * g[i]
+                i++
+            }
+            if (sqrt(norm2) <= tol) { break }
+            i = 0
+            while (i < n) {
+                x[i] = x[i] - lr * g[i]
+                i++
+            }
+            iter++
+        }
+        return x
+    }
+
+    # Двойной интеграл по прямоугольнику [ax, bx] x [ay, by] (составной Симпсон)
+    pub double integrate_2d(Fn2 f, double ax, double bx, double ay, double by, i64 nx, i64 ny) {
+        if (nx <= 0 || ny <= 0) { return 0.0 }
+        if (nx % 2 != 0) { nx += 1 }
+        if (ny % 2 != 0) { ny += 1 }
+        double hx = (bx - ax) / (double)nx
+        double hy = (by - ay) / (double)ny
+        double total = 0.0
+        i64 i = 0
+        while (i <= nx) {
+            double wx = 2.0
+            if (i == 0 || i == nx) { wx = 1.0 }
+            elif (i % 2 != 0) { wx = 4.0 }
+            double x = ax + (double)i * hx
+            i64 j = 0
+            while (j <= ny) {
+                double wy = 2.0
+                if (j == 0 || j == ny) { wy = 1.0 }
+                elif (j % 2 != 0) { wy = 4.0 }
+                double y = ay + (double)j * hy
+                total += wx * wy * f(x, y)
+                j++
+            }
+            i++
+        }
+        return total * hx * hy / 9.0
+    }
+
+    # Многомерный интеграл методом Монте-Карло по гиперпрямоугольнику [lo, hi]
+    pub double integrate_monte_carlo(FnVec f, dyn double[] lo, dyn double[] hi, i64 samples) {
+        i64 dim = len(lo)
+        if (dim == 0 || len(hi) != dim || samples <= 0) { return 0.0 }
+        double vol = 1.0
+        i64 d = 0
+        while (d < dim) {
+            vol *= (hi[d] - lo[d])
+            d++
+        }
+        dyn double[] pt = []
+        d = 0
+        while (d < dim) { push(pt, 0.0); d++ }
+        # Детерминированный LCG (чтобы не портить глобальный rand и быть воспроизводимым)
+        i64 seed = 123456789
+        double sum = 0.0
+        i64 s = 0
+        while (s < samples) {
+            d = 0
+            while (d < dim) {
+                seed = (seed * 1103515245 + 12345) & 2147483647
+                double u = (double)seed / 2147483647.0
+                pt[d] = lo[d] + u * (hi[d] - lo[d])
+                d++
+            }
+            sum += f(pt)
+            s++
+        }
+        return vol * (sum / (double)samples)
+    }
+
+    # === 9. Линейная алгебра на double-матрицах (плоские массивы) ===
+
+    pub dyn double[] mat_mul_d(dyn double[] a, dyn double[] b, i64 r, i64 k, i64 c) {
+        dyn double[] out = []
+        i64 t = 0
+        while (t < r * c) { push(out, 0.0); t++ }
+        i64 i = 0
+        while (i < r) {
+            i64 p = 0
+            while (p < k) {
+                double aip = a[i * k + p]
+                i64 j = 0
+                while (j < c) {
+                    out[i * c + j] = out[i * c + j] + aip * b[p * c + j]
+                    j++
+                }
+                p++
+            }
+            i++
+        }
+        return out
+    }
+
+    pub dyn double[] mat_vec_d(dyn double[] a, dyn double[] x, i64 r, i64 c) {
+        dyn double[] out = []
+        i64 i = 0
+        while (i < r) {
+            double s = 0.0
+            i64 j = 0
+            while (j < c) {
+                s += a[i * c + j] * x[j]
+                j++
+            }
+            push(out, s)
+            i++
+        }
+        return out
+    }
+
+    # Решение СЛАУ Ax = b методом Гаусса с частичным выбором главного элемента
+    pub Result<dyn double[], str> solve_linear_gauss(dyn double[] a, dyn double[] b, i64 n) {
+        if (n <= 0 || len(a) < n * n || len(b) < n) {
+            return Err("solve_linear_gauss: invalid dimensions")
+        }
+        dyn double[] m = []
+        dyn double[] rhs = []
+        i64 i = 0
+        while (i < n * n) { push(m, a[i]); i++ }
+        i = 0
+        while (i < n) { push(rhs, b[i]); i++ }
+
+        i64 col = 0
+        while (col < n) {
+            i64 piv = col
+            double best = fabs(m[col * n + col])
+            i64 row = col + 1
+            while (row < n) {
+                double cand = fabs(m[row * n + col])
+                if (cand > best) {
+                    best = cand
+                    piv = row
+                }
+                row++
+            }
+            if (best < 0.000000000001) {
+                return Err("solve_linear_gauss: singular or nearly singular matrix")
+            }
+            if (piv != col) {
+                i64 j = col
+                while (j < n) {
+                    double tmp = m[col * n + j]
+                    m[col * n + j] = m[piv * n + j]
+                    m[piv * n + j] = tmp
+                    j++
+                }
+                double tb = rhs[col]
+                rhs[col] = rhs[piv]
+                rhs[piv] = tb
+            }
+            double diag = m[col * n + col]
+            row = col + 1
+            while (row < n) {
+                double factor = m[row * n + col] / diag
+                i64 j = col
+                while (j < n) {
+                    m[row * n + j] = m[row * n + j] - factor * m[col * n + j]
+                    j++
+                }
+                rhs[row] = rhs[row] - factor * rhs[col]
+                row++
+            }
+            col++
+        }
+
+        dyn double[] x = []
+        i = 0
+        while (i < n) { push(x, 0.0); i++ }
+        i = n - 1
+        while (i >= 0) {
+            double s = rhs[i]
+            i64 j = i + 1
+            while (j < n) {
+                s -= m[i * n + j] * x[j]
+                j++
+            }
+            x[i] = s / m[i * n + i]
+            i--
+        }
+        return Ok(x)
+    }
+
+    # Определитель квадратной матрицы n x n методом Гаусса
+    pub double mat_det_d(dyn double[] a, i64 n) {
+        if (n <= 0 || len(a) < n * n) { return 0.0 }
+        dyn double[] m = []
+        i64 i = 0
+        while (i < n * n) { push(m, a[i]); i++ }
+        double det = 1.0
+        i64 col = 0
+        while (col < n) {
+            i64 piv = col
+            double best = fabs(m[col * n + col])
+            i64 row = col + 1
+            while (row < n) {
+                double cand = fabs(m[row * n + col])
+                if (cand > best) { best = cand; piv = row }
+                row++
+            }
+            if (best < 0.000000000001) { return 0.0 }
+            if (piv != col) {
+                i64 j = col
+                while (j < n) {
+                    double tmp = m[col * n + j]
+                    m[col * n + j] = m[piv * n + j]
+                    m[piv * n + j] = tmp
+                    j++
+                }
+                det = -det
+            }
+            double diag = m[col * n + col]
+            det *= diag
+            row = col + 1
+            while (row < n) {
+                double factor = m[row * n + col] / diag
+                i64 j = col
+                while (j < n) {
+                    m[row * n + j] = m[row * n + j] - factor * m[col * n + j]
+                    j++
+                }
+                row++
+            }
+            col++
+        }
+        return det
+    }
+
+    # Обратная матрица n x n методом Гаусса-Жордана
+    pub Result<dyn double[], str> mat_inv_d(dyn double[] a, i64 n) {
+        if (n <= 0 || len(a) < n * n) { return Err("mat_inv_d: invalid dimensions") }
+        dyn double[] m = []
+        dyn double[] inv = []
+        i64 i = 0
+        while (i < n) {
+            i64 j = 0
+            while (j < n) {
+                push(m, a[i * n + j])
+                if (i == j) { push(inv, 1.0) } else { push(inv, 0.0) }
+                j++
+            }
+            i++
+        }
+        i64 col = 0
+        while (col < n) {
+            i64 piv = col
+            double best = fabs(m[col * n + col])
+            i64 row = col + 1
+            while (row < n) {
+                double cand = fabs(m[row * n + col])
+                if (cand > best) { best = cand; piv = row }
+                row++
+            }
+            if (best < 0.000000000001) { return Err("mat_inv_d: singular matrix") }
+            if (piv != col) {
+                i64 j = 0
+                while (j < n) {
+                    double t1 = m[col * n + j]; m[col * n + j] = m[piv * n + j]; m[piv * n + j] = t1
+                    double t2 = inv[col * n + j]; inv[col * n + j] = inv[piv * n + j]; inv[piv * n + j] = t2
+                    j++
+                }
+            }
+            double diag = m[col * n + col]
+            i64 j = 0
+            while (j < n) {
+                m[col * n + j] = m[col * n + j] / diag
+                inv[col * n + j] = inv[col * n + j] / diag
+                j++
+            }
+            row = 0
+            while (row < n) {
+                if (row != col) {
+                    double factor = m[row * n + col]
+                    j = 0
+                    while (j < n) {
+                        m[row * n + j] = m[row * n + j] - factor * m[col * n + j]
+                        inv[row * n + j] = inv[row * n + j] - factor * inv[col * n + j]
+                        j++
+                    }
+                }
+                row++
+            }
+            col++
+        }
+        return Ok(inv)
+    }
+
+    # Степенной метод поиска доминирующего собственного значения (по модулю)
+    pub double power_iteration(dyn double[] a, i64 n, i64 max_iter, double tol) {
+        if (n <= 0 || len(a) < n * n) { return 0.0 }
+        dyn double[] v = []
+        i64 i = 0
+        while (i < n) { push(v, 1.0 / sqrt((double)n)); i++ }
+        double lambda_prev = 0.0
+        i64 iter = 0
+        while (iter < max_iter) {
+            dyn double[] w = mat_vec_d(a, v, n, n)
+            double rayleigh = 0.0
+            double norm2 = 0.0
+            i = 0
+            while (i < n) {
+                rayleigh += v[i] * w[i]
+                norm2 += w[i] * w[i]
+                i++
+            }
+            double norm = sqrt(norm2)
+            if (norm < 0.000000000001) { return 0.0 }
+            i = 0
+            while (i < n) {
+                v[i] = w[i] / norm
+                i++
+            }
+            if (iter > 0 && fabs(rayleigh - lambda_prev) <= tol) { return rayleigh }
+            lambda_prev = rayleigh
+            iter++
+        }
+        return lambda_prev
+    }
+
+    # Метод наименьших квадратов: аппроксимация полиномом степени deg
+    pub Result<dyn double[], str> least_squares_poly(dyn double[] xs, dyn double[] ys, i64 deg) {
+        i64 m = len(xs)
+        if (m == 0 || len(ys) != m || deg < 0) {
+            return Err("least_squares_poly: invalid input")
+        }
+        i64 k = deg + 1
+        dyn double[] ata = []
+        dyn double[] aty = []
+        i64 r = 0
+        while (r < k) {
+            i64 c = 0
+            while (c < k) {
+                double s = 0.0
+                i64 i = 0
+                while (i < m) {
+                    s += pow(xs[i], (double)(r + c))
+                    i++
+                }
+                push(ata, s)
+                c++
+            }
+            double sy = 0.0
+            i64 i = 0
+            while (i < m) {
+                sy += ys[i] * pow(xs[i], (double)r)
+                i++
+            }
+            push(aty, sy)
+            r++
+        }
+        return solve_linear_gauss(ata, aty, k)
+    }
+
+    # === 10. Интерполяция ===
+
+    # Кусочно-линейная интерполяция по узлам (xs должны быть отсортированы)
+    pub double interp_linear(dyn double[] xs, dyn double[] ys, double x) {
+        i64 n = len(xs)
+        if (n == 0 || len(ys) != n) { return 0.0 }
+        if (n == 1 || x <= xs[0]) { return ys[0] }
+        if (x >= xs[n - 1]) { return ys[n - 1] }
+        i64 i = 0
+        while (i + 1 < n) {
+            if (x >= xs[i] && x <= xs[i + 1]) {
+                double dx = xs[i + 1] - xs[i]
+                if (fabs(dx) < 0.000000000001) { return ys[i] }
+                double t = (x - xs[i]) / dx
+                return ys[i] + t * (ys[i + 1] - ys[i])
+            }
+            i++
+        }
+        return ys[n - 1]
+    }
+
+    # Полиномиальная интерполяция Лагранжа
+    pub double interp_lagrange(dyn double[] xs, dyn double[] ys, double x) {
+        i64 n = len(xs)
+        if (n == 0 || len(ys) != n) { return 0.0 }
+        double sum = 0.0
+        i64 i = 0
+        while (i < n) {
+            double term = ys[i]
+            i64 j = 0
+            while (j < n) {
+                if (j != i) {
+                    double denom = xs[i] - xs[j]
+                    if (fabs(denom) > 0.000000000001) {
+                        term *= (x - xs[j]) / denom
+                    }
+                }
+                j++
+            }
+            sum += term
+            i++
+        }
+        return sum
+    }
+
+    # === 11. Системы ОДУ (векторный RK4) ===
+
+    # Интегрирование системы y'(t) = f(t, y) методом Рунге-Кутта 4-го порядка
+    pub dyn double[] ode_rk4_system(FnOdeSys f, double t0, dyn double[] y0, double t_end, i64 steps) {
+        i64 dim = len(y0)
+        dyn double[] y = []
+        i64 i = 0
+        while (i < dim) { push(y, y0[i]); i++ }
+        if (steps <= 0 || dim == 0) { return y }
+        double h = (t_end - t0) / (double)steps
+        double t = t0
+        dyn double[] yt = []
+        i = 0
+        while (i < dim) { push(yt, 0.0); i++ }
+
+        i64 step = 0
+        while (step < steps) {
+            dyn double[] k1 = f(t, y)
+            i = 0
+            while (i < dim) { yt[i] = y[i] + 0.5 * h * k1[i]; i++ }
+            dyn double[] k2 = f(t + 0.5 * h, yt)
+            i = 0
+            while (i < dim) { yt[i] = y[i] + 0.5 * h * k2[i]; i++ }
+            dyn double[] k3 = f(t + 0.5 * h, yt)
+            i = 0
+            while (i < dim) { yt[i] = y[i] + h * k3[i]; i++ }
+            dyn double[] k4 = f(t + h, yt)
+            i = 0
+            while (i < dim) {
+                y[i] = y[i] + (h / 6.0) * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i])
+                i++
+            }
+            t += h
+            step++
+        }
+        return y
+    }
+
+    # === 12. Гармонический анализ: Быстрое преобразование Фурье (FFT) ===
+
+    # БПФ Кули-Тьюки на месте (длина re и im должна быть степенью двойки; invert=0 прямое, 1 обратное)
+    pub Result<i32, str> fft_inplace(dyn double[] re, dyn double[] im, i32 invert) {
+        i64 n = len(re)
+        if (n == 0 || len(im) != n || (n & (n - 1)) != 0) {
+            return Err("fft_inplace: length must be a power of 2")
+        }
+        # Бит-реверсная перестановка
+        i64 i = 1
+        i64 j = 0
+        while (i < n) {
+            i64 bit = n >> 1
+            while ((j & bit) != 0) {
+                j ^= bit
+                bit >>= 1
+            }
+            j ^= bit
+            if (i < j) {
+                double tr = re[i]; re[i] = re[j]; re[j] = tr
+                double ti = im[i]; im[i] = im[j]; im[j] = ti
+            }
+            i++
+        }
+        double pi = 3.14159265358979323846
+        i64 step = 2
+        while (step <= n) {
+            double ang = 2.0 * pi / (double)step
+            if (invert == 0) { ang = -ang }
+            double wlen_r = cos(ang)
+            double wlen_i = sin(ang)
+            i = 0
+            while (i < n) {
+                double wr = 1.0
+                double wi = 0.0
+                i64 k = 0
+                i64 half = step / 2
+                while (k < half) {
+                    i64 idx1 = i + k
+                    i64 idx2 = i + k + half
+                    double ur = re[idx1]
+                    double ui = im[idx1]
+                    double vr = re[idx2] * wr - im[idx2] * wi
+                    double vi = re[idx2] * wi + im[idx2] * wr
+                    re[idx1] = ur + vr
+                    im[idx1] = ui + vi
+                    re[idx2] = ur - vr
+                    im[idx2] = ui - vi
+                    double next_wr = wr * wlen_r - wi * wlen_i
+                    wi = wr * wlen_i + wi * wlen_r
+                    wr = next_wr
+                    k++
+                }
+                i += step
+            }
+            step *= 2
+        }
+        if (invert != 0) {
+            i = 0
+            while (i < n) {
+                re[i] = re[i] / (double)n
+                im[i] = im[i] / (double)n
+                i++
+            }
+        }
+        return Ok(0)
+    }
+
+    # === 13. Уравнения математической физики (УРЧП / PDE) ===
+
+    # 1D уравнение теплопроводности u_t = alpha * u_xx с условием Дирихле (границы фиксированы)
+    # Проверяет условие устойчивости Куранта r = alpha * dt / dx^2 <= 0.5
+    pub Result<dyn double[], str> pde_heat_1d(dyn double[] u0, double alpha, double dx, double dt, i64 steps) {
+        i64 n = len(u0)
+        if (n < 3 || dx <= 0.0 || dt <= 0.0 || alpha < 0.0 || steps < 0) {
+            return Err("pde_heat_1d: invalid grid or parameters")
+        }
+        double r = alpha * dt / (dx * dx)
+        if (r > 0.5) {
+            return Err("pde_heat_1d: unstable explicit scheme (alpha*dt/dx^2 > 0.5)")
+        }
+        dyn double[] u = []
+        dyn double[] unext = []
+        i64 i = 0
+        while (i < n) { push(u, u0[i]); push(unext, u0[i]); i++ }
+        i64 s = 0
+        while (s < steps) {
+            i = 1
+            while (i < n - 1) {
+                unext[i] = u[i] + r * (u[i + 1] - 2.0 * u[i] + u[i - 1])
+                i++
+            }
+            i = 1
+            while (i < n - 1) {
+                u[i] = unext[i]
+                i++
+            }
+            s++
+        }
+        return Ok(u)
+    }
+
+    # 1D волновое уравнение u_tt = c^2 * u_xx с фиксированными границами (CFL: c*dt/dx <= 1)
+    pub Result<dyn double[], str> pde_wave_1d(dyn double[] u0, dyn double[] v0, double c, double dx, double dt, i64 steps) {
+        i64 n = len(u0)
+        if (n < 3 || len(v0) != n || dx <= 0.0 || dt <= 0.0 || c < 0.0 || steps < 0) {
+            return Err("pde_wave_1d: invalid grid or parameters")
+        }
+        double cour = c * dt / dx
+        if (cour > 1.0) {
+            return Err("pde_wave_1d: unstable explicit scheme (CFL > 1.0)")
+        }
+        double c2 = cour * cour
+        dyn double[] u_prev = []
+        dyn double[] u_curr = []
+        dyn double[] u_next = []
+        i64 i = 0
+        while (i < n) {
+            push(u_prev, u0[i])
+            push(u_curr, u0[i])
+            push(u_next, u0[i])
+            i++
+        }
+        if (steps == 0) { return Ok(u_curr) }
+        # Первый шаг из начальных скоростей v0
+        i = 1
+        while (i < n - 1) {
+            u_curr[i] = u_prev[i] + dt * v0[i] + 0.5 * c2 * (u_prev[i + 1] - 2.0 * u_prev[i] + u_prev[i - 1])
+            i++
+        }
+        i64 s = 1
+        while (s < steps) {
+            i = 1
+            while (i < n - 1) {
+                u_next[i] = 2.0 * u_curr[i] - u_prev[i] + c2 * (u_curr[i + 1] - 2.0 * u_curr[i] + u_curr[i - 1])
+                i++
+            }
+            i = 1
+            while (i < n - 1) {
+                u_prev[i] = u_curr[i]
+                u_curr[i] = u_next[i]
+                i++
+            }
+            s++
+        }
+        return Ok(u_curr)
+    }
+}

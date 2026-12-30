@@ -1,0 +1,16 @@
+[project]
+name = "vira"
+version = "0.2.0"
+description = "Native Vira (LLVM PIC .so) runtime, fast array ops, and inline compiler bridge for Python"
+requires-python = ">=3.9"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["vira*"]
+
+[tool.setuptools.package-data]
+vira = ["*.so"]

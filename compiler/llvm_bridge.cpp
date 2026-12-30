@@ -605,7 +605,13 @@ extern "C" int lang_compile_ir(const char *ir_text, const char *out_path,
     return 1;
   }
   LLVMTargetDataRef dl = LLVMCreateTargetDataLayout(tm);
-  LLVMSetModuleDataLayout(mod, dl);
+  char *dl_str = LLVMCopyStringRepOfTargetData(dl);
+  std::string custom_dl = dl_str ? dl_str : "";
+  LLVMDisposeMessage(dl_str);
+  if (custom_dl.find("i24:") == std::string::npos) custom_dl += "-i24:8";
+  if (custom_dl.find("i48:") == std::string::npos) custom_dl += "-i48:16";
+  if (custom_dl.find("i96:") == std::string::npos) custom_dl += "-i96:32";
+  LLVMSetDataLayout(mod, custom_dl.c_str());
   LLVMDisposeTargetData(dl);
 
   if (opt_level == 0) {

@@ -19,7 +19,7 @@ i32 set_contains_i64(dyn i64[] s, i64 v) {
     i64 lo = 0
     i64 hi = len(s) - 1
     while (lo <= hi) {
-        i64 mid = (lo + hi) / 2
+        i64 mid = (lo + hi) // 2
         if (s[mid] == v) { return 1 }
         if (s[mid] < v) { lo = mid + 1 } else { hi = mid - 1 }
     }
@@ -117,4 +117,3 @@ i32 set_subset_i64(dyn i64[] a, dyn i64[] b) {
     }
     return 1
 }
-

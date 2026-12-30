@@ -80,11 +80,29 @@ i32 is_fn_def() {
     accept("ref")
     if (pk_val(0) == "&") { tk_pos++ }   # возврат ссылки &T
     if (pk_val(0) != "(") {
-        if (pk_kind(0) == 3 && pk_kind(1) == 3 && pk_val(2) == "<") { tk_pos = sv0; return 1 }
+        if (pk_kind(0) == 3 && pk_kind(1) == 3 && pk_val(2) == "<") {
+            str kw0 = pk_val(0)
+            if (kw0 != "if" && kw0 != "elif" && kw0 != "while" && kw0 != "for" && kw0 != "return" && kw0 != "and" && kw0 != "or" && kw0 != "not" && kw0 != "in" && kw0 != "when" && kw0 != "match" && kw0 != "case" && kw0 != "assert" && kw0 != "throw" && kw0 != "yield") {
+                i32 gi = 3
+                i32 gd = 1
+                while (gd > 0 && pk_kind(gi) != 0) {
+                    str gv = pk_val(gi)
+                    if (gv == "<") { gd++ }
+                    elif (gv == ">") { gd-- }
+                    elif (gv == ">>") { gd -= 2 }
+                    elif (gv == ";" || gv == "{" || gv == "}" || gv == "else") { gd = -1; break }
+                    gi++
+                }
+                if (gd == 0 && pk_val(gi) == "(") { tk_pos = sv0; return 1 }
+            }
+            tk_pos = sv0; return 0
+        }
         if (pk_kind(0) != 3) { tk_pos = sv0; return 0 }
         if (is_type_kw(pk_val(0)) == 0 && find_struct(pk_val(0)) < 0) { tk_pos = sv0; return 0 }
     } else {
         if (is_type_kw(pk_val(1)) == 0) { tk_pos = sv0; return 0 }
+        if (pk_val(2) == "(") { tk_pos = sv0; return 0 }
+        if ((pk_val(1) == "u" || pk_val(1) == "chr") && (find_var(pk_val(1)) >= 0 || find_global(pk_val(1)) >= 0)) { tk_pos = sv0; return 0 }
         i32 ti = 1
         i32 td = 1
         while (td > 0 && pk_kind(ti) != 0) {
@@ -95,6 +113,7 @@ i32 is_fn_def() {
             ti++
         }
         if (pk_kind(ti) != 3 || pk_val(ti + 1) != "(") { tk_pos = sv0; return 0 }
+        if (tk_pos + ti < len(tk_line) && tk_pos + ti - 1 >= 0 && tk_line[tk_pos + ti] != tk_line[tk_pos + ti - 1]) { tk_pos = sv0; return 0 }
     }
     i32 sv = tk_pos
     dyn str[] dummy = []
@@ -1427,6 +1446,7 @@ void compile_prog() {
                 push(fn_p_def, -1); push(fn_p_ref, p_refs[fpi]); push(fn_p_par, 0)
                 fpi++
             }
+            if (fname == "main" && rty == "%__Dyn") { rty = "i32" }
             if (is_async == 1) {
                 emit("define dso_local i64 @__async_body_" + fname + "(" + plist + ") {")
                 cur_ret_ty = "i64"
@@ -1609,6 +1629,11 @@ void compile_prog() {
             }
         } else {
             if (is_decl_start() == 0) {
+                if (len(top_ir) == 0) {
+                    while (len(var_names) > 0) {
+                        pop(var_names); pop(var_regs); pop(var_tys); pop(var_is_2d); pop(var_is_dyn); pop(var_elem_tys)
+                    }
+                }
                 ir_target = 1
                 cur_ret_ty = "i32"
                 blk_term = 0

@@ -1,0 +1,235 @@
+# Форматтер кода Vira по стайлгайду VEP 8
+# Использование:
+#   vira-fmt <file.va>          вывести отформатированный код в stdout
+#   vira-fmt -w <file...>       перезаписать файлы на месте
+#   vira-fmt --check <file...>  проверить форматирование (rc=1 если есть правки)
+
+str esc() { return chr(27) }
+str c_reset() { return esc() + "[0m" }
+str c_green() { return esc() + "[38;2;115;199;138m" }
+str c_red() { return esc() + "[38;2;224;108;117m" }
+str c_yellow() { return esc() + "[38;2;229;192;123m" }
+str c_gray() { return esc() + "[38;2;110;118;129m" }
+
+str spaces(i64 n) {
+    if (n <= 0) { return "" }
+    ptr sb = strbuf_new()
+    for i in range(n) { strbuf_append(sb, " ") }
+    return strbuf_str(sb)
+}
+
+str rtrim_str(str s) {
+    i64 e = len(s)
+    while (e > 0 && (s[e - 1] == 32 || s[e - 1] == 9 || s[e - 1] == 13)) { e-- }
+    if (e == 0) { return "" }
+    return str_sub(s, 0, e)
+}
+
+str ltrim_str(str s) {
+    i64 i = 0
+    i64 n = len(s)
+    while (i < n && (s[i] == 32 || s[i] == 9)) { i++ }
+    if (i >= n) { return "" }
+    return str_sub(s, i, n)
+}
+
+# Подсчёт баланса { и } на строке вне строковых литералов и # комментариев.
+# Возвращает: out[0] = open_braces, out[1] = close_braces, out[2] = leading_closes, out[3] = has_comment
+void scan_line_braces(str s, dyn i64[] out) {
+    i64 open_b = 0; i64 close_b = 0; i64 lead_close = 0; i32 has_comm = 0
+    i32 seen_code = 0; i32 in_str = 0; i32 quote_ch = 0; i32 esc_next = 0
+    i64 n = len(s)
+    for i in range(n) {
+        i32 c = s[i]
+        if (esc_next == 1) { esc_next = 0; cont }
+        if (in_str == 1) {
+            if (c == 92) { esc_next = 1; cont }
+            if (c == quote_ch) { in_str = 0 }
+            cont
+        }
+        if (c == 34 || c == 39) { in_str = 1; quote_ch = c; seen_code = 1; cont }
+        if (c == 35) { has_comm = 1; break }
+        if (c != 32 && c != 9) {
+            if (c == 125 && seen_code == 0) { lead_close++ }
+            seen_code = 1
+        }
+        if (c == 123) { open_b++ }
+        elif (c == 125) { close_b++ }
+    }
+    out[0] = open_b; out[1] = close_b; out[2] = lead_close; out[3] = has_comm
+}
+
+# Нормализация внутри строки кода (вне литералов и # комментов):
+# - убирает лишний ';' в конце строки (кроме extern "C")
+# - ставит пробел после if/elif/while перед '(' и перед '{'
+str normalize_code_line(str s) {
+    i64 n = len(s)
+    if (n == 0) { return "" }
+    # Найти начало комментария # вне строки
+    i64 comm_pos = n
+    i32 in_str = 0; i32 quote_ch = 0; i32 esc_next = 0
+    for i in range(n) {
+        i32 c = s[i]
+        if (esc_next == 1) { esc_next = 0; cont }
+        if (in_str == 1) {
+            if (c == 92) { esc_next = 1; cont }
+            if (c == quote_ch) { in_str = 0 }
+            cont
+        }
+        if (c == 34 || c == 39) { in_str = 1; quote_ch = c; cont }
+        if (c == 35) { comm_pos = i; break }
+    }
+
+    str code = rtrim_str(str_sub(s, 0, comm_pos))
+    str comm = ""
+    if (comm_pos < n) { comm = str_sub(s, comm_pos, n) }
+
+    # Убираем лишний ';' в конце, если это не extern "C"
+    if (len(code) > 0 && code[len(code) - 1] == 59) {
+        if (str_find(code, "extern ") < 0) {
+            code = rtrim_str(str_sub(code, 0, len(code) - 1))
+        }
+    }
+
+    # Пробелы для if(, elif(, while( и перед {
+    ptr sb = strbuf_new()
+    in_str = 0; quote_ch = 0; esc_next = 0
+    i64 cn = len(code)
+    i64 i = 0
+    while (i < cn) {
+        i32 c = code[i]
+        if (esc_next == 1) { strbuf_append(sb, chr(c)); esc_next = 0; i++; cont }
+        if (in_str == 1) {
+            strbuf_append(sb, chr(c))
+            if (c == 92) { esc_next = 1 }
+            elif (c == quote_ch) { in_str = 0 }
+            i++; cont
+        }
+        if (c == 34 || c == 39) {
+            in_str = 1; quote_ch = c
+            strbuf_append(sb, chr(c)); i++; cont
+        }
+        # Ключевые слова без пробела перед '('
+        if (i + 3 <= cn && str_sub(code, i, i + 3) == "if(" && (i == 0 || (code[i - 1] == 32 || code[i - 1] == 125))) {
+            strbuf_append(sb, "if ("); i += 3; cont
+        }
+        if (i + 5 <= cn && str_sub(code, i, i + 5) == "elif(" && (i == 0 || (code[i - 1] == 32 || code[i - 1] == 125))) {
+            strbuf_append(sb, "elif ("); i += 5; cont
+        }
+        if (i + 6 <= cn && str_sub(code, i, i + 6) == "while(" && (i == 0 || (code[i - 1] == 32 || code[i - 1] == 125))) {
+            strbuf_append(sb, "while ("); i += 6; cont
+        }
+        # Пробел перед '{' если слева не пробел и не '('
+        if (c == 123 && i > 0 && code[i - 1] != 32 && code[i - 1] != 40) {
+            strbuf_append(sb, " {"); i++; cont
+        }
+        # '}else' / '}elif' -> '} else' / '} elif'
+        if (c == 125 && i + 1 < cn && code[i + 1] != 32 && code[i + 1] != 41 && code[i + 1] != 44 && code[i + 1] != 59) {
+            strbuf_append(sb, "} "); i++; cont
+        }
+        strbuf_append(sb, chr(c))
+        i++
+    }
+    str out_code = ""
+    if (len(code) > 0) { out_code = strbuf_str(sb) }
+    if (len(comm) > 0) {
+        if (len(out_code) > 0) { return out_code + "  " + comm }
+        return comm
+    }
+    return out_code
+}
+
+str format_vira(str src) {
+    dyn str[] raw_lines = str_split(src, "\n")
+    dyn str[] out = []
+    i64 indent = 0
+    i64 blank_run = 0
+    dyn i64[] info = [0, 0, 0, 0]
+
+    for li in range(len(raw_lines)) {
+        str trimmed = rtrim_str(ltrim_str(raw_lines[li]))
+        if (len(trimmed) == 0) {
+            blank_run++
+            i64 max_blanks = (indent == 0) ? 2 : 1
+            if (len(out) > 0 && blank_run <= max_blanks) { push(out, "") }
+            cont
+        }
+        blank_run = 0
+
+        # Склейка одинокой '{' на новой строке к предыдущей строке (стиль K&R)
+        if (trimmed == "{" && len(out) > 0) {
+            str prev = out[len(out) - 1]
+            scan_line_braces(prev, info)
+            if (len(prev) > 0 && info[3] == 0) {
+                out[len(out) - 1] = prev + " {"
+                indent++
+                cont
+            }
+        }
+
+        str norm = normalize_code_line(trimmed)
+        scan_line_braces(norm, info)
+        i64 open_b = info[0]
+        i64 close_b = info[1]
+        i64 lead_c = info[2]
+
+        # Закрывающие '}' в начале строки уменьшают отступ текущей строки
+        i64 cur_indent = indent - lead_c
+        if (cur_indent < 0) { cur_indent = 0 }
+
+        push(out, spaces(cur_indent * 4) + norm)
+
+        indent = indent + open_b - close_b
+        if (indent < 0) { indent = 0 }
+    }
+
+    # Убираем пустые строки в конце и оставляем ровно один '\n'
+    while (len(out) > 0 && len(out[len(out) - 1]) == 0) { pop(out) }
+    if (len(out) == 0) { return "" }
+    return str_join(out, "\n") + "\n"
+}
+
+i32 main(i32 argc, str* argv) {
+    if (argc < 2) {
+        print("Использование: vira-fmt [-w | --check] <file.va ...>")
+        return 0
+    }
+    i32 write_mode = 0
+    i32 check_mode = 0
+    dyn str[] files = []
+    for i in 1..argc {
+        str a = argv[i]
+        if (a == "-w") { write_mode = 1 }
+        elif (a == "--check") { check_mode = 1 }
+        else { push(files, a) }
+    }
+    if (len(files) == 0) {
+        print(c_red() + "✗ Не указаны файлы" + c_reset())
+        return 2
+    }
+
+    i32 dirty = 0
+    for fi in range(len(files)) {
+        str path = files[fi]
+        str src = file_read(path)
+        str fmted = format_vira(src)
+        if (write_mode == 1) {
+            if (fmted != src) {
+                file_write(path, fmted)
+                print(c_green() + "✓ " + c_reset() + path)
+            } else {
+                print(c_gray() + "= " + c_reset() + path)
+            }
+        } elif (check_mode == 1) {
+            if (fmted != src) {
+                print(c_yellow() + "! " + c_reset() + path + c_gray() + " (требует форматирования)" + c_reset())
+                dirty = 1
+            } else {
+                print(c_green() + "✓ " + c_reset() + path)
+            }
+        } else {
+            write_stdout(fmted)
+        }
+    }
+    return dirty
+}

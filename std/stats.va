@@ -6,7 +6,7 @@ import arr_i64;
 import scalar;
 
 module stats {
-# Библиотека прелюдии Vira: stats (42 функций), исходник — этот файл;
+# Библиотека прелюдии Vira: stats (22 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub i64 stats_mean_trunc_i64(dyn i64[] a) {
@@ -14,14 +14,14 @@ module stats {
         i64 s = 0
         i64 i = 0
         while (i < len(a)) { s += a[i]; i++ }
-        return s / len(a)
+        return s // len(a)
     
 }
 
     pub i64 stats_median_low_i64(dyn i64[] a) {
         if (len(a) == 0) { return 0 }
         dyn i64[] s = i64arr_sorted_copy(a)
-        return s[(len(s) - 1) / 2]
+        return s[(len(s) - 1) // 2]
     
 }
 
@@ -31,31 +31,11 @@ module stats {
         if (p > 100) { p = 100 }
         dyn i64[] s = i64arr_sorted_copy(a)
         if (p == 0) { return s[0] }
-        i64 rank = (p * len(s) + 99) / 100
+        i64 rank = (p * len(s) + 99) // 100
         i64 idx = rank - 1
         if (idx < 0) { idx = 0 }
         if (idx > len(s) - 1) { idx = len(s) - 1 }
         return s[idx]
-    
-}
-
-    pub i64 stats_percentile10_i64(dyn i64[] a) {
-        return stats_percentile_i64(a, 10)
-    
-}
-
-    pub i64 stats_percentile25_i64(dyn i64[] a) {
-        return stats_percentile_i64(a, 25)
-    
-}
-
-    pub i64 stats_percentile75_i64(dyn i64[] a) {
-        return stats_percentile_i64(a, 75)
-    
-}
-
-    pub i64 stats_percentile90_i64(dyn i64[] a) {
-        return stats_percentile_i64(a, 90)
     
 }
 
@@ -71,20 +51,6 @@ module stats {
 
     pub i64 stats_iqr_i64(dyn i64[] a) {
         return stats_percentile_i64(a, 75) - stats_percentile_i64(a, 25)
-    
-}
-
-    pub i64 stats_decile_i64(dyn i64[] a, i64 d) {
-        if (d < 0) { d = 0 }
-        if (d > 10) { d = 10 }
-        return stats_percentile_i64(a, d * 10)
-    
-}
-
-    pub i64 stats_quartile_i64(dyn i64[] a, i64 q) {
-        if (q < 1) { q = 1 }
-        if (q > 3) { q = 3 }
-        return stats_percentile_i64(a, q * 25)
     
 }
 
@@ -104,7 +70,7 @@ module stats {
         i64 acc = 0
         i64 i = 0
         while (i < len(a)) { i64 d = a[i] - m; acc += d * d; i++ }
-        return acc / (len(a) - 1)
+        return acc // (len(a) - 1)
     
 }
 
@@ -114,7 +80,7 @@ module stats {
         i64 acc = 0
         i64 i = 0
         while (i < len(a)) { i64 d = a[i] - m; acc += d * d; i++ }
-        return isqrt_i64(acc / len(a))
+        return isqrt(acc // len(a))
     
 }
 
@@ -124,7 +90,7 @@ module stats {
         i64 acc = 0
         i64 i = 0
         while (i < len(a)) { i64 d = a[i] - m; acc += d * d; i++ }
-        return isqrt_i64(acc / (len(a) - 1))
+        return isqrt(acc // (len(a) - 1))
     
 }
 
@@ -133,23 +99,7 @@ module stats {
         i64 acc = 0
         i64 i = 0
         while (i < len(a)) { acc += a[i] * a[i]; i++ }
-        return isqrt_i64(acc / len(a))
-    
-}
-
-    pub i64 stats_gini_x1000_i64(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 i = 0
-        while (i < len(a)) { if (a[i] < 0) { return 0 } i++ }
-        dyn i64[] s = i64arr_sorted_copy(a)
-        i64 tot = 0
-        i = 0
-        while (i < len(s)) { tot += s[i]; i++ }
-        if (tot <= 0) { return 0 }
-        i64 w = 0
-        i = 0
-        while (i < len(s)) { w += (i + 1) * s[i]; i++ }
-        return (2 * w - (len(s) + 1) * tot) * 1000 / (len(s) * tot)
+        return isqrt(acc // len(a))
     
 }
 
@@ -161,7 +111,7 @@ module stats {
         i64 sxx = 0
         i64 i = 0
         while (i < len(a)) { sx += a[i]; sy += b[i]; sxy += a[i] * b[i]; sxx += a[i] * a[i]; i++ }
-        return (len(a) * sxy - sx * sy) * 1000 / (len(a) * len(a))
+        return (len(a) * sxy - sx * sy) * 1000 // (len(a) * len(a))
     
 }
 
@@ -173,7 +123,7 @@ module stats {
         i64 sxx = 0
         i64 i = 0
         while (i < len(a)) { sx += a[i]; sy += b[i]; sxy += a[i] * b[i]; sxx += a[i] * a[i]; i++ }
-        return (len(a) * sxy - sx * sy) * 1000 / (len(a) * (len(a) - 1))
+        return (len(a) * sxy - sx * sy) * 1000 // (len(a) * (len(a) - 1))
     
 }
 
@@ -187,7 +137,7 @@ module stats {
         while (i < len(a)) { sx += a[i]; sy += b[i]; sxy += a[i] * b[i]; sxx += a[i] * a[i]; i++ }
         i64 den = len(a) * sxx - sx * sx
         if (den == 0) { return 0 }
-        return (len(a) * sxy - sx * sy) * 1000000 / den
+        return (len(a) * sxy - sx * sy) * 1000000 // den
     
 }
 
@@ -202,142 +152,7 @@ module stats {
         i64 den = len(a) * sxx - sx * sx
         if (den == 0) { return 0 }
         i64 num = len(a) * sxy - sx * sy
-        return (sy * den - num * sx) * 1000000 / (len(a) * den)
-    
-}
-
-    pub i64 stats_mean_abs_deviation_i64(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 m = i64arr_avg_floor(a)
-        i64 acc = 0
-        i64 i = 0
-        while (i < len(a)) { acc += abs(a[i] - m); i++ }
-        return acc / len(a)
-    
-}
-
-    pub i64 stats_sum_abs_deviation_from_median_i64(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 med = i64arr_median(a)
-        i64 acc = 0
-        i64 i = 0
-        while (i < len(a)) { acc += abs(a[i] - med); i++ }
-        return acc
-    
-}
-
-    pub i64 stats_count_above_mean_i64(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 m = i64arr_avg_floor(a)
-        i64 c = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] > m) { c++ } i++ }
-        return c
-    
-}
-
-    pub i64 stats_count_below_mean_i64(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 m = i64arr_avg_floor(a)
-        i64 c = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] < m) { c++ } i++ }
-        return c
-    
-}
-
-    pub i64 stats_count_above_median_i64(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 med = i64arr_median(a)
-        i64 c = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] > med) { c++ } i++ }
-        return c
-    
-}
-
-    pub i64 stats_mode_frequency_i64(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 best = 0
-        i64 i = 0
-        while (i < len(a)) { i64 c = i64arr_count(a, a[i]); if (c > best) { best = c } i++ }
-        return best
-    
-}
-
-    pub i64 stats_count_outliers_iqr_i64(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 q1 = stats_percentile_i64(a, 25)
-        i64 q3 = stats_percentile_i64(a, 75)
-        i64 iqr = q3 - q1
-        i64 lo2 = 2 * q1 - 3 * iqr
-        i64 hi2 = 2 * q3 + 3 * iqr
-        i64 c = 0
-        i64 i = 0
-        while (i < len(a)) { if (2 * a[i] < lo2 || 2 * a[i] > hi2) { c++ } i++ }
-        return c
-    
-}
-
-    pub i64 stats_trimmed_mean_floor_i64(dyn i64[] a, i64 k) {
-        if (len(a) == 0) { return 0 }
-        if (k < 0) { k = 0 }
-        dyn i64[] s = i64arr_sorted_copy(a)
-        if (2 * k >= len(s)) { return 0 }
-        dyn i64[] mid
-        i64 i = k
-        while (i < len(s) - k) { push(mid, s[i]); i++ }
-        return i64arr_avg_floor(mid)
-    
-}
-
-    pub i64 stats_winsorized_mean_floor_i64(dyn i64[] a, i64 k) {
-        if (len(a) == 0) { return 0 }
-        if (k < 0) { k = 0 }
-        dyn i64[] s = i64arr_sorted_copy(a)
-        if (k >= len(s)) { return i64arr_avg_floor(a) }
-        i64 lo = s[k]
-        i64 hi = s[len(s) - 1 - k]
-        dyn i64[] vals
-        i64 i = 0
-        while (i < len(a)) {
-            i64 v = a[i]
-            if (v < lo) { v = lo }
-            if (v > hi) { v = hi }
-            push(vals, v)
-            i++
-        }
-        return i64arr_avg_floor(vals)
-    
-}
-
-    pub i64 stats_midhinge_i64(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        return (stats_percentile_i64(a, 25) + stats_percentile_i64(a, 75)) / 2
-    
-}
-
-    pub i64 stats_interquartile_mean_floor_i64(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        dyn i64[] s = i64arr_sorted_copy(a)
-        i64 n = len(s)
-        i64 lo = (25 * n + 99) / 100 - 1
-        i64 hi = (75 * n + 99) / 100 - 1
-        if (lo < 0) { lo = 0 }
-        if (hi > n - 1) { hi = n - 1 }
-        dyn i64[] mid
-        i64 i = lo
-        while (i <= hi) { push(mid, s[i]); i++ }
-        return i64arr_avg_floor(mid)
-    
-}
-
-    pub i64 stats_percentile_of_value_x1000_i64(dyn i64[] a, i64 v) {
-        if (len(a) == 0) { return 0 }
-        i64 c = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] <= v) { c++ } i++ }
-        return c * 1000 / len(a)
+        return (sy * den - num * sx) * 1000000 // (len(a) * den)
     
 }
 
@@ -351,7 +166,7 @@ module stats {
             i64 j = i + 1
             while (j < n && s[j] == s[i]) { j++ }
             double p = ((j - i) * 1.0) / (n * 1.0)
-            e = e - p * (log(p) / log(2.0))
+            e = e - p * (log(p) // log(2.0))
             i = j
         }
         return (i64)(e * 1000.0)
@@ -364,7 +179,7 @@ module stats {
         i64 i = 0
         while (i < len(a)) {
             if (a[i] <= 0) { return 0 }
-            sum = sum + 1.0 / (a[i] * 1.0)
+            sum = sum + 1.0 // (a[i] * 1.0)
             i++
         }
         double hm = (len(a) * 1.0) / sum
@@ -390,7 +205,7 @@ module stats {
         double mean = 0.0
         i64 i = 0
         while (i < len(a)) { mean = mean + a[i] * 1.0; i++ }
-        mean = mean / (len(a) * 1.0)
+        mean = mean // (len(a) * 1.0)
         double m2 = 0.0
         double m3 = 0.0
         i = 0
@@ -400,8 +215,8 @@ module stats {
             m3 = m3 + d * d * d
             i++
         }
-        m2 = m2 / (len(a) * 1.0)
-        m3 = m3 / (len(a) * 1.0)
+        m2 = m2 // (len(a) * 1.0)
+        m3 = m3 // (len(a) * 1.0)
         if (m2 == 0.0) { return 0 }
         return (i64)((m3 / (m2 * sqrt(m2))) * 1000.0)
     
@@ -412,7 +227,7 @@ module stats {
         double mean = 0.0
         i64 i = 0
         while (i < len(a)) { mean = mean + a[i] * 1.0; i++ }
-        mean = mean / (len(a) * 1.0)
+        mean = mean // (len(a) * 1.0)
         double m2 = 0.0
         double m4 = 0.0
         i = 0
@@ -422,8 +237,8 @@ module stats {
             m4 = m4 + d * d * d * d
             i++
         }
-        m2 = m2 / (len(a) * 1.0)
-        m4 = m4 / (len(a) * 1.0)
+        m2 = m2 // (len(a) * 1.0)
+        m4 = m4 // (len(a) * 1.0)
         if (m2 == 0.0) { return 0 }
         return (i64)(((m4 / (m2 * m2)) - 3.0) * 1000.0)
     
@@ -440,20 +255,6 @@ module stats {
             i++
         }
         return mx - mn
-    
-}
-
-    pub i64 stats_midrange_x1000_i64(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 mn = a[0]
-        i64 mx = a[0]
-        i64 i = 1
-        while (i < len(a)) {
-            if (a[i] < mn) { mn = a[i] }
-            if (a[i] > mx) { mx = a[i] }
-            i++
-        }
-        return ((mn + mx) * 1000) / 2
     
 }
 

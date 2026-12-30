@@ -17,8 +17,8 @@ Result<Options, str> parse_cli(dyn str[] args) {
         } elif (a == "--top") {
             if (i + 1 >= len(args)) { return Err("no value after --top") }
             str val = args[i + 1]
-            if (!str_is_digit(val)) { return Err("--top expects a number") }
-            top = str_to_i(val)
+            if (!val.isdigit()) { return Err("--top expects a number") }
+            top = stoi(val)
             i += 2
         } else {
             file = a
@@ -40,12 +40,12 @@ dyn str[] collect_args(i32 argc, str* argv) {
 
 # Срезать знаки препинания с краёв слова.
 str strip_punct(str w) {
-    str t = str_trim(w)
+    str t = w.trim()
     while (len(t) > 0) {
-        str first = str_sub(t, 0, 1)
-        str last = str_sub(t, len(t) - 1, len(t))
-        if (!str_is_alpha(first)) { t = str_sub(t, 1, len(t)) }
-        elif (!str_is_alpha(last)) { t = str_sub(t, 0, len(t) - 1) }
+        str first = t.at(0)
+        str last = t.at(len(t) - 1)
+        if (!first.isalpha()) { t = t[1:] }
+        elif (!last.isalpha()) { t = t[:-1] }
         else { break }
     }
     return t
@@ -61,13 +61,13 @@ i32 main(i32 argc, str* argv) {
     }
     Options o = r.unwrap()
 
-    str src = file_read(o.file)
+    str src = fread(o.file)
     if (len(src) == 0) {
         print("error: empty or unreadable file:", o.file)
         return 2
     }
 
-    dyn str[] lines = str_split(src, "\n")
+    dyn str[] lines = src.split("\n")
     i64 nlines = 0
     i64 nwords = 0
 
@@ -78,9 +78,9 @@ i32 main(i32 argc, str* argv) {
     for i in range(len(lines)) {
         str ln = lines[i]
         if (len(ln) > 0) { nlines++ }
-        dyn str[] toks = str_split(ln, " ")
+        dyn str[] toks = ln.split(" ")
         for j in range(len(toks)) {
-            str w = strip_punct(str_to_lower(toks[j]))
+            str w = strip_punct(toks[j].lower())
             if (len(w) == 0) { cont }
             nwords++
             i64 idx = strarr_index_of(words, w)

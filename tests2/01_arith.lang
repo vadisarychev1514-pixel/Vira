@@ -31,6 +31,6 @@ int main() {
     if (f != 3628800) { return 2 }
     if (g != 12) { return 3 }
     if (17 % 5 != 2) { return 4 }
-    if (17 / 5 != 3) { return 5 }
+    if (17 // 5 != 3) { return 5 }
     return 0
 }

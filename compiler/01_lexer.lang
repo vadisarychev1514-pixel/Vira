@@ -67,8 +67,24 @@ str pp_base_name(str p) {
     return nm
 }
 
+i32 pp_is_std_prelude_file(str p) {
+    str b = pp_base_name(p)
+    if (b == "strlib") { b = "str" }
+    if (b == "floatlib") { b = "float" }
+    if (b == "math") { return 0 }
+    return pp_is_prelude_lib(b)
+}
+
+str pp_std_prelude_lib(str p) {
+    str b = pp_base_name(p)
+    if (b == "strlib") { return "str" }
+    if (b == "floatlib") { return "float" }
+    return b
+}
+
 # Переписывает alias. -> realmodule. в строке (только вне строк и комментариев,
 # алиас — целое слово, сразу после него обязательна точка).
+# Если realmodule == "", префикс "alias." вырезается целиком (для ленивой прелюдии).
 str pp_apply_alias(str ln, dyn str[] an, dyn str[] ar) {
     if (len(an) == 0) { return ln }
     str out = ""
@@ -99,8 +115,12 @@ str pp_apply_alias(str ln, dyn str[] an, dyn str[] ar) {
             while (ai < len(an)) {
                 str a = an[ai]
                 if (len(a) > 0 && i + len(a) < n && str_sub(ln, i, i + len(a)) == a && ln[i + len(a)] == 46) {
-                    out = out + ar[ai]
-                    i = i + len(a)
+                    if (len(ar[ai]) == 0) {
+                        i = i + len(a) + 1
+                    } else {
+                        out = out + ar[ai]
+                        i = i + len(a)
+                    }
                     matched = 1
                     break
                 }
@@ -203,17 +223,26 @@ str preprocess(str src) {
                     if (len(tail) >= 3 && str_sub(tail, 0, 2) == "as") {
                         alias_nm = str_trim(str_sub(tail, 2, len(tail)))
                     }
-                    str inc_src = resolve_import_src(inc_p)
-                    if (len(inc_src) > 0) {
-                        if (is_in_list(imp_seen, inc_p) == 0) {
-                            push(imp_seen, inc_p)
-                            push(out, preprocess(inc_src))
-                        }
-                        if (len(alias_nm) > 0) {
-                            str real_nm = pp_mod_name_of(inc_src)
-                            if (len(real_nm) == 0) { real_nm = pp_base_name(inc_p) }
-                            if (len(real_nm) > 0 && real_nm != alias_nm) {
-                                push(al_no, alias_nm); push(al_re, real_nm)
+                    if (len(inc_p) > 4 && str_sub(inc_p, 0, 4) == "std/" && pp_is_std_prelude_file(inc_p) == 1) {
+                        str plib = pp_std_prelude_lib(inc_p)
+                        str mbase = pp_base_name(inc_p)
+                        if (is_in_list(g_imp_libs, plib) == 0) { push(g_imp_libs, plib) }
+                        if (len(mbase) > 0) { push(al_no, mbase); push(al_re, "") }
+                        if (len(alias_nm) > 0 && alias_nm != mbase) { push(al_no, alias_nm); push(al_re, "") }
+                        push(out, "# vira_lazy_import:" + plib)
+                    } else {
+                        str inc_src = resolve_import_src(inc_p)
+                        if (len(inc_src) > 0) {
+                            if (is_in_list(imp_seen, inc_p) == 0) {
+                                push(imp_seen, inc_p)
+                                push(out, preprocess(inc_src))
+                            }
+                            if (len(alias_nm) > 0) {
+                                str real_nm = pp_mod_name_of(inc_src)
+                                if (len(real_nm) == 0) { real_nm = pp_base_name(inc_p) }
+                                if (len(real_nm) > 0 && real_nm != alias_nm) {
+                                    push(al_no, alias_nm); push(al_re, real_nm)
+                                }
                             }
                         }
                     }
@@ -361,10 +390,6 @@ void lex_append(str src) {
             while (i < n && src[i] != 10) { i++ }
             cont
         }
-        if (c == 47 && i + 1 < n && src[i + 1] == 47) {
-            while (i < n && src[i] != 10) { i++ }
-            cont
-        }
         # Числа (int и float)
         if (is_digit(c) == 1) {
             if (c == 48 && i + 1 < n && (src[i + 1] == 120 || src[i + 1] == 88 || src[i + 1] == 98 || src[i + 1] == 66)) {
@@ -392,7 +417,7 @@ void lex_append(str src) {
                         while (hb_k >= 0) {
                             i32 hb_t = hb_dig[hb_k] * hb_radix + hb_carry
                             hb_dig[hb_k] = hb_t % 10
-                            hb_carry = hb_t / 10
+                            hb_carry = hb_t // 10
                             hb_k--
                         }
                         while (hb_carry > 0) {
@@ -401,7 +426,7 @@ void lex_append(str src) {
                             i32 hb_m = 0
                             while (hb_m < len(hb_dig)) { push(hb_nd, hb_dig[hb_m]); hb_m++ }
                             hb_dig = hb_nd
-                            hb_carry = hb_carry / 10
+                            hb_carry = hb_carry // 10
                         }
                     }
                     hj++
@@ -690,7 +715,7 @@ void lex_append(str src) {
         # Двухсимвольные операторы
         if (i + 1 < n) {
             str two = str_sub(src, i, i + 2)
-            if (two == "==" || two == "!=" || two == "<=" || two == ">=" || two == "&&" || two == "||" || two == "++" || two == "--" || two == "+=" || two == "-=" || two == "*=" || two == "/=" || two == "%=" || two == "&=" || two == "|=" || two == "^=" || two == "->" || two == "=>" || two == "??" || two == "?." || two == "<<" || two == ">>" || two == "**" || two == "..") {
+            if (two == "==" || two == "!=" || two == "<=" || two == ">=" || two == "&&" || two == "||" || two == "++" || two == "--" || two == "+=" || two == "-=" || two == "*=" || two == "/=" || two == "%=" || two == "&=" || two == "|=" || two == "^=" || two == "->" || two == "=>" || two == "??" || two == "?." || two == "<<" || two == ">>" || two == "**" || two == ".." || two == "//" || two == ":=") {
                 push(tk_kind, 4)
                 push(tk_val, two)
                 i += 2

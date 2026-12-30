@@ -1,0 +1,375 @@
+# 10: WORM-VIRA — сочная терминальная змейка на базе std/worm_vira.va
+# Запуск: worm-vira (или ./lang run examples/10_snake.va)
+# Управление:
+#   WASD / стрелки — движение
+#   1 / 2 / 3      — режим на стартовом экране (Classic / Wrap / Walls)
+#   P              — пауза
+#   R              — рестарт
+#   Q / Ctrl+C     — выход
+
+import "std/worm_vira.va" as worm;
+
+const i32 W = 28
+const i32 H = 16
+const i32 OX = 3
+const i32 OY = 4
+
+i32 load_best(str path) {
+    str s = str_trim(file_read(path))
+    if (len(s) == 0) { return 0 }
+    i32 v = (i32)str_to_i(s)
+    if (v < 0) { return 0 }
+    return v
+}
+
+void save_best(str path, i32 best) {
+    file_write(path, itos(best) + "\n")
+}
+
+i32 has_cell(dyn i32[] xs, dyn i32[] ys, i32 x, i32 y, i32 start_i) {
+    i32 i = start_i
+    while (i < len(xs)) {
+        if (xs[i] == x && ys[i] == y) { return i }
+        i++
+    }
+    return -1
+}
+
+void build_walls(i32 mode, dyn i32[] wx, dyn i32[] wy) {
+    clear(wx)
+    clear(wy)
+    if (mode != 3) { return }
+    # Симметричные неоновые барьеры с широкими проходами
+    i32 x = 6
+    while (x <= 10) { push(wx, x); push(wy, 4); push(wx, W - 1 - x); push(wy, H - 1 - 4); x++ }
+    x = 17
+    while (x <= 21) { push(wx, x); push(wy, 4); push(wx, W - 1 - x); push(wy, H - 1 - 4); x++ }
+    push(wx, 6); push(wy, 5)
+    push(wx, W - 7); push(wy, H - 6)
+    push(wx, 21); push(wy, 5)
+    push(wx, W - 22); push(wy, H - 6)
+}
+
+void spawn_item(dyn i32[] sx, dyn i32[] sy, dyn i32[] wx, dyn i32[] wy, i32 ox, i32 oy, out i32 fx, out i32 fy) {
+    i32 tries = 0
+    while (tries < 600) {
+        i32 nx = rand() % W
+        i32 ny = rand() % H
+        if ((nx != ox || ny != oy) && has_cell(sx, sy, nx, ny, 0) < 0 && has_cell(wx, wy, nx, ny, 0) < 0) {
+            fx = nx
+            fy = ny
+            return
+        }
+        tries++
+    }
+    fx = 0
+    fy = 0
+}
+
+str mode_label(i32 mode) {
+    if (mode == 2) { return "WRAP" }
+    if (mode == 3) { return "WALLS" }
+    return "CLASSIC"
+}
+
+str snake_color(i32 idx, i32 total) {
+    if (idx == 0) { return worm.rgb_fg(160, 255, 220) }
+    i32 denom = total
+    if (denom < 1) { denom = 1 }
+    i32 r = 20 + (idx * 20) // denom
+    i32 g = 230 - (idx * 120) // denom
+    i32 b = 150 + (idx * 90) // denom
+    if (g < 85) { g = 85 }
+    if (b > 240) { b = 240 }
+    return worm.rgb_fg(r, g, b)
+}
+
+void draw_menu(i32 mode, i32 best) {
+    ptr fb = worm.frame_new()
+    str rst = worm.reset()
+    str bld = worm.bold()
+    str dm = worm.dim()
+    str cyan = worm.rgb_fg(94, 234, 212)
+    str purple = worm.rgb_fg(167, 139, 250)
+    str green = worm.rgb_fg(74, 222, 128)
+    str gold = worm.rgb_fg(250, 204, 21)
+
+    worm.frame_home(fb)
+    worm.frame_box(fb, OX, OY - 1, W * 2 + 2, H + 2, purple)
+
+    worm.frame_at(fb, OX + 16, OY + 2, bld + cyan + "WORM · VIRA" + rst)
+    worm.frame_at(fb, OX + 14, OY + 3, dm + "рекорд: " + rst + gold + itos(best) + rst + "      ")
+
+    str m1 = "  1  CLASSIC  — стены убивают"
+    str m2 = "  2  WRAP     — портал сквозь стены"
+    str m3 = "  3  WALLS    — барьеры внутри поля"
+    if (mode == 1) { m1 = "> 1  CLASSIC  — стены убивают" }
+    if (mode == 2) { m2 = "> 2  WRAP     — портал сквозь стены" }
+    if (mode == 3) { m3 = "> 3  WALLS    — барьеры внутри поля" }
+
+    worm.frame_at(fb, OX + 8, OY + 6, (mode == 1 ? bld + green : dm) + m1 + rst)
+    worm.frame_at(fb, OX + 8, OY + 8, (mode == 2 ? bld + cyan : dm) + m2 + rst)
+    worm.frame_at(fb, OX + 8, OY + 10, (mode == 3 ? bld + purple : dm) + m3 + rst)
+
+    worm.frame_at(fb, OX + 10, OY + 13, bld + "ENTER / SPACE" + rst + dm + " — старт   " + rst + bld + "Q" + rst + dm + " — выход" + rst)
+    worm.frame_flush(fb)
+}
+
+void draw_game(dyn i32[] sx, dyn i32[] sy, dyn i32[] wx, dyn i32[] wy, i32 fx, i32 fy, i32 bx, i32 by, i32 btimer, i32 score, i32 best, i32 mode, i32 paused, i32 over, i32 tick) {
+    ptr fb = worm.frame_new()
+    str rst = worm.reset()
+    str bld = worm.bold()
+    str dm = worm.dim()
+    str border_col = worm.rgb_fg(82, 82, 108)
+    if (mode == 2) { border_col = worm.rgb_fg(56, 189, 248) }
+    if (mode == 3) { border_col = worm.rgb_fg(167, 139, 250) }
+    str wall_col = worm.rgb_fg(139, 92, 246)
+    str food_col = worm.rgb_fg(251, 113, 133)
+    str gold_col = worm.rgb_fg(250, 204, 21)
+    if (tick % 4 < 2) { gold_col = worm.rgb_fg(254, 240, 138) }
+
+    i32 level = 1 + score // 50
+    i32 n = len(sx)
+
+    # Верхний HUD
+    worm.frame_at(fb, OX, OY - 2,
+        bld + worm.rgb_fg(94, 234, 212) + "WORM·VIRA" + rst + "  " +
+        worm.rgb_fg(167, 139, 250) + "[" + mode_label(mode) + "]" + rst + "   " +
+        "Счёт: " + bld + itos(score) + rst + "   " +
+        "Рекорд: " + worm.rgb_fg(250, 204, 21) + itos(best) + rst + "   " +
+        "Длина: " + itos(n) + "   " +
+        "Lvl: " + itos(level) + "        ")
+
+    # Рамка (правая стенка рисуется абсолютной позицией — никогда не съезжает)
+    worm.frame_box(fb, OX, OY - 1, W * 2 + 2, H + 2, border_col)
+
+    # Очистка поля (строго пробелы, по 2 колонки на клетку)
+    str empty_row = ""
+    i32 k = 0
+    while (k < W) { empty_row = empty_row + "  "; k++ }
+    i32 y = 0
+    while (y < H) {
+        worm.frame_at(fb, OX + 1, OY + y, empty_row)
+        y++
+    }
+
+    # Стены (режим WALLS)
+    i32 wi = 0
+    while (wi < len(wx)) {
+        worm.frame_at(fb, OX + 1 + wx[wi] * 2, OY + wy[wi], wall_col + "##" + rst)
+        wi++
+    }
+
+    # Еда
+    worm.frame_at(fb, OX + 1 + fx * 2, OY + fy, bld + food_col + "()" + rst)
+
+    # Бонус с таймером
+    if (btimer > 0) {
+        worm.frame_at(fb, OX + 1 + bx * 2, OY + by, bld + gold_col + "<>" + rst)
+    }
+
+    # Змейка с хвоста к голове (голова всегда поверх)
+    i32 si = n - 1
+    while (si >= 0) {
+        str col = snake_color(si, n)
+        str glyph = "[]"
+        if (si == 0) {
+            glyph = "@@"
+            if (over == 1) {
+                col = worm.rgb_fg(248, 113, 113)
+                glyph = "XX"
+            }
+        }
+        worm.frame_at(fb, OX + 1 + sx[si] * 2, OY + sy[si], bld + col + glyph + rst)
+        si--
+    }
+
+    # Оверлей паузы / Game Over
+    if (paused == 1 && over == 0) {
+        worm.frame_at(fb, OX + 20, OY + H // 2 - 1, bld + worm.rgb_fg(250, 204, 21) + "  ПАУЗА  " + rst)
+        worm.frame_at(fb, OX + 16, OY + H // 2, dm + " P — продолжить " + rst)
+    }
+    if (over == 1) {
+        worm.frame_at(fb, OX + 18, OY + H // 2 - 1, bld + worm.rgb_fg(248, 113, 113) + "  GAME OVER  " + rst)
+        worm.frame_at(fb, OX + 12, OY + H // 2, " R — заново · M — меню · Q — выход ")
+    }
+
+    # Нижняя строка
+    str foot = dm + "  WASD / стрелки · P пауза · R заново · M меню · Q выход" + rst
+    if (btimer > 0) {
+        i32 bars = btimer // 6
+        if (bars < 1) { bars = 1 }
+        str bstr = ""
+        i32 bi = 0
+        while (bi < bars) { bstr = bstr + "="; bi++ }
+        foot = "  " + gold_col + "БОНУС +30 [" + bstr + "]" + rst + "                                "
+    }
+    worm.frame_at(fb, OX, OY + H + 1, foot)
+
+    worm.frame_flush(fb)
+}
+
+i32 main() {
+    srand(time())
+    ptr kbuf = calloc(1, 8)
+    str best_path = worm.home_dir() + "/.vira_snake_best"
+    i32 best = load_best(best_path)
+
+    worm.enter()
+
+    i32 quit = 0
+    i32 mode = 1
+
+    while (quit == 0) {
+        # --- Стартовое меню ---
+        i32 start = 0
+        draw_menu(mode, best)
+        while (quit == 0 && start == 0) {
+            i32 k = worm.key_poll(kbuf)
+            while (k >= 0) {
+                if (k >= 65 && k <= 90) { k += 32 }
+                if (k == 113 || k == 3 || k == 27) { quit = 1; break }
+                if (k == 49) { mode = 1; draw_menu(mode, best) }
+                if (k == 50) { mode = 2; draw_menu(mode, best) }
+                if (k == 51) { mode = 3; draw_menu(mode, best) }
+                if (k == worm.key_up()) {
+                    mode--
+                    if (mode < 1) { mode = 3 }
+                    draw_menu(mode, best)
+                }
+                if (k == worm.key_down()) {
+                    mode++
+                    if (mode > 3) { mode = 1 }
+                    draw_menu(mode, best)
+                }
+                if (k == 10 || k == 13 || k == 32) { start = 1; break }
+                k = worm.key_poll(kbuf)
+            }
+            worm.sleep_ms(20)
+        }
+        if (quit == 1) { break }
+
+        # --- Игровая сессия ---
+        i32 back_menu = 0
+        while (quit == 0 && back_menu == 0) {
+            dyn i32[] wx = []
+            dyn i32[] wy = []
+            build_walls(mode, wx, wy)
+
+            dyn i32[] sx = [W // 2, W // 2 - 1, W // 2 - 2]
+            dyn i32[] sy = [H // 2, H // 2, H // 2]
+            i32 dx = 1
+            i32 dy = 0
+            i32 ndx = 1
+            i32 ndy = 0
+            i32 fx = 0
+            i32 fy = 0
+            i32 bx = -1
+            i32 by = -1
+            i32 btimer = 0
+            spawn_item(sx, sy, wx, wy, -1, -1, fx, fy)
+
+            i32 score = 0
+            i32 paused = 0
+            i32 over = 0
+            i32 restart = 0
+            i32 tick = 0
+            worm.clear_screen()
+
+            while (quit == 0 && restart == 0 && back_menu == 0) {
+                i32 k = worm.key_poll(kbuf)
+                while (k >= 0) {
+                    if (k >= 65 && k <= 90) { k += 32 }
+                    if (k == 113 || k == 3 || k == 27) { quit = 1; break }
+                    if (k == 109) { back_menu = 1; break } # m
+                    if (k == 112 && over == 0) { paused = 1 - paused } # p
+                    if (k == 114) { restart = 1; break } # r
+                    if (over == 0 && paused == 0) {
+                        if ((k == 119 || k == worm.key_up()) && dy == 0)    { ndx = 0; ndy = -1 }
+                        if ((k == 115 || k == worm.key_down()) && dy == 0)  { ndx = 0; ndy = 1 }
+                        if ((k == 97  || k == worm.key_left()) && dx == 0)  { ndx = -1; ndy = 0 }
+                        if ((k == 100 || k == worm.key_right()) && dx == 0) { ndx = 1; ndy = 0 }
+                    }
+                    k = worm.key_poll(kbuf)
+                }
+                if (quit == 1 || restart == 1 || back_menu == 1) { break }
+
+                if (paused == 0 && over == 0) {
+                    dx = ndx
+                    dy = ndy
+                    i32 hx = sx[0] + dx
+                    i32 hy = sy[0] + dy
+
+                    if (mode == 2) {
+                        if (hx < 0) { hx = W - 1 }
+                        if (hx >= W) { hx = 0 }
+                        if (hy < 0) { hy = H - 1 }
+                        if (hy >= H) { hy = 0 }
+                    }
+
+                    i32 hit_wall = 0
+                    if (hx < 0 || hx >= W || hy < 0 || hy >= H) { hit_wall = 1 }
+                    if (has_cell(wx, wy, hx, hy, 0) >= 0) { hit_wall = 1 }
+                    if (has_cell(sx, sy, hx, hy, 0) >= 0) { hit_wall = 1 }
+
+                    if (hit_wall == 1) {
+                        over = 1
+                        if (score > best) { best = score; save_best(best_path, best) }
+                    } else {
+                        i32 ate = 0
+                        i32 ate_bonus = 0
+                        if (hx == fx && hy == fy) { ate = 1 }
+                        if (btimer > 0 && hx == bx && hy == by) { ate_bonus = 1 }
+
+                        i32 tail_x = sx[len(sx) - 1]
+                        i32 tail_y = sy[len(sy) - 1]
+                        i32 i = len(sx) - 1
+                        while (i > 0) {
+                            sx[i] = sx[i - 1]
+                            sy[i] = sy[i - 1]
+                            i--
+                        }
+                        sx[0] = hx
+                        sy[0] = hy
+
+                        if (ate == 1) {
+                            push(sx, tail_x)
+                            push(sy, tail_y)
+                            score += 10
+                            if (score > best) { best = score; save_best(best_path, best) }
+                            spawn_item(sx, sy, wx, wy, bx, by, fx, fy)
+                            if (btimer <= 0 && (rand() % 4 == 0)) {
+                                spawn_item(sx, sy, wx, wy, fx, fy, bx, by)
+                                btimer = 60
+                            }
+                        }
+                        if (ate_bonus == 1) {
+                            push(sx, tail_x)
+                            push(sy, tail_y)
+                            score += 30
+                            btimer = 0
+                            bx = -1
+                            by = -1
+                            if (score > best) { best = score; save_best(best_path, best) }
+                        }
+                    }
+
+                    if (btimer > 0) {
+                        btimer--
+                        if (btimer == 0) { bx = -1; by = -1 }
+                    }
+                }
+
+                draw_game(sx, sy, wx, wy, fx, fy, bx, by, btimer, score, best, mode, paused, over, tick)
+                tick++
+
+                i32 delay = 105 - (score // 10) * 3
+                if (delay < 48) { delay = 48 }
+                worm.sleep_ms(delay)
+            }
+        }
+    }
+
+    worm.leave()
+    return 0
+}

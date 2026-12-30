@@ -1,0 +1,52 @@
+# 106: std/logic.va — солвер, таблица истинности, СДНФ/СКНФ/АНФ и упрощение Куайна-Мак-Класки
+
+import "std/logic.va" as lg;
+
+int main() {
+    # 1. Тавтология (закон Пирса) и противоречие
+    if (!lg.is_tautology("((A -> B) -> A) -> A")) { return 1 }
+    if (!lg.is_contradiction("A & !A")) { return 2 }
+    if (!lg.is_satisfiable("A -> B")) { return 3 }
+    if (lg.count_true("A -> B") != 3) { return 4 }
+
+    # 2. Законы де Моргана и эквивалентность разных синтаксисов
+    if (!lg.equiv("!(A | B)", "!A & !B")) { return 5 }
+    if (!lg.equiv("A => B", "~A \\/ B")) { return 6 }
+    if (!lg.equiv("(A and B) xor C", "(A /\\ B) ^ C")) { return 7 }
+
+    # 3. Солвер (все решения)
+    dyn i64[] sols = lg.solve_all("(A -> B) & (B -> C) & !C")
+    # Единственное решение: A=0, B=0, C=0 -> маска 0
+    if (len(sols) != 1 || sols[0] != 0) { return 8 }
+    if (lg.solve_text("(A -> B) & (B -> C) & !C") != "A=0, B=0, C=0") { return 9 }
+
+    # 4. Полином Жегалкина (АНФ): A | B == A ^ B ^ (A & B)
+    str anf_or = lg.anf("A | B")
+    print("ANF(A|B):", anf_or)
+    if (!lg.equiv("A | B", anf_or)) { return 10 }
+
+    # 5. СДНФ и СКНФ
+    str s1 = lg.sdnf("A ^ B")
+    str k1 = lg.sknf("A ^ B")
+    if (!lg.equiv("A ^ B", s1) || !lg.equiv("A ^ B", k1)) { return 11 }
+
+    # 6. Упрощение (Куайн-Мак-Класки)
+    str sim1 = lg.simplify("(A & B) | (A & !B)")
+    str sim2 = lg.simplify("(A -> B) & (!A -> B)")
+    str sim3 = lg.simplify("!(A | B)")
+    str sim4 = lg.simplify("((x -> y) & (y -> z)) | (x & y & z)")
+    print("simplify 1:", sim1)
+    print("simplify 2:", sim2)
+    print("simplify 3:", sim3)
+    print("simplify 4:", sim4)
+    if (sim1 != "A" || sim2 != "B") { return 12 }
+    if (!lg.equiv("!(A | B)", sim3)) { return 13 }
+    if (!lg.equiv("((x -> y) & (y -> z)) | (x & y & z)", sim4)) { return 14 }
+
+    # 7. Таблица истинности
+    str tt = lg.truth_table("A & B")
+    if (str_find(tt, "1 1 | 1") < 0 || str_find(tt, "1 0 | 0") < 0) { return 15 }
+
+    print("LOGIC_OK")
+    return 0
+}

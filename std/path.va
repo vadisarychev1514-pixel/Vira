@@ -31,8 +31,4 @@ module path {
         if (i <= 0) { return "" }
         return str_sub(b, i, n)
     }
-
-    pub i1 exists(str p) {
-        return len(file_read(p)) > 0
-    }
 }

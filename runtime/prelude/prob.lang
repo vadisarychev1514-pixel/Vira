@@ -148,4 +148,3 @@ i64 prob_negative_binomial_expected_x1000_i64(i64 r, i64 pn, i64 pd) {
         return r * pd * 1000 / pn
     
 }
-

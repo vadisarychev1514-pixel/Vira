@@ -175,11 +175,8 @@ int main() {
     dyn i64[] v92 = [42]
     print(stats_range_i64(v92))
     dyn i64[] v93 = [1, 9]
-    print(stats_midrange_x1000_i64(v93))
     dyn i64[] v94 = [-4, 3]
-    print(stats_midrange_x1000_i64(v94))
     dyn i64[] v95 = [0, 7]
-    print(stats_midrange_x1000_i64(v95))
     dyn i64[] v96 = [2, 2, 1, 1, 3]
     print(stats_mode_smallest_i64(v96))
     dyn i64[] v97 = [5, 5, 5, 2, 2]
@@ -237,13 +234,9 @@ int main() {
     dyn i64[] v119 = [0, 0, 0, 0, 0, 0, 0, 0, 0]
     print(graph_edges_flat_i64(v119, 3))
     dyn i64[] v120 = [1, 2, 2, 1]
-    print(mat_count_distinct_i64(v120, 2, 2))
     dyn i64[] v121 = [5, 5, 5, 5]
-    print(mat_count_distinct_i64(v121, 2, 2))
     dyn i64[] v122 = [-1, 0, 7, -1]
-    print(mat_count_distinct_i64(v122, 2, 2))
     dyn i64[] v123 = [1, 2]
-    print(mat_count_distinct_i64(v123, 2, 2))
     dyn i64[] v124 = [1, 0, 0, 1]
     print(mat_is_orthogonal_i64(v124, 2))
     dyn i64[] v125 = [0, -1, 1, 0]
@@ -265,68 +258,31 @@ int main() {
     dyn i64[] v133 = []
     print(mat_sum_abs_i64(v133, 0, 0))
     dyn i64[] v134 = [1, 2, 3, 4]
-    print(mat_count_odd_i64(v134, 2, 2))
     dyn i64[] v135 = [-3, -2, 0, 7]
-    print(mat_count_odd_i64(v135, 2, 2))
     dyn i64[] v136 = [1, -2, 3, 0]
-    print(mat_negate_copy_i64(v136, 2, 2))
     dyn i64[] v137 = [5]
-    print(mat_negate_copy_i64(v137, 1, 1))
     dyn i64[] v138 = []
-    print(mat_negate_copy_i64(v138, 0, 0))
     dyn i64[] v139 = [4, 1, 2, 5]
-    print(mat_is_strictly_diagonally_dominant_i64(v139, 2))
     dyn i64[] v140 = [2, 2, 0, 3]
-    print(mat_is_strictly_diagonally_dominant_i64(v140, 2))
     dyn i64[] v141 = [-5, 1, 0, 0, 4, 1, 1, 0, 3]
-    print(mat_is_strictly_diagonally_dominant_i64(v141, 3))
     dyn str[] v142 = ["flower", "flow", "flight"]
-    print(str_longest_common_prefix_many(v142))
     dyn str[] v143 = ["dog", "racecar", "car"]
-    print(str_longest_common_prefix_many(v143))
     dyn str[] v144 = ["alone"]
-    print(str_longest_common_prefix_many(v144))
     dyn str[] v145 = []
-    print(str_longest_common_prefix_many(v145))
     dyn str[] v146 = ["running", "jogging", "walking"]
-    print(str_longest_common_suffix_many(v146))
     dyn str[] v147 = ["abc", "def"]
-    print(str_longest_common_suffix_many(v147))
     dyn str[] v148 = ["test"]
-    print(str_longest_common_suffix_many(v148))
     dyn str[] v149 = []
-    print(str_longest_common_suffix_many(v149))
-    print(str_is_identifier_i64("abc_1"))
-    print(str_is_identifier_i64("_x9"))
-    print(str_is_identifier_i64("9x"))
-    print(str_is_identifier_i64(""))
-    print(str_is_identifier_i64("a-b"))
     print(str_extract_ints_i64("a12b-3c45"))
     print(str_extract_ints_i64("7-2"))
     print(str_extract_ints_i64("no digits"))
     print(str_extract_ints_i64("-5x--7"))
-    print(str_sum_ints_i64("a12b-3c45"))
-    print(str_sum_ints_i64("7-2"))
-    print(str_sum_ints_i64("x"))
     print(str_natural_cmp_i64("a2", "a10"))
     print(str_natural_cmp_i64("a10", "a2"))
     print(str_natural_cmp_i64("a10", "a10x"))
     print(str_natural_cmp_i64("x01", "x1"))
     print(str_natural_cmp_i64("b", "a"))
     print(str_natural_cmp_i64("same", "same"))
-    print(str_longest_palindromic_substring_len_i64("abba"))
-    print(str_longest_palindromic_substring_len_i64("abc"))
-    print(str_longest_palindromic_substring_len_i64(""))
-    print(str_longest_palindromic_substring_len_i64("racecar"))
-    print(str_longest_palindromic_substring_len_i64("aabbaa"))
-    print(str_count_distinct_chars_i64("aabbc"))
-    print(str_count_distinct_chars_i64(""))
-    print(str_count_distinct_chars_i64("abcabc"))
-    print(str_count_distinct_chars_i64("aA"))
-    print(str_first_non_repeated_char_i64("aabbcdd"))
-    print(str_first_non_repeated_char_i64("aabb"))
-    print(str_first_non_repeated_char_i64("xyz"))
-    print(str_first_non_repeated_char_i64(""))
     dyn i64[] v150 = [1, 2, 3]
     dyn i64[] v151 = [3, 1, 2]
     print(i64arr_is_permutation_of_i64(v150, v151))
@@ -340,11 +296,8 @@ int main() {
     dyn i64[] v157 = [1, 2, 3]
     print(i64arr_is_permutation_of_i64(v156, v157))
     dyn i64[] v158 = [1, 2, 3]
-    print(i64arr_all_distinct_i64(v158))
     dyn i64[] v159 = [1, 2, 2]
-    print(i64arr_all_distinct_i64(v159))
     dyn i64[] v160 = []
-    print(i64arr_all_distinct_i64(v160))
     dyn i64[] v161 = [3, 1, 3, 2, 1]
     print(i64arr_dedupe_sorted_copy_i64(v161))
     dyn i64[] v162 = []
@@ -353,13 +306,10 @@ int main() {
     print(i64arr_dedupe_sorted_copy_i64(v163))
     dyn i64[] v164 = [1, 3, 5]
     dyn i64[] v165 = [2, 4]
-    print(i64arr_interleave_copy_i64(v164, v165))
     dyn i64[] v166 = []
     dyn i64[] v167 = [7]
-    print(i64arr_interleave_copy_i64(v166, v167))
     dyn i64[] v168 = []
     dyn i64[] v169 = []
-    print(i64arr_interleave_copy_i64(v168, v169))
     dyn i64[] v170 = [1, 2, 3]
     dyn i64[] v171 = [10, 20]
     print(i64arr_zip_sum_copy_i64(v170, v171))
@@ -368,10 +318,8 @@ int main() {
     print(i64arr_zip_sum_copy_i64(v172, v173))
     dyn i64[] v174 = [2, 3, 4]
     dyn i64[] v175 = [5, 6]
-    print(i64arr_zip_product_copy_i64(v174, v175))
     dyn i64[] v176 = [-2, 3]
     dyn i64[] v177 = [4, -5]
-    print(i64arr_zip_product_copy_i64(v176, v177))
     dyn i64[] v178 = [5, 1, 4, 2]
     print(i64arr_kth_smallest_i64(v178, 3))
     dyn i64[] v179 = [5, 1, 4, 2]
@@ -403,32 +351,5 @@ int main() {
     print(i64arr_max_gap_sorted_i64(v194))
     dyn i64[] v195 = [-5, 5]
     print(i64arr_max_gap_sorted_i64(v195))
-    print(collatz_sequence_i64(6))
-    print(collatz_sequence_i64(1))
-    print(collatz_sequence_i64(0))
-    print(collatz_sequence_i64(5))
-    print(aliquot_sequence_i64(12, 10))
-    print(aliquot_sequence_i64(6, 3))
-    print(aliquot_sequence_i64(1, 10))
-    print(aliquot_sequence_i64(0, 10))
-    print(aliquot_sequence_i64(12, 0))
-    print(digit_occurrences_upto_i64(20, 1))
-    print(digit_occurrences_upto_i64(100, 0))
-    print(digit_occurrences_upto_i64(5, 9))
-    print(digit_occurrences_upto_i64(-3, 0))
-    print(digit_occurrences_upto_i64(9, 9))
-    print(sum_digit_sums_upto_i64(9))
-    print(sum_digit_sums_upto_i64(20))
-    print(sum_digit_sums_upto_i64(0))
-    print(sum_digit_sums_upto_i64(-1))
-    print(date_is_business_day_iso("2024-01-06"))
-    print(date_is_business_day_iso("2024-01-08"))
-    print(date_is_business_day_iso("bad"))
-    print(date_is_business_day_iso("2024-01-07"))
-    print(date_add_business_days_iso("2024-01-05", 1))
-    print(date_add_business_days_iso("2024-01-08", -1))
-    print(date_add_business_days_iso("2024-01-06", 1))
-    print(date_add_business_days_iso("bad", 1))
-    print(date_add_business_days_iso("2024-01-08", 0))
     return 0
 }

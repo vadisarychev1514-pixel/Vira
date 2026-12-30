@@ -1,0 +1,16 @@
+{
+  "iconDefinitions": {
+    "vira": {
+      "iconPath": "./vira.svg"
+    }
+  },
+  "languageIds": {
+    "langconc": "vira",
+    "vira": "vira"
+  },
+  "fileExtensions": {
+    "va": "vira",
+    "lang": "vira",
+    "ce": "vira"
+  }
+}

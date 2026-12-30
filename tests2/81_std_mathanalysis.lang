@@ -1,0 +1,146 @@
+# 81: std/mathanalysis.va — дифференцирование, интегралы, корни, оптимизация, ОДУ, полиномы, ряды, пределы
+
+import "std/mathanalysis.va" as ma;
+
+double f_cube(double x) { return x * x * x }
+double f_quad(double x) { return x * x - 2.0 }
+double f_parab(double x) { return (x - 3.0) * (x - 3.0) + 1.0 }
+double f_neg_parab(double x) { return -(x - 2.0) * (x - 2.0) + 5.0 }
+double ode_exp(double x, double y) { return y }
+double seq_e_like(double n) { return pow(1.0 + 1.0 / n, n) }
+double f_bowl(dyn double[] x) { return (x[0] - 2.0) * (x[0] - 2.0) + (x[1] + 3.0) * (x[1] + 3.0) }
+double f_2d_xy(double x, double y) { return x * y }
+double f_mc_sum(dyn double[] x) { return x[0] + x[1] }
+dyn double[] harm_osc(double t, dyn double[] y) { return [y[1], -y[0]] }
+
+bool close(double a, double b, double eps) {
+    return fabs(a - b) < eps
+}
+
+int main() {
+    # 1. Производные (x^3 в x=2 -> f'=12, f''=12)
+    double d1 = ma.deriv(f_cube, 2.0)
+    double d2 = ma.deriv2(f_cube, 2.0)
+    double dr = ma.deriv_richardson(f_cube, 2.0)
+    if (!close(d1, 12.0, 0.0001)) { return 1 }
+    if (!close(d2, 12.0, 0.001)) { return 2 }
+    if (!close(dr, 12.0, 0.000001)) { return 3 }
+
+    # 2. Интегралы x^3 на [0, 2] -> 2^4 / 4 = 4.0
+    double it = ma.integrate_trapezoid(f_cube, 0.0, 2.0, 1000)
+    double is = ma.integrate_simpson(f_cube, 0.0, 2.0, 100)
+    double ir = ma.integrate_romberg(f_cube, 0.0, 2.0, 6)
+    if (!close(it, 4.0, 0.001)) { return 4 }
+    if (!close(is, 4.0, 0.000001)) { return 5 }
+    if (!close(ir, 4.0, 0.000001)) { return 6 }
+
+    # 3. Корни x^2 - 2 = 0 -> sqrt(2)
+    var r_bis = ma.bisect(f_quad, 1.0, 2.0)
+    var r_new = ma.newton(f_quad, 1.5)
+    var r_sec = ma.secant(f_quad, 1.0, 2.0)
+    var r_bad = ma.bisect(f_quad, 2.0, 3.0)
+    double sq2 = sqrt(2.0)
+    if (r_bis.is_err() || !close(r_bis.unwrap(), sq2, 0.000001)) { return 7 }
+    if (r_new.is_err() || !close(r_new.unwrap(), sq2, 0.000001)) { return 8 }
+    if (r_sec.is_err() || !close(r_sec.unwrap(), sq2, 0.000001)) { return 9 }
+    if (!r_bad.is_err()) { return 10 }
+
+    # 4. Оптимизация золотым сечением
+    double xmin = ma.minimize_golden(f_parab, 0.0, 6.0)
+    double xmax = ma.maximize_golden(f_neg_parab, 0.0, 5.0)
+    if (!close(xmin, 3.0, 0.00001)) { return 11 }
+    if (!close(xmax, 2.0, 0.00001)) { return 12 }
+
+    # 5. ОДУ y' = y, y(0) = 1 -> y(1) = e
+    double ye = ma.ode_euler(ode_exp, 0.0, 1.0, 1.0, 1000)
+    double yrk = ma.ode_rk4(ode_exp, 0.0, 1.0, 1.0, 50)
+    dyn double[] traj = ma.ode_rk4_trajectory(ode_exp, 0.0, 1.0, 1.0, 10)
+    double e_val = exp(1.0)
+    if (!close(ye, e_val, 0.01)) { return 13 }
+    if (!close(yrk, e_val, 0.000001)) { return 14 }
+    if (len(traj) != 11 || !close(traj[10], e_val, 0.0001)) { return 15 }
+
+    # 6. Полиномы и ряды Тейлора
+    dyn double[] p = [1.0, 2.0, 3.0]   # 1 + 2x + 3x^2
+    if (!close(ma.poly_eval(p, 2.0), 17.0, 0.000001)) { return 16 }
+    dyn double[] dp = ma.poly_deriv(p) # 2 + 6x
+    if (len(dp) != 2 || !close(ma.poly_eval(dp, 2.0), 14.0, 0.000001)) { return 17 }
+    dyn double[] ip = ma.poly_integral([2.0, 6.0], 1.0) # 1 + 2x + 3x^2
+    if (len(ip) != 3 || !close(ma.poly_eval(ip, 2.0), 17.0, 0.000001)) { return 18 }
+
+    if (!close(ma.taylor_exp(1.0, 15), e_val, 0.000001)) { return 19 }
+    if (!close(ma.taylor_sin(1.0, 10), sin(1.0), 0.000001)) { return 20 }
+    if (!close(ma.taylor_cos(1.0, 10), cos(1.0), 0.000001)) { return 21 }
+
+    # 7. Предел (1 + 1/n)^n -> e
+    var lim = ma.limit_seq(seq_e_like, 16, 10000000, 0.00001)
+    if (lim.is_err() || !close(lim.unwrap(), e_val, 0.001)) { return 22 }
+
+    # 8. Векторный анализ, кратные интегралы и градиентный спуск
+    dyn double[] g = ma.gradient(f_bowl, [4.0, -1.0], 0.00001)
+    if (len(g) != 2 || !close(g[0], 4.0, 0.001) || !close(g[1], 4.0, 0.001)) { return 23 }
+    dyn double[] H = ma.hessian(f_bowl, [0.0, 0.0], 0.0001)
+    if (len(H) != 4 || !close(H[0], 2.0, 0.01) || !close(H[3], 2.0, 0.01) || !close(H[1], 0.0, 0.01)) { return 24 }
+    dyn double[] xmin_v = ma.grad_descent(f_bowl, [0.0, 0.0], 0.1, 200, 0.00001)
+    if (!close(xmin_v[0], 2.0, 0.001) || !close(xmin_v[1], -3.0, 0.001)) { return 25 }
+    # Двойной интеграл x*y по [0,2]x[0,3] = (2^2/2)*(3^2/2) = 2 * 4.5 = 9.0
+    double i2d = ma.integrate_2d(f_2d_xy, 0.0, 2.0, 0.0, 3.0, 20, 20)
+    if (!close(i2d, 9.0, 0.001)) { return 26 }
+    # Монте-Карло (x+y) по [0,1]x[0,1] -> 1.0
+    double imc = ma.integrate_monte_carlo(f_mc_sum, [0.0, 0.0], [1.0, 1.0], 20000)
+    if (!close(imc, 1.0, 0.05)) { return 27 }
+
+    # 9. Линейная алгебра на double-матрицах
+    dyn double[] A = [2.0, 1.0, 1.0, 3.0]
+    dyn double[] b = [5.0, 10.0]
+    # 2x+y=5, x+3y=10 -> x=1, y=3
+    var sol = ma.solve_linear_gauss(A, b, 2)
+    if (sol.is_err()) { return 28 }
+    dyn double[] sol_v = sol.unwrap()
+    if (!close(sol_v[0], 1.0, 0.0001) || !close(sol_v[1], 3.0, 0.0001)) { return 28 }
+    if (!close(ma.mat_det_d(A, 2), 5.0, 0.0001)) { return 29 }
+    var Ainv = ma.mat_inv_d(A, 2)
+    if (Ainv.is_err()) { return 30 }
+    dyn double[] prod = ma.mat_mul_d(A, Ainv.unwrap(), 2, 2, 2)
+    if (!close(prod[0], 1.0, 0.0001) || !close(prod[1], 0.0, 0.0001) || !close(prod[3], 1.0, 0.0001)) { return 31 }
+    # Собственные значения [[2,1],[1,3]]: (5 +/- sqrt(5))/2 -> max ~ 3.618034
+    double lam = ma.power_iteration(A, 2, 100, 0.000001)
+    if (!close(lam, 0.5 * (5.0 + sqrt(5.0)), 0.0001)) { return 32 }
+    # МНК: точки (0,1), (1,3), (2,5) -> y = 1 + 2x
+    var lsq = ma.least_squares_poly([0.0, 1.0, 2.0], [1.0, 3.0, 5.0], 1)
+    if (lsq.is_err()) { return 33 }
+    dyn double[] lsq_v = lsq.unwrap()
+    if (!close(lsq_v[0], 1.0, 0.0001) || !close(lsq_v[1], 2.0, 0.0001)) { return 33 }
+
+    # 10. Интерполяция
+    if (!close(ma.interp_linear([0.0, 2.0, 4.0], [0.0, 4.0, 0.0], 1.0), 2.0, 0.0001)) { return 34 }
+    if (!close(ma.interp_lagrange([0.0, 1.0, 2.0], [1.0, 2.0, 5.0], 3.0), 10.0, 0.0001)) { return 35 }
+
+    # 11. Система ОДУ: гармонический осциллятор y0'=y1, y1'=-y0, y(0)=[1,0] -> y(pi/2)=[0,-1]
+    double half_pi = 1.5707963267948966
+    dyn double[] y_end = ma.ode_rk4_system(harm_osc, 0.0, [1.0, 0.0], half_pi, 100)
+    if (!close(y_end[0], 0.0, 0.0001) || !close(y_end[1], -1.0, 0.0001)) { return 36 }
+
+    # 12. FFT (прямое + обратное должно восстановить исходный сигнал)
+    dyn double[] re = [1.0, 2.0, 3.0, 4.0]
+    dyn double[] im = [0.0, 0.0, 0.0, 0.0]
+    var fft1 = ma.fft_inplace(re, im, 0)
+    var fft2 = ma.fft_inplace(re, im, 1)
+    if (fft1.is_err() || fft2.is_err()) { return 37 }
+    if (!close(re[0], 1.0, 0.0001) || !close(re[3], 4.0, 0.0001) || !close(im[2], 0.0, 0.0001)) { return 38 }
+
+    # 13. УРЧП: теплопроводность и волновое уравнение
+    var heat_bad = ma.pde_heat_1d([0.0, 10.0, 0.0], 1.0, 0.1, 0.01, 5) # r = 1.0 > 0.5
+    var heat_ok = ma.pde_heat_1d([0.0, 10.0, 20.0, 10.0, 0.0], 0.1, 1.0, 1.0, 10)
+    if (!heat_bad.is_err() || heat_ok.is_err()) { return 39 }
+    dyn double[] hu = heat_ok.unwrap()
+    if (hu[2] >= 20.0 || hu[2] <= 0.0) { return 40 }
+
+    var wave_ok = ma.pde_wave_1d([0.0, 1.0, 2.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0], 1.0, 1.0, 0.5, 4)
+    if (wave_ok.is_err()) { return 41 }
+    dyn double[] wv = wave_ok.unwrap()
+    if (len(wv) != 5) { return 42 }
+
+    print("MATHANALYSIS_OK")
+    return 0
+}

@@ -129,9 +129,9 @@ void set_var_uns(str vn, i32 isu) {
 }
 
 i32 is_type_kw(str w) {
-    if (w == "i1" || w == "bool" || w == "i8" || w == "i16" || w == "i24" || w == "i32" || w == "i48" || w == "i64" || w == "i96" || w == "i128" || w == "bi" || w == "isize" || w == "enum" || is_uns_ty(w) == 1) { return 1 }
-    if (w == "int" || w == "void" || w == "str" || w == "string" || w == "char" || w == "ptr" || w == "float" || w == "double" || w == "decimal" || w == "bdecimal") { return 1 }
-    if (w == "dyn" || w == "var_type" || w == "var_dyn_type" || w == "list" || w == "dict" || w == "object" || w == "any" || w == "Thread" || w == "HttpClient" || w == "HttpResponse" || w == "TcpListener" || w == "TcpClient" || w == "UdpClient") { return 1 }
+    if (w == "i1" || w == "bool" || w == "i8" || w == "i16" || w == "i24" || w == "i32" || w == "i48" || w == "i64" || w == "i96" || w == "i128" || w == "bi" || w == "isize" || w == "iint" || w == "u" || w == "enum" || is_uns_ty(w) == 1) { return 1 }
+    if (w == "int" || w == "void" || w == "str" || w == "string" || w == "char" || w == "chr" || w == "ptr" || w == "float" || w == "flt" || w == "f32" || w == "double" || w == "f64" || w == "decimal" || w == "dec" || w == "d32" || w == "d64" || w == "d128" || w == "bdecimal") { return 1 }
+    if (w == "dyn" || w == "var_type" || w == "var_dyn_type" || w == "list" || w == "dict" || w == "object" || w == "obj" || w == "Thread" || w == "HttpClient" || w == "HttpResponse" || w == "TcpListener" || w == "TcpClient" || w == "UdpClient") { return 1 }
     if (len(w) > 8) {
         if (str_sub(w, 0, 8) == "var_dyn_") {
             str sub = str_sub(w, 8, len(w))
@@ -164,6 +164,7 @@ i32 is_type_start() {
     if (w == "(" && pk_kind(1) == 3 && is_type_kw(pk_val(1)) == 1) { return 1 }
     if (w == "&" && pk_kind(1) == 3 && is_type_kw(pk_val(1)) == 1 && pk_kind(2) == 3) { return 1 }
     if (is_type_kw(w) == 1) {
+        if ((w == "u" || w == "chr") && (find_var(w) >= 0 || find_global(w) >= 0)) { return 0 }
         if (pk_kind(1) == 3 || pk_val(1) == "*" || pk_val(1) == "[" || pk_val(1) == "?" || pk_val(1) == "<") { return 1 }
     }
     return 0
@@ -220,19 +221,18 @@ str to_llvm_ty(str w) {
     if (w == "i24" || w == "u24") { return "i24" }
     if (w == "i32" || w == "u32") { return "i32" }
     if (w == "i48" || w == "u48") { return "i48" }
-    if (w == "i64" || w == "u64" || w == "usize" || w == "isize") { return "i64" }
+    if (w == "i64" || w == "u64" || w == "u" || w == "usize" || w == "isize" || w == "iint") { return "i64" }
     if (w == "i96" || w == "u96") { return "i96" }
     if (w == "i128" || w == "u128") { return "i128" }
     if (w == "bi") { return "%__Bi*" }
-    if (w == "float") { return "float" }
-    if (w == "double" || w == "decimal") { return "double" }
-    if (w == "bdecimal") { return "%Dec*" }
-    if (w == "dyn" || w == "var_dyn_type" || w == "object" || w == "any") { return "%__Dyn" }
-    if (w == "Thread" || w == "HttpClient") { return "ptr" }
+    if (w == "float" || w == "flt" || w == "f32") { return "float" }
+    if (w == "double" || w == "f64") { return "double" }
+    if (w == "decimal" || w == "bdecimal" || w == "dec" || w == "d32" || w == "d64" || w == "d128") { return "%Dec*" }
+    if (w == "int" || w == "dyn" || w == "var_dyn_type") { return "%__Dyn" }
+    if (w == "Thread" || w == "HttpClient" || w == "object" || w == "obj") { return "ptr" }
     if (w == "HttpResponse") { return "%__HttpResp" }
     if (w == "TcpListener" || w == "TcpClient" || w == "UdpClient") { return "i32" }
     if (w == "var_type") { return "i64" }
-    if (w == "object" || w == "any") { return "i64" }
     if (len(w) > 8) {
         if (str_sub(w, 0, 8) == "var_dyn_") { return "%__Dyn" }
     }
@@ -243,7 +243,7 @@ str to_llvm_ty(str w) {
     }
     if (w == "void") { return "void" }
     if (w == "str" || w == "string") { return "i8*" }
-    if (w == "char") { return "i8" }
+    if (w == "char" || w == "chr") { return "i8" }
     if (w == "ptr" || w == "list" || w == "dict") { return "ptr" }
     if (find_del_ret(w) != "") { return "ptr" }
     if (find_struct(w) >= 0) { return "%" + w }
@@ -403,6 +403,10 @@ str parse_ty_str(dyn str[] out_elem) {
     }
     if (b == "dict") {
         push(out_elem, "__dict")
+        return "ptr"
+    }
+    if (b == "obj" || b == "object") {
+        push(out_elem, "__obj")
         return "ptr"
     }
     if (b == "list") {

@@ -79,17 +79,18 @@ i32 main() {
         print($"  -> {i}: {dist[i]}")
     }
 
-    # Восстановление пути 0 -> 4: идём назад по prev, разворачиваем вручную.
+    # Восстановление пути 0 -> 4 через срез с шагом back[::-1].
     dyn i64[] back = []
     i64 cur = 4
     while (cur >= 0) {
         push(back, cur)
         cur = prev[cur]
     }
+    dyn i64[] fwd = back[::-1]
     str path = ""
-    for k in range(len(back)) {
+    for k in range(len(fwd)) {
         if (k > 0) { path = path + " -> " }
-        path = path + str_from_i64(back[len(back) - 1 - k])
+        path = path + itos(fwd[k])
     }
     print("path 0->4:", path)
 

@@ -7,32 +7,38 @@
 module olymp {
 
     # Сумма k-х степеней: 1^k + 2^k + ... + n^k (n <= 0 или k < 0 -> 0)
+    # O(1) для k = 0..3 (формулы Фаульхабера), иначе цикл.
     pub i64 sum_k_powers_i64(i64 n, i64 k) {
         if (n <= 0 || k < 0) { return 0 }
+        if (k == 0) { return n }
+        if (k == 1) { return n * (n + 1) // 2 }
+        if (k == 2) { return n * (n + 1) * (2 * n + 1) // 6 }
+        if (k == 3) {
+            i64 t = n * (n + 1) // 2
+            return t * t
+        }
         i64 s = 0
         i64 i = 1
         while (i <= n) { s = s + ipow(i, k); i++ }
         return s
     }
 
-    # Сумма арифметической прогрессии из n членов: a1, a1+d, ... (n <= 0 -> 0)
+    # Сумма арифметической прогрессии из n членов: O(1)
     pub i64 sum_arith_prog_i64(i64 a1, i64 d, i64 n) {
         if (n <= 0) { return 0 }
-        i64 s = 0
-        i64 t = a1
-        i64 i = 0
-        while (i < n) { s = s + t; t = t + d; i++ }
-        return s
+        return (2 * a1 + d * (n - 1)) * n // 2
     }
 
-    # Сумма геометрической прогрессии из n членов: a1, a1*q, ... (n <= 0 -> 0)
+    # Сумма геометрической прогрессии из n членов: O(log n)
     pub i64 sum_geom_prog_i64(i64 a1, i64 q, i64 n) {
         if (n <= 0) { return 0 }
-        i64 s = 0
-        i64 t = a1
-        i64 i = 0
-        while (i < n) { s = s + t; t = t * q; i++ }
-        return s
+        if (q == 1) { return a1 * n }
+        if (q == 0) { return a1 }
+        if (q == -1) {
+            if ((n & 1) == 0) { return 0 }
+            return a1
+        }
+        return a1 * (ipow(q, n) - 1) // (q - 1)
     }
 
     # Число Фробениуса для монет a и b: наибольшее непредставимое в виде
@@ -58,20 +64,46 @@ module olymp {
         return 0
     }
 
-    # Число инверсий массива (пары i < j с a[i] > a[j])
+    # Число инверсий массива (пары i < j с a[i] > a[j]): O(n log n) merge sort
     pub i64 inversion_count_i64(dyn i64[] a) {
-        i64 c = 0
         i64 n = len(a)
+        if (n <= 1) { return 0 }
+        dyn i64[] arr
+        dyn i64[] tmp
         i64 i = 0
-        while (i < n) {
-            i64 j = i + 1
-            while (j < n) {
-                if (a[i] > a[j]) { c++ }
-                j++
+        while (i < n) { push(arr, a[i]); push(tmp, 0); i++ }
+        i64 inv = 0
+        i64 width = 1
+        while (width < n) {
+            i64 l = 0
+            while (l < n) {
+                i64 m = l + width
+                i64 r = l + width * 2
+                if (m > n) { m = n }
+                if (r > n) { r = n }
+                i64 p = l
+                i64 q = m
+                i64 k = l
+                while (p < m && q < r) {
+                    if (arr[p] <= arr[q]) {
+                        tmp[k] = arr[p]
+                        p++
+                    } else {
+                        tmp[k] = arr[q]
+                        inv = inv + (m - p)
+                        q++
+                    }
+                    k++
+                }
+                while (p < m) { tmp[k] = arr[p]; p++; k++ }
+                while (q < r) { tmp[k] = arr[q]; q++; k++ }
+                l = r
             }
-            i++
+            i64 copy_i = 0
+            while (copy_i < n) { arr[copy_i] = tmp[copy_i]; copy_i++ }
+            width = width * 2
         }
-        return c
+        return inv
     }
 
     # Знак перестановки p (перестановка чисел 0..n-1): +1 чётная, -1 нечётная.
@@ -106,7 +138,7 @@ module olymp {
         i64 s = isqrt(d)
         if (s * s != d) { return 0 }
         if ((s + 1) % 4 != 0) { return 0 }
-        i64 n = (s + 1) / 4
+        i64 n = (s + 1) // 4
         if (hexagonal_number_i64(n) != x) { return 0 }
         return 1
     }
@@ -122,11 +154,13 @@ module olymp {
     # [a1,b1,c1, a2,b2,c2, ...], a < b, упорядочены по a, затем по b.
     pub dyn i64[] pythagorean_triples_upto_i64(i64 limit) {
         dyn i64[] out
+        i64 lim2 = limit * limit
         i64 a = 1
-        while (a <= limit) {
+        while (a * a < lim2) {
+            i64 a2 = a * a
             i64 b = a + 1
-            while (b <= limit) {
-                i64 c2 = a * a + b * b
+            while (a2 + b * b <= lim2) {
+                i64 c2 = a2 + b * b
                 i64 c = isqrt(c2)
                 if (c * c == c2 && c <= limit) { push(out, a); push(out, b); push(out, c) }
                 b++
@@ -139,6 +173,86 @@ module olymp {
     # Сколько пифагоровых троек с гипотенузой <= limit?
     pub i64 count_pythagorean_triples_i64(i64 limit) {
         dyn i64[] t = pythagorean_triples_upto_i64(limit)
-        return len(t) / 3
+        return len(t) // 3
+    }
+
+    # --- Точные версии произвольной точности (bdecimal) ---
+
+    pub bdecimal sum_k_powers(i64 n, i64 k) {
+        if (n <= 0 || k < 0) { return 0 }
+        bdecimal bn = n
+        bdecimal one = 1
+        bdecimal two = 2
+        if (k == 0) { return bn }
+        if (k == 1) { return bn * (bn + one) / two }
+        if (k == 2) { return bn * (bn + one) * (two * bn + one) / 6 }
+        if (k == 3) {
+            bdecimal t = bn * (bn + one) / two
+            return t * t
+        }
+        bdecimal s = 0
+        i64 i = 1
+        while (i <= n) {
+            bdecimal p = 1
+            bdecimal base = i
+            i64 e = k
+            while (e > 0) {
+                if ((e & 1) != 0) { p = p * base }
+                e = e >> 1
+                if (e > 0) { base = base * base }
+            }
+            s = s + p
+            i++
+        }
+        return s
+    }
+
+    pub bdecimal sum_arith_prog(i64 a1, i64 d, i64 n) {
+        if (n <= 0) { return 0 }
+        bdecimal ba = a1
+        bdecimal bd = d
+        bdecimal bn = n
+        bdecimal two = 2
+        bdecimal one = 1
+        return (two * ba + bd * (bn - one)) * bn / two
+    }
+
+    pub bdecimal sum_geom_prog(i64 a1, i64 q, i64 n) {
+        if (n <= 0) { return 0 }
+        bdecimal ba = a1
+        if (q == 1) { return ba * n }
+        if (q == 0) { return ba }
+        if (q == -1) {
+            if ((n & 1) == 0) { return 0 }
+            return ba
+        }
+        bdecimal p = 1
+        bdecimal base = q
+        i64 e = n
+        while (e > 0) {
+            if ((e & 1) != 0) { p = p * base }
+            e = e >> 1
+            if (e > 0) { base = base * base }
+        }
+        bdecimal one = 1
+        bdecimal bq = q
+        return ba * (p - one) / (bq - one)
+    }
+
+    pub bdecimal frobenius_number(i64 a, i64 b) {
+        if (a <= 0 || b <= 0) { return -1 }
+        if (gcd(a, b) != 1) { return -1 }
+        if (a == 1 || b == 1) { return -1 }
+        bdecimal ba = a
+        bdecimal bb = b
+        return ba * bb - ba - bb
+    }
+
+    pub bdecimal hexagonal_number(i64 n) {
+        if (n <= 0) { return 0 }
+        bdecimal bn = n
+        bdecimal two = 2
+        bdecimal one = 1
+        return bn * (two * bn - one)
     }
 }

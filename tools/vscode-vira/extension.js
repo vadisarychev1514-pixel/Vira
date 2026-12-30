@@ -46,6 +46,7 @@ function isFile(p) {
 function findLang(startPath) {
   const configured = vscode.workspace.getConfiguration("vira").get("langPath", "");
   if (configured) return configured;
+  const cands = new Set();
   const starts = [];
   if (startPath) starts.push(path.resolve(startPath));
   for (const folder of vscode.workspace.workspaceFolders || []) {
@@ -54,16 +55,34 @@ function findLang(startPath) {
   for (const start of starts) {
     let dir = isFile(start) ? path.dirname(start) : start;
     for (;;) {
-      const cand = path.join(dir, "lang");
-      if (isFile(cand)) return cand;
-      const candc = path.join(dir, "langc");
-      if (isFile(candc)) return candc;
+      cands.add(path.join(dir, "lang"));
+      cands.add(path.join(dir, "langc"));
       const parent = path.dirname(dir);
       if (parent === dir) break;
       dir = parent;
     }
   }
-  return null;
+  const home = process.env.HOME || "";
+  cands.add("/home/vadim/Документы/LANG/lang");
+  cands.add("/home/vadim/Документы/LANG/langc");
+  cands.add("/home/vadim/Документы/CT/ct");
+  if (home) {
+    cands.add(path.join(home, ".local", "bin", "vira"));
+    cands.add(path.join(home, ".local", "bin", "lang"));
+  }
+  let best = null;
+  let bestTs = -1;
+  for (const p of cands) {
+    if (!isFile(p)) continue;
+    try {
+      const ts = fs.statSync(p).mtimeMs;
+      if (ts > bestTs) {
+        bestTs = ts;
+        best = p;
+      }
+    } catch (_) {}
+  }
+  return best;
 }
 
 // Run a process capturing stdout/stderr (stdin = /dev/null, so cells
@@ -369,37 +388,56 @@ const KEYWORDS = [
   ['Ok', 'Успешное значение Result<T, E>'],
   ['Err', 'Значение ошибки Result<T, E>'],
   ['extern', 'Внешняя C-функция или блок: extern "C" i32 puts(str s);'],
-  ['where', 'Ограничение на параметр типа: where T : IComparable']
+  ['where', 'Ограничение на параметр типа: where T : IComparable'],
+  ['and', 'Логическое И (алиас &&)'],
+  ['or', 'Логическое ИЛИ (алиас ||)'],
+  ['not', 'Логическое НЕ (алиас !)'],
+  ['True', 'Истина (алиас true, bool)'],
+  ['False', 'Ложь (алиас false, bool)'],
+  ['None', 'Пустой указатель (алиас null)'],
+  ['lazy', 'Ленивый импорт (по умолчанию все prelude/std-зеркала и так ленивые)']
 ];
 
 const TYPES = [
   ['void', 'Пустой тип возврата функции'],
-  ['bool', 'Логический тип (true/false, i1)'],
-  ['i1', '1-битное логическое значение'],
-  ['int', 'Целый тип (32 бита)'],
-  ['i8', 'Знаковое целое 8 бит'],
-  ['i16', 'Знаковое целое 16 бит'],
-  ['i24', 'Знаковое целое 24 бита'],
-  ['i32', 'Знаковое целое 32 бита'],
-  ['i48', 'Знаковое целое 48 бит'],
-  ['i64', 'Знаковое целое 64 бита'],
-  ['i96', 'Знаковое целое 96 бит'],
-  ['i128', 'Знаковое целое 128 бит'],
-  ['u8', 'Беззнаковое целое 8 бит'],
-  ['u16', 'Беззнаковое целое 16 бит'],
-  ['u24', 'Беззнаковое целое 24 бита'],
-  ['u32', 'Беззнаковое целое 32 бита'],
-  ['u48', 'Беззнаковое целое 48 бит'],
-  ['u64', 'Беззнаковое целое 64 бита'],
-  ['u96', 'Беззнаковое целое 96 бит'],
-  ['u128', 'Беззнаковое целое 128 бит'],
+  ['bool', 'Логический тип (true/false, True/False)'],
+  ['i1', '1-битное логическое значение (внутри LLVM)'],
+  ['int', 'Универсальный авторазмерный int (%__Dyn: i8→i16→i24→i32→i48→i64→i96→bi; при int a = read() — строгий ввод целого)'],
+  ['flt', 'Вещественный тип с автоподгонкой (f32 ≤7 цифр → f64 8–15 → dec >15)'],
+  ['dec', 'Точная десятичная арифметика (%Dec*, произвольная точность, 0.1 + 0.2 == 0.3)'],
+  ['f32', 'Вещественный 32-битный тип IEEE-754 (float)'],
+  ['f64', 'Вещественный 64-битный тип IEEE-754 (double)'],
+  ['d32', 'Точный десятичный тип (%Dec*, 0.1 + 0.2 == 0.3)'],
+  ['d64', 'Точный десятичный тип (%Dec*, 0.1 + 0.2 == 0.3)'],
+  ['d128', 'Точный десятичный тип (%Dec*, произвольная точность)'],
+  ['u', 'Беззнаковое целое 64 бита (алиас u64)'],
+  ['iint', 'Знаковое целое 64 бита (алиас isize)'],
+  ['chr', 'Символьный тип (алиас char / i8)'],
+  ['obj', 'C-ABI словарь/дескриптор (obj_new, .set, .get, .has, .free)'],
+  ['var_float', 'Алиас flt (автоподгонка float → double → dec)'],
+  ['i8', 'Знаковое целое 8 бит (1 байт)'],
+  ['i16', 'Знаковое целое 16 бит (2 байта)'],
+  ['i24', 'Знаковое целое 24 бита (честные 3 байта)'],
+  ['i32', 'Знаковое целое 32 бита (4 байта)'],
+  ['i48', 'Знаковое целое 48 бит (честные 6 байт)'],
+  ['i64', 'Знаковое целое 64 бита (8 байт)'],
+  ['i96', 'Знаковое целое 96 бит (честные 12 байт)'],
+  ['i128', 'Знаковое целое 128 бит (16 байт)'],
+  ['u8', 'Беззнаковое целое 8 бит (1 байт)'],
+  ['u16', 'Беззнаковое целое 16 бит (2 байта)'],
+  ['u24', 'Беззнаковое целое 24 бита (честные 3 байта)'],
+  ['u32', 'Беззнаковое целое 32 бита (4 байта)'],
+  ['u48', 'Беззнаковое целое 48 бит (честные 6 байт)'],
+  ['u64', 'Беззнаковое целое 64 бита (8 байт)'],
+  ['u96', 'Беззнаковое целое 96 бит (честные 12 байт)'],
+  ['u128', 'Беззнаковое целое 128 бит (16 байт)'],
   ['usize', 'Беззнаковый размер указателя (64 бита)'],
   ['isize', 'Знаковый размер указателя (64 бита)'],
-  ['bi', 'Большое целое произвольной точности (BigInt)'],
-  ['float', '32-битное число с плавающей точкой'],
-  ['double', '64-битное число с плавающей точкой'],
-  ['decimal', 'Десятичное число (i128-мантисса + scale)'],
-  ['bdecimal', 'Повышенная точность (80-bit extended x86_fp80)'],
+  ['bi', 'Большое целое произвольной точности (BigInt, %__Bi*)'],
+  ['float', '32-битное число IEEE-754 (алиас f32)'],
+  ['double', '64-битное число IEEE-754 (алиас f64)'],
+  ['decimal', 'Точное десятичное число (%Dec*, 0.1 + 0.2 == 0.3)'],
+  ['bdecimal', 'Точное десятичное число произвольной точности (%Dec*, алиас dec)'],
   ['char', 'Символ (i8)'],
   ['str', 'Строка (C-строка ptr)'],
   ['string', 'Строковый тип (эквивалент str)'],
@@ -408,22 +446,38 @@ const TYPES = [
   ['list', 'Динамический список list<T> / list'],
   ['dict', 'Словарь dict<K, V>'],
   ['object', 'Универсальный тегированный тип (i32, str, f64, bool, bi)'],
-  ['any', 'Универсальный тегированный тип (синоним object)'],
   ['Thread', 'Поток ОС (pthread): Thread(fn), .start(), .join()'],
   ['HttpClient', 'HTTP/HTTPS клиент в стиле C#: new HttpClient(), .set_header(), .get(), .post()'],
   ['HttpResponse', 'HTTP-ответ: .status, .ok, .body, .headers'],
   ['TcpListener', 'TCP-сервер: new TcpListener(port), .start(), .accept(), .stop()'],
   ['TcpClient', 'TCP-клиент: new TcpClient(host, port), .send(), .recv(), .close()'],
   ['UdpClient', 'UDP-клиент/сервер: new UdpClient(port?), .send_to(ip, port, msg), .recv(), .close()'],
-  ['var_type', 'Одноразовый статический вывод типа по инициализатору'],
-  ['var_int', 'Статический целочисленный вывод (var_type -> int)'],
-  ['var_dyn_type', 'Динамически изменяемый тегированный тип'],
-  ['var_dyn_int', 'Динамический тегированный целочисленный тип']
+  ['var_type', 'Устаревший алиас int (вывод типа по инициализатору)'],
+  ['var_int', 'Устаревший алиас int (целочисленный вывод)']
 ];
 
 const BUILTINS = [
-  ['print', 'print(${1:val})', 'Вывод значений в stdout (printf)'],
-  ['read', 'read(${1:x})', 'Ввод значений из stdin (поддерживает i32, i64, bi, double, str)'],
+  ['print', 'print(${1:val})', 'Вывод значений в stdout. Опции: sep=" ", end="\\n", prec=N (-1 для %.17g), flush=true'],
+  ['read', 'read(${1:"prompt"})', 'Ввод: a = read() / dyn a = read() — автотип (int→float→bool→str); int a = read(), f64 x = read(), str s = read() — строгий ввод (без int(read()))'],
+  ['sum', 'sum(${1:arr})', 'Сумма элементов динамического массива (нативный цикл LLVM)'],
+  ['any', 'any(${1:arr})', 'true если хотя бы один элемент массива ненулевой (short-circuit)'],
+  ['all', 'all(${1:arr})', 'true если все элементы массива ненулевые (short-circuit)'],
+  ['read_line', 'read_line()', 'Быстрое чтение строки целиком (getline, 200k строк / 0.01s)'],
+  ['input', 'input()', 'Короткий алиас read_line() — читает строку целиком с пробелами'],
+  ['panic', 'panic(${1:"msg"})', 'Пишет "panic: <msg>" в stderr и завершает процесс с кодом 1'],
+  ['obj_new', 'obj_new()', 'Создаёт новый C-ABI словарь/объект obj'],
+  ['trim', 'trim(${1:s})', 'Алиас str_trim(s) — обрезает пробелы по краям'],
+  ['split', 'split(${1:s}, ${2:sep})', 'Алиас str_split(s, sep) — разбивает строку по разделителю'],
+  ['join', 'join(${1:arr}, ${2:sep})', 'Алиас str_join(arr, sep) — склеивает массив строк'],
+  ['find', 'find(${1:s}, ${2:sub})', 'Алиас str_find(s, sub) — индекс подстроки (-1 если нет)'],
+  ['replace', 'replace(${1:s}, ${2:a}, ${3:b})', 'Алиас str_replace(s, a, b) — замена подстроки'],
+  ['upper', 'upper(${1:s})', 'Алиас str_to_upper(s) — верхний регистр'],
+  ['lower', 'lower(${1:s})', 'Алиас str_to_lower(s) — нижний регистр'],
+  ['stoi', 'stoi(${1:s})', 'Алиас str_to_i(s) — строка → целое'],
+  ['stof', 'stof(${1:s})', 'Алиас str_to_f(s) — строка → double'],
+  ['itos', 'itos(${1:n})', 'Алиас str_from_i64(n) — целое → строка'],
+  ['fread', 'fread(${1:path})', 'Алиас file_read(path) — чтение файла целиком'],
+  ['fwrite', 'fwrite(${1:path}, ${2:text})', 'Алиас file_write(path, text) — запись файла'],
   ['mall', 'mall(${1:type}, ${2:count})', 'Выделить память в куче (malloc)'],
   ['reall', 'reall(${1:ptr}, ${2:bytes})', 'Перевыделить блок памяти (realloc)'],
   ['clear', 'clear(${1:ptr})', 'Освободить память в куче (free)'],
@@ -457,8 +511,9 @@ const BUILTINS = [
   ['str_to_lower', 'str_to_lower(${1:s})', 'Перевести строку в нижний регистр'],
   ['sort', 'sort(${1:arr})', 'Быстрая сортировка (Radix Sort O(N) для i32/i64, qsort для double)'],
   ['resize', 'resize(${1:arr}, ${2:n})', 'Изменить размер dyn[] или dyn[][] до n элементов'],
-  ['typeof', 'typeof(${1:val})', 'Тип значения как строка (или typeof(x).name)'],
-  ['sizeof', 'sizeof(${1:type})', 'Размер типа в байтах'],
+  ['typeof', 'typeof(${1:val})', 'Тип значения как строка (или typeof(a, b, c))'],
+  ['sizeof', 'sizeof(${1:val})', 'Compile-time размер типа/переменной в байтах (поддерживает sizeof(a, b, c); для i24/i48/i96 — 3/6/12)'],
+  ['memsize', 'memsize(${1:val})', 'Реальный размер в памяти в байтах (включая кучу для bi, dec, str и memsize(a, b, c))'],
   ['nameof', 'nameof(${1:ident})', 'Имя идентификатора как строковый литерал'],
   ['get_fields', 'get_fields(${1:Type})', 'Список полей структуры/класса (рефлексия)'],
   ['rand', 'rand()', 'Случайное число (i32)'],
@@ -676,30 +731,127 @@ function parseStdFile(text, ipath, fspath, idx) {
     idx.members.push({ mod: modname, name, sig, pub, kind, line: li, col, ipath, fspath });
   }
 }
+function parsePreludeFile(text, modname, ipath, fspath, idx) {
+  const lines = text.split('\n');
+  if (!idx.modules.some(m => m.name === modname)) {
+    idx.modules.push({ name: modname, ipath, fspath, line: 0, col: 0 });
+  }
+  for (let li = 0; li < lines.length; li++) {
+    const raw = lines[li];
+    const t = raw.trim();
+    if (!t || t.startsWith('#') || t.startsWith('//')) continue;
+    const cm = t.match(/^(class|struct|interface|enum|record|union)\s+([A-Za-z_][A-Za-z0-9_]*)/);
+    let name = null, kind = 'fn';
+    if (cm) {
+      name = cm[2];
+      kind = 'class';
+    } else if (/^[A-Za-z_][A-Za-z0-9_<>\[\],\s\*]*\s+([A-Za-z_][A-Za-z0-9_]*)\s*\([^)]*\)\s*\{$/.test(t) && !raw.startsWith(' ') && !raw.startsWith('\t')) {
+      const fm = t.match(/([A-Za-z_][A-Za-z0-9_]*)\s*\(/);
+      if (fm && !/^(if|while|for|switch|catch|return|elif|also)$/.test(fm[1])) name = fm[1];
+    }
+    if (!name) continue;
+    let sig = t;
+    if (sig.endsWith('{')) sig = sig.slice(0, -1).trim();
+    const col = Math.max(0, raw.indexOf(name));
+    idx.members.push({ mod: modname, name, sig, pub: true, kind, line: li, col, ipath, fspath });
+  }
+}
 function loadStdIndex(extraRoot) {
   if (stdIndex) return stdIndex;
   stdIndex = { files: [], modules: [], members: [] };
-  const roots = [];
-  try { roots.push(path.join(__dirname, '..', '..', 'std')); } catch (_) {}
-  roots.push(path.join(process.cwd(), 'std'));
-  if (extraRoot) roots.unshift(extraRoot);
-  const seen = new Set();
-  for (const root of roots) {
-    if (!root || seen.has(root)) continue;
-    seen.add(root);
-    let names;
-    try { names = fs.readdirSync(root).filter(n => n.endsWith('.va')).sort(); } catch (_) { continue; }
-    for (const base of names) {
-      if (stdIndex.files.some(f => f.base === base)) continue;
-      const fspath = path.join(root, base);
-      let text;
-      try { text = fs.readFileSync(fspath, 'utf8'); } catch (_) { continue; }
-      const ipath = 'std/' + base;
-      stdIndex.files.push({ base, ipath, fspath });
-      parseStdFile(text, ipath, fspath, stdIndex);
+  const baseRoots = [];
+  if (extraRoot) baseRoots.push(extraRoot);
+  try {
+    let dir = path.resolve(__dirname, '..', '..');
+    baseRoots.push(dir);
+  } catch (_) {}
+  baseRoots.push(process.cwd());
+  baseRoots.push('/home/vadim/Документы/LANG');
+  for (const folder of (vscode.workspace && vscode.workspace.workspaceFolders) || []) {
+    baseRoots.push(folder.uri.fsPath);
+  }
+
+  const seenStd = new Set();
+  const seenPrelude = new Set();
+  const seenModNames = new Set();
+  for (const baseRoot of baseRoots) {
+    if (!baseRoot) continue;
+    const stdRoot = path.basename(baseRoot) === 'std' ? baseRoot : path.join(baseRoot, 'std');
+    if (!seenStd.has(stdRoot)) {
+      seenStd.add(stdRoot);
+      let names;
+      try { names = fs.readdirSync(stdRoot).filter(n => n.endsWith('.va')).sort(); } catch (_) { names = null; }
+      if (names) {
+        for (const base of names) {
+          if (stdIndex.files.some(f => f.base === base)) continue;
+          const fspath = path.join(stdRoot, base);
+          let text;
+          try { text = fs.readFileSync(fspath, 'utf8'); } catch (_) { continue; }
+          const ipath = 'std/' + base;
+          stdIndex.files.push({ base, ipath, fspath });
+          parseStdFile(text, ipath, fspath, stdIndex);
+        }
+        for (const m of stdIndex.modules) seenModNames.add(m.name);
+      }
+    }
+    const repoRoot = path.basename(baseRoot) === 'std' ? path.dirname(baseRoot) : baseRoot;
+    const preRoot = path.join(repoRoot, 'runtime', 'prelude');
+    if (!seenPrelude.has(preRoot)) {
+      seenPrelude.add(preRoot);
+      let pnames;
+      try { pnames = fs.readdirSync(preRoot).filter(n => n.endsWith('.lang')).sort(); } catch (_) { pnames = null; }
+      if (pnames) {
+        for (const base of pnames) {
+          const modname = base.replace(/\.lang$/, '');
+          if (seenModNames.has(modname)) continue;
+          const fspath = path.join(preRoot, base);
+          let text;
+          try { text = fs.readFileSync(fspath, 'utf8'); } catch (_) { continue; }
+          const ipath = modname;
+          stdIndex.files.push({ base, ipath, fspath, modname, prelude: true });
+          parsePreludeFile(text, modname, ipath, fspath, stdIndex);
+          seenModNames.add(modname);
+        }
+      }
     }
   }
   return stdIndex;
+}
+function listLocalImports(docPath) {
+  if (!docPath) return [];
+  const dir = path.dirname(docPath);
+  const self = path.basename(docPath);
+  try {
+    return fs.readdirSync(dir)
+      .filter(n => (n.endsWith('.va') || n.endsWith('.lang')) && n !== self)
+      .sort()
+      .map(n => ({ name: n, fspath: path.join(dir, n) }));
+  } catch (_) {
+    return [];
+  }
+}
+const STD_VIRTUAL_IMPORTS = {
+  math: {
+    mods: ['scalar', 'float', 'floatlib'],
+    desc: 'составной модуль (scalar + float)'
+  }
+};
+function stdExpandMod(mod) {
+  if (STD_VIRTUAL_IMPORTS[mod]) return STD_VIRTUAL_IMPORTS[mod].mods;
+  return [mod];
+}
+function stdModuleSummary(stdIdx, modname) {
+  const mods = stdExpandMod(modname);
+  const seen = new Set();
+  const mems = [];
+  for (const m of stdIdx.members) {
+    if (!m.pub || !mods.includes(m.mod) || seen.has(m.name)) continue;
+    seen.add(m.name);
+    mems.push(m);
+  }
+  const count = mems.length;
+  const sample = mems.slice(0, 8).map(m => m.name).join(', ');
+  return { count, sample: count > 8 ? sample + ', …' : sample };
 }
 function qualAt(text, lineNo, colNo) {
   const lines = text.split('\n');
@@ -729,7 +881,7 @@ function qualAt(text, lineNo, colNo) {
   return res;
 }
 function stdModKnown(idx, mod) {
-  return !!mod && (idx.modules.some(m => m.name === mod) || idx.members.some(m => m.mod === mod));
+  return !!mod && (!!STD_VIRTUAL_IMPORTS[mod] || idx.modules.some(m => m.name === mod) || idx.members.some(m => m.mod === mod));
 }
 function stdFind(idx, mod, name) {
   return idx.members.find(m => m.mod === mod && m.name === name && m.pub) || null;
@@ -785,20 +937,117 @@ function activateLangconc(context) {
           const text0 = document.getText();
           const q = qualAt(text0, position.line, position.character);
           const pref = q.line.slice(0, Math.max(0, Math.min(position.character, q.line.length))).trim();
-          if ((pref.startsWith('import') || pref.startsWith('#include')) && pref.includes('"')) {
-            return stdIdx.files.map(f => {
+          const isImportLine = /^import(?:\s|$)/.test(pref);
+          const isIncludeLine = /^#include(?:\s|$)/.test(pref);
+          if ((isImportLine || isIncludeLine) && pref.includes('"')) {
+            const out = [];
+            for (const f of stdIdx.files) {
+              if (f.prelude) continue;
+              const md = stdIdx.modules.find(m => m.ipath === f.ipath);
               const it = new vscode.CompletionItem(f.ipath, moduleKind());
-              it.detail = 'файл std-модуля Vira';
-              return it;
-            });
+              if (md) {
+                const info = stdModuleSummary(stdIdx, md.name);
+                it.detail = 'std-модуль ' + md.name + ' (' + info.count + ' команд)';
+                if (info.sample) it.documentation = new vscode.MarkdownString('Модуль `' + md.name + '`: `' + info.sample + '`');
+              } else {
+                it.detail = 'файл std-модуля Vira';
+              }
+              it.sortText = '0_' + f.ipath;
+              out.push(it);
+            }
+            const docPath = document.uri && document.uri.scheme === 'file' ? document.uri.fsPath : '';
+            for (const lf of listLocalImports(docPath)) {
+              const it = new vscode.CompletionItem(lf.name, moduleKind());
+              it.detail = 'локальный файл Vira';
+              it.sortText = '1_' + lf.name;
+              out.push(it);
+            }
+            return out;
+          }
+          if (isImportLine && !/\bas\s+[A-Za-z0-9_]*$/.test(pref) && !pref.includes(';')) {
+            const out = [];
+            const seenMod = new Set();
+            for (const vname of Object.keys(STD_VIRTUAL_IMPORTS)) {
+              seenMod.add(vname);
+              const info = stdModuleSummary(stdIdx, vname);
+              const it = new vscode.CompletionItem(vname, moduleKind());
+              it.detail = STD_VIRTUAL_IMPORTS[vname].desc + ' · ' + info.count + ' команд';
+              if (info.sample) {
+                it.documentation = new vscode.MarkdownString('Импорт `' + vname + '` (`import ' + vname + '`).\n\nДоступно: `' + info.sample + '`');
+              }
+              it.sortText = '00_' + vname;
+              out.push(it);
+            }
+            for (const md of stdIdx.modules) {
+              if (seenMod.has(md.name)) continue;
+              seenMod.add(md.name);
+              const info = stdModuleSummary(stdIdx, md.name);
+              const it = new vscode.CompletionItem(md.name, moduleKind());
+              it.detail = (md.ipath.startsWith('std/') ? 'std: ' + md.ipath : 'prelude') + ' · ' + info.count + ' команд';
+              if (info.sample) {
+                it.documentation = new vscode.MarkdownString('Импорт модуля `' + md.name + '` (`import ' + md.name + '`).\n\nДоступно: `' + info.sample + '`');
+              }
+              it.sortText = '01_' + md.name;
+              out.push(it);
+            }
+            for (const sp of STD_SPECIAL_IMPORTS) {
+              if (seenMod.has(sp)) continue;
+              seenMod.add(sp);
+              const it = new vscode.CompletionItem(sp, vscode.CompletionItemKind.Keyword);
+              it.detail = 'спец-импорт / директива Vira';
+              it.sortText = '02_' + sp;
+              out.push(it);
+            }
+            return out;
           }
           const imports0 = scanStdImports(text0, stdIdx);
           const rmod0 = stdRealMod(imports0, q.mod);
           if (q.kind === 'member' && stdModKnown(stdIdx, rmod0)) {
-            return stdIdx.members.filter(m => m.mod === rmod0 && m.pub).map(m => {
+            const mods0 = stdExpandMod(rmod0);
+            const seen0 = new Set();
+            const out0 = [];
+            for (const m of stdIdx.members) {
+              if (!m.pub || !mods0.includes(m.mod) || seen0.has(m.name)) continue;
+              seen0.add(m.name);
               const it = new vscode.CompletionItem(m.name, m.kind === 'class' ? vscode.CompletionItemKind.Class : vscode.CompletionItemKind.Function);
               it.detail = m.sig;
-              it.documentation = new vscode.MarkdownString("```vira\n" + m.sig + "\n```\n\nПубличный член модуля `" + rmod0 + "` (`" + m.ipath + "`).");
+              it.documentation = new vscode.MarkdownString("```vira\n" + m.sig + "\n```\n\nПубличный член модуля `" + m.mod + "` (`" + m.ipath + "`).");
+              out0.push(it);
+            }
+            return out0;
+          }
+          if (q.kind === 'member') {
+            const strMethods = [
+              ['len', '() -> i64', 'Длина строки'],
+              ['at', '(i) -> str', 'Символ по индексу (строка длины 1)'],
+              ['sub', '(lo, hi) -> str', 'Подстрока [lo..hi)'],
+              ['upper', '() -> str', 'В верхний регистр'],
+              ['lower', '() -> str', 'В нижний регистр'],
+              ['strip', '() -> str', 'Убрать пробелы по краям'],
+              ['trim', '() -> str', 'Убрать пробелы по краям (алиас strip)'],
+              ['split', '(sep) -> dyn str[]', 'Разделить строку по разделителю'],
+              ['join', '(arr) -> str', 'Склеить массив строк через эту строку'],
+              ['find', '(sub) -> i64', 'Индекс первого вхождения (-1 если нет)'],
+              ['count', '(sub) -> i64', 'Количество вхождений подстроки'],
+              ['replace', '(old, new) -> str', 'Заменить все вхождения old на new'],
+              ['startswith', '(pfx) -> i64', 'Начинается ли строка с префикса'],
+              ['endswith', '(sfx) -> i64', 'Заканчивается ли строка на суффикс'],
+              ['reverse', '() -> str', 'Развернуть строку'],
+              ['capitalize', '() -> str', 'Первая буква заглавная, остальные строчные'],
+              ['swapcase', '() -> str', 'Поменять регистр букв'],
+              ['isdigit', '() -> i64', 'Состоит ли строка только из цифр'],
+              ['isalpha', '() -> i64', 'Состоит ли строка только из букв'],
+              ['isalnum', '() -> i64', 'Состоит ли строка из букв и цифр'],
+              ['zfill', '(w) -> str', 'Дополнить слева до ширины w'],
+              ['pad_left', '(w) -> str', 'Выровнять по правому краю до ширины w'],
+              ['pad_right', '(w) -> str', 'Выровнять по левому краю до ширины w'],
+              ['repeat', '(n) -> str', 'Повторить строку n раз (или "ab" * 3)'],
+            ];
+            return strMethods.map(([name, sig, desc]) => {
+              const it = new vscode.CompletionItem(name, vscode.CompletionItemKind.Method);
+              it.detail = sig;
+              it.documentation = new vscode.MarkdownString('Метод строки Vira: `' + name + sig + '`\n\n' + desc);
+              it.sortText = '05_' + name;
               return it;
             });
           }
@@ -831,26 +1080,44 @@ function activateLangconc(context) {
         // std-модулей шумит при каждом вводе (зеркало native LSP).
         const fullText = document.getText();
         const imports = scanStdImports(fullText, stdIdx);
+        const importedReals = [...imports.values()];
+        const importedSeen = new Set();
         for (const [alias, real] of imports) {
           const md = stdIdx.modules.find(m => m.name === real);
           const item = new vscode.CompletionItem(alias, moduleKind());
           item.detail = md ? 'модуль Vira (' + md.ipath + ')' : 'модуль Vira';
+          item.sortText = '00_' + alias;
           items.push(item);
         }
 
+        // Все публичные функции и типы из подключённых модулей (включая std/*.va, prelude и составной math)
+        for (const rm of importedReals) {
+          const mods = stdExpandMod(rm);
+          for (const m of stdIdx.members) {
+            if (!mods.includes(m.mod) || !m.pub) continue;
+            if (importedSeen.has(m.name) || DOCS.has(m.name)) continue;
+            importedSeen.add(m.name);
+            const item = new vscode.CompletionItem(
+              m.name,
+              m.kind === 'class' ? vscode.CompletionItemKind.Class : vscode.CompletionItemKind.Function
+            );
+            item.detail = m.mod + ': ' + m.sig;
+            item.documentation = new vscode.MarkdownString("```vira\n" + m.sig + "\n```\n\nИз подключённого модуля `" + m.mod + "` (`" + m.ipath + "`).");
+            item.sortText = '01_' + m.name;
+            items.push(item);
+          }
+        }
+
         // Функции прелюдии (1864): подпись — в detail, полный вид — в documentation.
-        // В общий список попадают только упомянутые в документе, совпадающие
-        // с текущим префиксом (>= 2 символов) или pub-члены импортов.
+        // В общий список попадают только упомянутые в документе или совпадающие
+        // с текущим префиксом (>= 2 символов); импортированные уже добавлены выше.
         const curPrefix = position ? qualAt(fullText, position.line, position.character).mem : '';
-        const importedReals = [...imports.values()];
         const sigs = loadPreludeSigs();
         for (const [name, sig] of sigs) {
-          if (DOCS.has(name)) continue;
+          if (DOCS.has(name) || importedSeen.has(name)) continue;
           const mentioned = fullText.includes(name);
           const byPrefix = curPrefix.length >= 2 && name.startsWith(curPrefix);
-          const byImport = !mentioned && !byPrefix &&
-            importedReals.some(rm => stdIdx.members.some(m => m.mod === rm && m.pub && m.name === name));
-          if (!mentioned && !byPrefix && !byImport) continue;
+          if (!mentioned && !byPrefix) continue;
           const item = new vscode.CompletionItem(name, vscode.CompletionItemKind.Function);
           item.detail = sig;
           item.documentation = new vscode.MarkdownString("```vira\n" + sig + "\n```\n\nФункция прелюдии Vira.");
@@ -861,6 +1128,7 @@ function activateLangconc(context) {
         const text = document.getText();
         const seen = new Set(DOCS.keys());
         for (const name of sigs.keys()) seen.add(name);
+        for (const name of importedSeen) seen.add(name);
 
         const structRe = /\b(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)/g;
         for (const m of text.matchAll(structRe)) {
@@ -888,8 +1156,95 @@ function activateLangconc(context) {
       }
     },
     '.',
-    ':'
+    ':',
+    ' ',
+    '"',
+    '/'
   );
+
+  let apiDocsCache = null;
+  let apiDocsMtime = -1;
+  function loadModulesApiDocs() {
+    const candidates = [path.resolve(__dirname, '..', '..', 'docs', 'MODULES_API.md')];
+    for (const wf of (vscode.workspace.workspaceFolders || [])) {
+      if (wf && wf.uri && wf.uri.fsPath) {
+        candidates.push(path.join(wf.uri.fsPath, 'docs', 'MODULES_API.md'));
+      }
+    }
+    let filePath = null;
+    let mtime = -1;
+    for (const c of candidates) {
+      try {
+        const st = fs.statSync(c);
+        if (st.isFile()) {
+          filePath = c;
+          mtime = st.mtimeMs;
+          break;
+        }
+      } catch (_) {}
+    }
+    if (!filePath) return { byMod: new Map(), byName: new Map() };
+    if (apiDocsCache && apiDocsMtime === mtime) return apiDocsCache;
+    const byMod = new Map();
+    const byName = new Map();
+    try {
+      const txt = fs.readFileSync(filePath, 'utf8');
+      const lines = txt.split(/\r?\n/);
+      let curMod = '';
+      let curFn = '';
+      let cur = null;
+      const flush = () => {
+        if (!curMod || !curFn || !cur) return;
+        const entry = cur;
+        byMod.set(curMod + '.' + curFn, entry);
+        if (!byName.has(curFn)) byName.set(curFn, entry);
+      };
+      for (const line of lines) {
+        const mm = /^## `([^`]+)`/.exec(line);
+        if (mm) {
+          flush();
+          curMod = mm[1];
+          curFn = '';
+          cur = null;
+          continue;
+        }
+        const fm = /^### `([^`]+)`/.exec(line);
+        if (fm) {
+          flush();
+          curFn = fm[1];
+          cur = { mod: curMod, name: curFn, sig: '', behavior: '', err: '', desc: '' };
+          continue;
+        }
+        if (!cur) continue;
+        if (line.startsWith('- **Сигнатура:**')) {
+          const sm = /`([^`]+)`/.exec(line);
+          if (sm) cur.sig = sm[1];
+        } else if (line.startsWith('- **Поведение:**')) {
+          cur.behavior = line.replace(/^- \*\*Поведение:\*\*\s*/, '').trim();
+        } else if (line.startsWith('- **Ошибки:**')) {
+          cur.err = line.replace(/^- \*\*Ошибки:\*\*\s*/, '').trim();
+        } else if (line.startsWith('- **Зачем:**')) {
+          cur.desc = line.replace(/^- \*\*Зачем:\*\*\s*/, '').trim();
+        }
+      }
+      flush();
+    } catch (_) {}
+    apiDocsCache = { byMod, byName };
+    apiDocsMtime = mtime;
+    return apiDocsCache;
+  }
+  function formatApiHover(entry, fallbackSig, footer) {
+    const parts = [];
+    const sig = (entry && entry.sig) || fallbackSig;
+    if (sig) parts.push("```vira\n" + sig + "\n```");
+    if (entry && entry.desc) parts.push(entry.desc);
+    const meta = [];
+    if (entry && entry.behavior) meta.push("**Поведение:** " + entry.behavior);
+    if (entry && entry.err) meta.push("**Ошибки:** " + entry.err);
+    if (meta.length) parts.push(meta.join("\n"));
+    if (footer) parts.push(footer);
+    return new vscode.MarkdownString(parts.join("\n\n"));
+  }
 
   const hover = vscode.languages.registerHoverProvider('langconc', {
     provideHover(document, position) {
@@ -897,16 +1252,19 @@ function activateLangconc(context) {
       if (!range) return undefined;
       const word = document.getText(range);
       const stdIdx = loadStdIndex();
+      const apiDocs = loadModulesApiDocs();
       const q = qualAt(document.getText(), position.line, position.character);
       const importsH = scanStdImports(document.getText(), stdIdx);
       const rmodH = stdRealMod(importsH, q.mod);
       if (q.kind === 'member' && stdModKnown(stdIdx, rmodH)) {
         const m = stdFind(stdIdx, rmodH, q.mem);
-        if (!m) return undefined;
-        return new vscode.Hover(
-          new vscode.MarkdownString("```vira\n" + m.sig + "\n```\n\nПубличный член модуля `" + rmodH + "` (`" + m.ipath + "`)."),
-          new vscode.Range(position.line, q.memcol, position.line, q.memcol + q.mem.length)
-        );
+        const ad = apiDocs.byMod.get(rmodH + '.' + q.mem) || apiDocs.byName.get(q.mem);
+        if (!m && !ad) return undefined;
+        const mrange = new vscode.Range(position.line, q.memcol, position.line, q.memcol + q.mem.length);
+        const footer = m
+          ? "Публичный член модуля `" + rmodH + "` (`" + m.ipath + "`)."
+          : "Член модуля `" + rmodH + "`.";
+        return new vscode.Hover(formatApiHover(ad, m ? m.sig : '', footer), mrange);
       }
       if (q.kind === 'module') {
         const md = stdIdx.modules.find(x => x.name === rmodH);
@@ -919,11 +1277,12 @@ function activateLangconc(context) {
         }
       }
       const sig = loadPreludeSigs().get(word);
-      if (sig) {
-        return new vscode.Hover(
-          new vscode.MarkdownString("```vira\n" + sig + "\n```\n\nФункция прелюдии Vira."),
-          range
-        );
+      const adBare = apiDocs.byName.get(word);
+      if (sig || adBare) {
+        const footer = adBare && adBare.mod
+          ? "Модуль `" + adBare.mod + "` (прелюдия / std)."
+          : "Функция прелюдии Vira.";
+        return new vscode.Hover(formatApiHover(adBare, sig || '', footer), range);
       }
       const doc = DOCS.get(word);
       if (doc) {
@@ -1031,6 +1390,11 @@ function activateLangconc(context) {
   }
   function buildCheckText(document, cli, cwd) {
     const text = document.getText();
+    // Если есть модульный импорт с алиасом (`import "..." as lg` / `import mod as m`),
+    // не вырезаем его — компилятор сам подхватит модуль и алиас относительно cwd.
+    if (/^\s*import\s+.*\bas\s+[A-Za-z_][A-Za-z0-9_]*/m.test(text)) {
+      return text;
+    }
     const blanked = blankImports(text);
     const acc = [];
     const cliDir = cli ? path.dirname(cli) : '';
@@ -1060,12 +1424,29 @@ function activateLangconc(context) {
       diagnostics.delete(document.uri);
       return;
     }
+    if (!document || document.isClosed) return;
+    // Файлы-фрагменты (части компилятора, прелюдии и модули std) не имеют main()
+    // и используют контекст родительской единицы трансляции — одиночный check
+    // даёт на них ложные красные ошибки VA201/VA411.
+    const normFp = (document.uri.fsPath || '').replace(/\\/g, '/');
+    const isCompilerPart = /\/compiler\/[^/]+\.lang$/.test(normFp) && !/\/compiler\/langc\.lang$/.test(normFp);
+    const isPreludePart = /\/runtime\/prelude\/[^/]+\.lang$/.test(normFp);
+    const isStdModule = /\/std\/[^/]+\.va$/.test(normFp);
+    if (isCompilerPart || isPreludePart || isStdModule) {
+      diagnostics.delete(document.uri);
+      return;
+    }
     // Проверяем трансформированный текст во временном файле: импорты
     // разворачиваются в конец (строки документа не сдвигаются),
     // диагностика из хвоста отбрасывается в обработчике ниже.
+    const checkText = buildCheckText(document, cli, cwd);
+    if (!checkText || checkText.trim().length === 0) {
+      diagnostics.delete(document.uri);
+      return;
+    }
     const tmpPath = path.join(require('os').tmpdir(), `vira_chk_${process.pid}_${Date.now()}.va`);
     try {
-      fs.writeFileSync(tmpPath, buildCheckText(document, cli, cwd), 'utf8');
+      fs.writeFileSync(tmpPath, checkText, 'utf8');
     } catch (_) {
       return;
     }
@@ -1220,20 +1601,10 @@ function activateLangconc(context) {
 
   const fmtProvider = vscode.languages.registerDocumentFormattingEditProvider('langconc', {
     provideDocumentFormattingEdits(document) {
-      const cli = [path.join(process.env.HOME || '', '.local', 'bin', 'vira'), 'vira'].find(p => p === 'vira' || fs.existsSync(p));
-      if (!cli) return [];
-      const tmp = path.join(require('os').tmpdir(), `vira_fmt_${process.pid}_${Date.now()}.va`);
-      try {
-        fs.writeFileSync(tmp, document.getText(), 'utf8');
-        cp.execFileSync(cli, ['fmt', tmp]);
-        const formatted = fs.readFileSync(tmp, 'utf8');
-        fs.unlinkSync(tmp);
-        const fullRange = new vscode.Range(0, 0, document.lineCount, 0);
-        return [vscode.TextEdit.replace(fullRange, formatted)];
-      } catch (_) {
-        try { fs.unlinkSync(tmp); } catch (__) {}
-        return [];
-      }
+      const formatted = runViraRuffFormat(document.getText());
+      if (formatted === null || formatted === document.getText()) return [];
+      const fullRange = new vscode.Range(0, 0, document.lineCount, 0);
+      return [vscode.TextEdit.replace(fullRange, formatted)];
     }
   });
 
@@ -1251,10 +1622,92 @@ function activateLangconc(context) {
   );
 }
 
+function findViraRuff() {
+  const cfg = vscode.workspace.getConfiguration("vira").get("ruffPath") || "";
+  if (cfg && fs.existsSync(cfg)) return cfg;
+  const localRuff = path.join(process.env.HOME || "", ".local", "bin", "vira-ruff");
+  if (fs.existsSync(localRuff)) return localRuff;
+  return "vira-ruff";
+}
+
+function runViraRuffFormat(text) {
+  const ruff = findViraRuff();
+  const tmp = path.join(require("os").tmpdir(), `vira_ruff_${process.pid}_${Date.now()}.va`);
+  try {
+    fs.writeFileSync(tmp, text, "utf8");
+    cp.execFileSync(ruff, ["format", tmp], { encoding: "utf8" });
+    const out = fs.readFileSync(tmp, "utf8");
+    fs.unlinkSync(tmp);
+    return out;
+  } catch (_) {
+    try { fs.unlinkSync(tmp); } catch (__) {}
+    return null;
+  }
+}
+
+function runViraRuffCheck(doc, ruffDiags, fix) {
+  if (!doc || doc.languageId !== "langconc") return;
+  const ruff = findViraRuff();
+  const tmp = path.join(require("os").tmpdir(), `vira_ruff_chk_${process.pid}_${Date.now()}.va`);
+  let stdout = "";
+  try {
+    fs.writeFileSync(tmp, doc.getText(), "utf8");
+    const args = fix ? ["check", "--fix", tmp] : ["check", tmp];
+    try {
+      stdout = cp.execFileSync(ruff, args, { encoding: "utf8" });
+    } catch (err) {
+      stdout = (err && err.stdout) ? String(err.stdout) : "";
+    }
+    if (fix) {
+      const fixed = fs.readFileSync(tmp, "utf8");
+      if (fixed !== doc.getText()) {
+        const edit = new vscode.WorkspaceEdit();
+        edit.replace(doc.uri, new vscode.Range(0, 0, doc.lineCount, 0), fixed);
+        vscode.workspace.applyEdit(edit);
+      }
+    }
+  } catch (_) {
+    // ignore
+  } finally {
+    try { fs.unlinkSync(tmp); } catch (__) {}
+  }
+
+  const clean = stdout.replace(/\x1b\[[0-9;]*m/g, "");
+  const diags = [];
+  for (const line of clean.split("\n")) {
+    const m = /^.*?:(\d+):(\d+):\s+(VEP\d+)\s+(.+)$/.exec(line.trim());
+    if (!m) continue;
+    const ln = Math.max(0, parseInt(m[1], 10) - 1);
+    const col = Math.max(0, parseInt(m[2], 10) - 1);
+    const code = m[3];
+    const msg = m[4];
+    const sev = code.startsWith("VEP2") ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Information;
+    const range = new vscode.Range(ln, col, ln, col + 1);
+    const d = new vscode.Diagnostic(range, `${code}: ${msg}`, sev);
+    d.source = "vira-ruff";
+    d.code = code;
+    diags.push(d);
+  }
+  ruffDiags.set(doc.uri, diags);
+  return diags.length;
+}
+
 function activate(context) {
   channel = vscode.window.createOutputChannel("Vira");
   context.subscriptions.push(channel);
   activateLangconc(context);
+
+  const ruffDiags = vscode.languages.createDiagnosticCollection("vira-ruff");
+  context.subscriptions.push(ruffDiags);
+  context.subscriptions.push(
+    vscode.workspace.onDidOpenTextDocument((doc) => runViraRuffCheck(doc, ruffDiags, false)),
+    vscode.workspace.onDidSaveTextDocument((doc) => runViraRuffCheck(doc, ruffDiags, false)),
+    vscode.workspace.onDidCloseTextDocument((doc) => ruffDiags.delete(doc.uri))
+  );
+  for (const doc of vscode.workspace.textDocuments) {
+    runViraRuffCheck(doc, ruffDiags, false);
+  }
+
   context.subscriptions.push(
     vscode.languages.registerCodeLensProvider({ language: "markdown" }, new ViraCodeLensProvider())
   );
@@ -1266,7 +1719,35 @@ function activate(context) {
       await runBook(["--line", String(line)]);
     }),
     vscode.commands.registerCommand("vira.bookCheck", async () => { await runBook([]); }),
-    vscode.commands.registerCommand("vira.bookWrite", async () => { await runBook(["--write"]); })
+    vscode.commands.registerCommand("vira.bookWrite", async () => { await runBook(["--write"]); }),
+    vscode.commands.registerCommand("viraRuff.formatDocument", async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) return;
+      const formatted = runViraRuffFormat(editor.document.getText());
+      if (formatted === null) {
+        vscode.window.showErrorMessage("vira-ruff не найден (~/.local/bin/vira-ruff)");
+        return;
+      }
+      if (formatted !== editor.document.getText()) {
+        await editor.edit((eb) => {
+          eb.replace(new vscode.Range(0, 0, editor.document.lineCount, 0), formatted);
+        });
+      }
+      runViraRuffCheck(editor.document, ruffDiags, false);
+      vscode.window.setStatusBarMessage("Vira Ruff: документ отформатирован", 2500);
+    }),
+    vscode.commands.registerCommand("viraRuff.fixDocument", async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) return;
+      const left = runViraRuffCheck(editor.document, ruffDiags, true);
+      vscode.window.setStatusBarMessage(`Vira Ruff: автофикс применён (осталось замечаний: ${left || 0})`, 3000);
+    }),
+    vscode.commands.registerCommand("viraRuff.checkDocument", async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) return;
+      const cnt = runViraRuffCheck(editor.document, ruffDiags, false);
+      vscode.window.setStatusBarMessage(`Vira Ruff: найдено замечаний — ${cnt || 0}`, 3000);
+    })
   );
 
   // Native notebook kernel: a controller for the built-in

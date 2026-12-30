@@ -1,0 +1,56 @@
+# examples/09_logic_solver.lang — CLI и интерактивный солвер/упроститель алгебры логики
+# Сборка: ./lang build examples/09_logic_solver.lang -o logic_solver
+# Запуск:
+#   ./logic_solver "(A -> B) & (B -> C)"
+#   ./logic_solver eq "!(A | B)" "!A & !B"
+#   ./logic_solver   (интерактивный режим)
+
+import "std/logic.va" as lg
+
+void analyze(str expr) {
+    dyn str[] vs = lg.vars(expr)
+    print("=== Анализ формулы:", expr, "===")
+    print("Переменные:", vs)
+    print("Упрощение (ДНФ):", lg.simplify(expr))
+    print("СДНФ:", lg.sdnf(expr))
+    print("СКНФ:", lg.sknf(expr))
+    print("Полином Жегалкина (АНФ):", lg.anf(expr))
+
+    str kind = "выполнимая"
+    if (lg.is_tautology(expr)) { kind = "ТАВТОЛОГИЯ (всегда 1)" }
+    elif (lg.is_contradiction(expr)) { kind = "ПРОТИВОРЕЧИЕ (всегда 0)" }
+    print("Тип:", kind, "| истинна на", lg.count_true(expr), "наборах")
+
+    print("--- Решения (F = 1) ---")
+    print(lg.solve_text(expr))
+    print("--- Таблица истинности ---")
+    print(lg.truth_table(expr))
+}
+
+i32 main(i32 argc, str* argv) {
+    if (argc >= 4 && argv[1] == "eq") {
+        str f1 = argv[2]
+        str f2 = argv[3]
+        bool same = lg.equiv(f1, f2)
+        print("F1:", f1)
+        print("F2:", f2)
+        print("Эквивалентны:", same)
+        return 0
+    }
+    if (argc >= 2) {
+        analyze(argv[1])
+        return 0
+    }
+
+    print("Vira Logic Solver (введите формулу, пустая строка или 'exit' — выход)")
+    print("Операции: ! ~ not, & && * /\\ and, ^ xor, | || + \\/ or, -> =>, <-> <=> =, 0, 1")
+    analyze("(A -> B) & (B -> C) & !C")
+
+    while (true) {
+        str line = read_line()
+        str t = str_trim(line)
+        if (len(t) == 0 || t == "exit" || t == "quit") { break }
+        analyze(t)
+    }
+    return 0
+}

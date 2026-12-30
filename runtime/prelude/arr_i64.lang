@@ -1,4 +1,4 @@
-# Библиотека прелюдии Vira: arr_i64 (232 функций), исходник — этот файл;
+# Библиотека прелюдии Vira: arr_i64 (75 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
 #@@fn i64arr_sum
@@ -37,7 +37,7 @@ i64 i64arr_avg_floor(dyn i64[] a) {
         i64 i = 0
         while (i < len(a)) { s += a[i]; i++ }
         i64 n = len(a)
-        i64 q = s / n
+        i64 q = s // n
         if (s % n != 0 && s < 0) { q-- }
         return q
     
@@ -48,15 +48,6 @@ i64 i64arr_count(dyn i64[] a, i64 v) {
         i64 c = 0
         i64 i = 0
         while (i < len(a)) { if (a[i] == v) { c++ } i++ }
-        return c
-    
-}
-
-#@@fn i64arr_count_gt
-i64 i64arr_count_gt(dyn i64[] a, i64 v) {
-        i64 c = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] > v) { c++ } i++ }
         return c
     
 }
@@ -162,7 +153,7 @@ dyn i64[] i64arr_dedupe(dyn i64[] a) {
 i64 i64arr_median(dyn i64[] a) {
         if (len(a) == 0) { return 0 }
         dyn i64[] s = i64arr_sorted_copy(a)
-        return s[len(s) / 2]
+        return s[len(s) // 2]
     
 }
 
@@ -203,72 +194,6 @@ dyn i64[] i64arr_zip_sum(dyn i64[] a, dyn i64[] b) {
     
 }
 
-#@@fn i64arr_interleave
-dyn i64[] i64arr_interleave(dyn i64[] a, dyn i64[] b) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a) || i < len(b)) {
-            if (i < len(a)) { push(out, a[i]) }
-            if (i < len(b)) { push(out, b[i]) }
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_first_gt
-i64 i64arr_first_gt(dyn i64[] a, i64 v) {
-        i64 i = 0
-        while (i < len(a)) { if (a[i] > v) { return a[i] } i++ }
-        return 0
-    
-}
-
-#@@fn i64arr_index_min
-i64 i64arr_index_min(dyn i64[] a) {
-        if (len(a) == 0) { return -1 }
-        i64 bi = 0
-        i64 i = 1
-        while (i < len(a)) { if (a[i] < a[bi]) { bi = i } i++ }
-        return bi
-    
-}
-
-#@@fn i64arr_index_max
-i64 i64arr_index_max(dyn i64[] a) {
-        if (len(a) == 0) { return -1 }
-        i64 bi = 0
-        i64 i = 1
-        while (i < len(a)) { if (a[i] > a[bi]) { bi = i } i++ }
-        return bi
-    
-}
-
-#@@fn i64arr_count_runs
-i64 i64arr_count_runs(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 r = 1
-        i64 i = 1
-        while (i < len(a)) { if (a[i] != a[i - 1]) { r++ } i++ }
-        return r
-    
-}
-
-#@@fn i64arr_longest_nondecr_run
-i64 i64arr_longest_nondecr_run(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 best = 1
-        i64 cur = 1
-        i64 i = 1
-        while (i < len(a)) {
-            if (a[i] >= a[i - 1]) { cur++ } else { cur = 1 }
-            if (cur > best) { best = cur }
-            i++
-        }
-        return best
-    
-}
-
 #@@fn i64arr_rotate_left
 dyn i64[] i64arr_rotate_left(dyn i64[] a, i64 k) {
         dyn i64[] out
@@ -279,83 +204,6 @@ dyn i64[] i64arr_rotate_left(dyn i64[] a, i64 k) {
         i64 i = 0
         while (i < n) { push(out, a[(i + sh) % n]); i++ }
         return out
-    
-}
-
-#@@fn i64arr_swap_min_max
-dyn i64[] i64arr_swap_min_max(dyn i64[] a) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { push(out, a[i]); i++ }
-        i64 mn = i64arr_index_min(a)
-        i64 mx = i64arr_index_max(a)
-        if (mn >= 0 && mx >= 0) { i64 t = out[mn]; out[mn] = out[mx]; out[mx] = t }
-        return out
-    
-}
-
-#@@fn i64arr_trim_zeros
-dyn i64[] i64arr_trim_zeros(dyn i64[] a) {
-        dyn i64[] out
-        i64 i = 0
-        i64 j = len(a) - 1
-        while (i <= j && a[i] == 0) { i++ }
-        while (j >= i && a[j] == 0) { j-- }
-        while (i <= j) { push(out, a[i]); i++ }
-        return out
-    
-}
-
-#@@fn i64arr_all_pos
-i32 i64arr_all_pos(dyn i64[] a) {
-        i64 i = 0
-        while (i < len(a)) { if (a[i] <= 0) { return 0 } i++ }
-        return 1
-    
-}
-
-#@@fn i64arr_any_neg
-i32 i64arr_any_neg(dyn i64[] a) {
-        i64 i = 0
-        while (i < len(a)) { if (a[i] < 0) { return 1 } i++ }
-        return 0
-    
-}
-
-#@@fn i64arr_shuffle_seed
-dyn i64[] i64arr_shuffle_seed(dyn i64[] a, i64 seed) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { push(out, a[i]); i++ }
-        i64 st = seed
-        i64 j = len(out) - 1
-        while (j > 0) {
-            st = rng_lcg_next(st)
-            i64 span = j + 1
-            i64 r = st % span
-            if (r < 0) { r += span }
-            i64 t = out[j]
-            out[j] = out[r]
-            out[r] = t
-            j--
-        }
-        return out
-    
-}
-
-#@@fn i64arr_second_max
-i64 i64arr_second_max(dyn i64[] a) {
-        if (len(a) < 2) { return 0 }
-        dyn i64[] s = i64arr_sorted_copy(a)
-        return s[len(s) - 2]
-    
-}
-
-#@@fn i64arr_second_min
-i64 i64arr_second_min(dyn i64[] a) {
-        if (len(a) < 2) { return 0 }
-        dyn i64[] s = i64arr_sorted_copy(a)
-        return s[1]
     
 }
 
@@ -393,40 +241,6 @@ i64 i64arr_prod(dyn i64[] a) {
     
 }
 
-#@@fn i64arr_count_even
-i64 i64arr_count_even(dyn i64[] a) {
-        i64 n = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] % 2 == 0) { n++ } i++ }
-        return n
-    
-}
-
-#@@fn i64arr_count_odd
-i64 i64arr_count_odd(dyn i64[] a) {
-        i64 n = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] % 2 != 0) { n++ } i++ }
-        return n
-    
-}
-
-#@@fn i64arr_all_even
-i32 i64arr_all_even(dyn i64[] a) {
-        i64 i = 0
-        while (i < len(a)) { if (a[i] % 2 != 0) { return 0 } i++ }
-        return 1
-    
-}
-
-#@@fn i64arr_all_odd
-i32 i64arr_all_odd(dyn i64[] a) {
-        i64 i = 0
-        while (i < len(a)) { if (a[i] % 2 == 0) { return 0 } i++ }
-        return 1
-    
-}
-
 #@@fn i64arr_has_duplicate
 i32 i64arr_has_duplicate(dyn i64[] a) {
         i64 i = 0
@@ -436,48 +250,6 @@ i32 i64arr_has_duplicate(dyn i64[] a) {
             i++
         }
         return 0
-    
-}
-
-#@@fn i64arr_first_repeated_index
-i64 i64arr_first_repeated_index(dyn i64[] a) {
-        i64 j = 0
-        while (j < len(a)) {
-            i64 i = 0
-            while (i < j) { if (a[i] == a[j]) { return j } i++ }
-            j++
-        }
-        return -1
-    
-}
-
-#@@fn i64arr_longest_increasing_run
-i64 i64arr_longest_increasing_run(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 cur = 1
-        i64 best = 1
-        i64 i = 1
-        while (i < len(a)) {
-            if (a[i] > a[i - 1]) { cur++ } else { cur = 1 }
-            if (cur > best) { best = cur }
-            i++
-        }
-        return best
-    
-}
-
-#@@fn i64arr_longest_decreasing_run
-i64 i64arr_longest_decreasing_run(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 cur = 1
-        i64 best = 1
-        i64 i = 1
-        while (i < len(a)) {
-            if (a[i] < a[i - 1]) { cur++ } else { cur = 1 }
-            if (cur > best) { best = cur }
-            i++
-        }
-        return best
     
 }
 
@@ -492,49 +264,6 @@ i64 i64arr_max_subarray_sum(dyn i64[] a) {
             if (a[i] > cand) { cand = a[i] }
             cur = cand
             if (cur > best) { best = cur }
-            i++
-        }
-        return best
-    
-}
-
-#@@fn i64arr_min_subarray_sum
-i64 i64arr_min_subarray_sum(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 cur = a[0]
-        i64 best = a[0]
-        i64 i = 1
-        while (i < len(a)) {
-            i64 cand = cur + a[i]
-            if (a[i] < cand) { cand = a[i] }
-            cur = cand
-            if (cur < best) { best = cur }
-            i++
-        }
-        return best
-    
-}
-
-#@@fn i64arr_max_product_subarray
-i64 i64arr_max_product_subarray(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 mx = a[0]
-        i64 mn = a[0]
-        i64 best = a[0]
-        i64 i = 1
-        while (i < len(a)) {
-            i64 x = a[i]
-            i64 t1 = mx * x
-            i64 t2 = mn * x
-            i64 nmx = x
-            if (t1 > nmx) { nmx = t1 }
-            if (t2 > nmx) { nmx = t2 }
-            i64 nmn = x
-            if (t1 < nmn) { nmn = t1 }
-            if (t2 < nmn) { nmn = t2 }
-            mx = nmx
-            mn = nmn
-            if (mx > best) { best = mx }
             i++
         }
         return best
@@ -557,19 +286,6 @@ dyn i64[] i64arr_two_sum_index(dyn i64[] a, i64 target) {
     
 }
 
-#@@fn i64arr_pairs_with_sum_count
-i64 i64arr_pairs_with_sum_count(dyn i64[] a, i64 target) {
-        i64 n = 0
-        i64 i = 0
-        while (i < len(a)) {
-            i64 j = i + 1
-            while (j < len(a)) { if (a[i] + a[j] == target) { n++ } j++ }
-            i++
-        }
-        return n
-    
-}
-
 #@@fn i64arr_majority_element
 i64 i64arr_majority_element(dyn i64[] a) {
         i64 cand = 0
@@ -582,18 +298,6 @@ i64 i64arr_majority_element(dyn i64[] a) {
             i++
         }
         return cand
-    
-}
-
-#@@fn i64arr_has_majority
-i32 i64arr_has_majority(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 cand = i64arr_majority_element(a)
-        i64 cnt = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] == cand) { cnt++ } i++ }
-        if (cnt * 2 > len(a)) { return 1 }
-        return 0
     
 }
 
@@ -618,47 +322,6 @@ dyn i64[] i64arr_rotate_right_copy(dyn i64[] a, i64 k) {
         if (k < 0) { k += n }
         i64 i = 0
         while (i < n) { push(out, a[(i - k + n) % n]); i++ }
-        return out
-    
-}
-
-#@@fn i64arr_zip_product
-dyn i64[] i64arr_zip_product(dyn i64[] a, dyn i64[] b) {
-        dyn i64[] out
-        i64 n = len(a)
-        if (len(b) < n) { n = len(b) }
-        i64 i = 0
-        while (i < n) { push(out, a[i] * b[i]); i++ }
-        return out
-    
-}
-
-#@@fn i64arr_cumulative_max
-dyn i64[] i64arr_cumulative_max(dyn i64[] a) {
-        dyn i64[] out
-        if (len(a) == 0) { return out }
-        i64 cur = a[0]
-        i64 i = 0
-        while (i < len(a)) {
-            if (a[i] > cur) { cur = a[i] }
-            push(out, cur)
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_cumulative_min
-dyn i64[] i64arr_cumulative_min(dyn i64[] a) {
-        dyn i64[] out
-        if (len(a) == 0) { return out }
-        i64 cur = a[0]
-        i64 i = 0
-        while (i < len(a)) {
-            if (a[i] < cur) { cur = a[i] }
-            push(out, cur)
-            i++
-        }
         return out
     
 }
@@ -755,71 +418,6 @@ dyn i64[] i64arr_suffix_sums(dyn i64[] a) {
     
 }
 
-#@@fn i64arr_reverse_segment
-dyn i64[] i64arr_reverse_segment(dyn i64[] a, i64 lo, i64 hi) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { push(out, a[i]); i++ }
-        if (lo < 0) { lo = 0 }
-        if (hi > len(out)) { hi = len(out) }
-        i64 x = lo
-        i64 y = hi - 1
-        while (x < y) {
-            i64 t = out[x]; out[x] = out[y]; out[y] = t
-            x++; y--
-        }
-        return out
-    
-}
-
-#@@fn i64arr_swap_adjacent_pairs
-dyn i64[] i64arr_swap_adjacent_pairs(dyn i64[] a) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { push(out, a[i]); i++ }
-        i = 0
-        while (i + 1 < len(out)) {
-            i64 t = out[i]; out[i] = out[i + 1]; out[i + 1] = t
-            i += 2
-        }
-        return out
-    
-}
-
-#@@fn i64arr_partition_even_first
-dyn i64[] i64arr_partition_even_first(dyn i64[] a) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { if (a[i] % 2 == 0) { push(out, a[i]) } i++ }
-        i = 0
-        while (i < len(a)) { if (a[i] % 2 != 0) { push(out, a[i]) } i++ }
-        return out
-    
-}
-
-#@@fn i64arr_sorted_by_abs_copy
-dyn i64[] i64arr_sorted_by_abs_copy(dyn i64[] a) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { push(out, a[i]); i++ }
-        i64 n = len(out)
-        i = 0
-        while (i < n) {
-            i64 j = 0
-            while (j + 1 < n - i) {
-                i64 ax = out[j]
-                if (ax < 0) { ax = -ax }
-                i64 ay = out[j + 1]
-                if (ay < 0) { ay = -ay }
-                if (ax > ay) { i64 t = out[j]; out[j] = out[j + 1]; out[j + 1] = t }
-                j++
-            }
-            i++
-        }
-        return out
-    
-}
-
 #@@fn i64arr_djb2_hash
 i64 i64arr_djb2_hash(dyn i64[] a) {
     i64 h = 5381
@@ -864,36 +462,59 @@ i64 i64arr_fnv1a64_hash(dyn i64[] a) {
 
 #@@fn i64arr_lis_length
 i64 i64arr_lis_length(dyn i64[] a) {
-        dyn i64[] dp
+        i64 n = len(a)
+        if (n == 0) { return 0 }
+        dyn i64[] tails
         i64 i = 0
-        while (i < len(a)) { push(dp, 1); i++ }
-        i64 best = 0
-        i = 0
-        while (i < len(a)) {
-            i64 j = 0
-            while (j < i) {
-                if (a[j] < a[i] && dp[j] + 1 > dp[i]) { dp[i] = dp[j] + 1 }
-                j++
+        while (i < n) {
+            i64 x = a[i]
+            i64 l = 0
+            i64 r = len(tails)
+            while (l < r) {
+                i64 m = l + ((r - l) >> 1)
+                if (tails[m] < x) { l = m + 1 } else { r = m }
             }
-            if (dp[i] > best) { best = dp[i] }
+            if (l == len(tails)) { push(tails, x) } else { tails[l] = x }
             i++
         }
-        return best
-    
-}
+        return len(tails)
+    }
 
 #@@fn i64arr_count_inversions
 i64 i64arr_count_inversions(dyn i64[] a) {
-        i64 cnt = 0
+        i64 n = len(a)
+        if (n <= 1) { return 0 }
+        dyn i64[] arr
+        dyn i64[] tmp
         i64 i = 0
-        while (i < len(a)) {
-            i64 j = i + 1
-            while (j < len(a)) { if (a[i] > a[j]) { cnt++ } j++ }
-            i++
+        while (i < n) { push(arr, a[i]); push(tmp, 0); i++ }
+        i64 inv = 0
+        i64 width = 1
+        while (width < n) {
+            i64 l = 0
+            while (l < n) {
+                i64 m = l + width
+                i64 r = l + width * 2
+                if (m > n) { m = n }
+                if (r > n) { r = n }
+                i64 p = l
+                i64 q = m
+                i64 k = l
+                while (p < m && q < r) {
+                    if (arr[p] <= arr[q]) { tmp[k] = arr[p]; p++ }
+                    else { tmp[k] = arr[q]; inv += (m - p); q++ }
+                    k++
+                }
+                while (p < m) { tmp[k] = arr[p]; p++; k++ }
+                while (q < r) { tmp[k] = arr[q]; q++; k++ }
+                l = r
+            }
+            i64 ci = 0
+            while (ci < n) { arr[ci] = tmp[ci]; ci++ }
+            width = width << 1
         }
-        return cnt
-    
-}
+        return inv
+    }
 
 #@@fn i64arr_is_sorted_desc
 i32 i64arr_is_sorted_desc(dyn i64[] a) {
@@ -970,105 +591,6 @@ dyn i64[] i64arr_difference_sorted_copy(dyn i64[] a, dyn i64[] b) {
     
 }
 
-#@@fn i64arr_rotated_search_index
-i64 i64arr_rotated_search_index(dyn i64[] a, i64 target) {
-        i64 lo = 0
-        i64 hi = len(a) - 1
-        while (lo <= hi) {
-            i64 mid = (lo + hi) / 2
-            if (a[mid] == target) { return mid }
-            if (a[lo] <= a[mid]) {
-                if (target >= a[lo] && target < a[mid]) { hi = mid - 1 } else { lo = mid + 1 }
-            } else {
-                if (target > a[mid] && target <= a[hi]) { lo = mid + 1 } else { hi = mid - 1 }
-            }
-        }
-        return -1
-    
-}
-
-#@@fn i64arr_rotated_min_index
-i64 i64arr_rotated_min_index(dyn i64[] a) {
-        if (len(a) == 0) { return -1 }
-        i64 lo = 0
-        i64 hi = len(a) - 1
-        while (lo < hi) {
-            i64 mid = (lo + hi) / 2
-            if (a[mid] > a[hi]) { lo = mid + 1 } else { hi = mid }
-        }
-        return lo
-    
-}
-
-#@@fn i64arr_find_peak_index
-i64 i64arr_find_peak_index(dyn i64[] a) {
-        i64 n = len(a)
-        if (n == 0) { return -1 }
-        if (n == 1) { return 0 }
-        if (a[0] > a[1]) { return 0 }
-        i64 i = 1
-        while (i < n - 1) {
-            if (a[i] >= a[i - 1] && a[i] >= a[i + 1]) { return i }
-            i++
-        }
-        return n - 1
-    
-}
-
-#@@fn i64arr_longest_bitonic_length
-i64 i64arr_longest_bitonic_length(dyn i64[] a) {
-        i64 n = len(a)
-        if (n == 0) { return 0 }
-        dyn i64[] inc
-        dyn i64[] dec
-        i64 i = 0
-        while (i < n) { push(inc, 1); push(dec, 1); i++ }
-        i = 0
-        while (i < n) {
-            i64 j = 0
-            while (j < i) {
-                if (a[j] < a[i] && inc[j] + 1 > inc[i]) { inc[i] = inc[j] + 1 }
-                j++
-            }
-            i++
-        }
-        i = n - 1
-        while (i >= 0) {
-            i64 j = i + 1
-            while (j < n) {
-                if (a[j] < a[i] && dec[j] + 1 > dec[i]) { dec[i] = dec[j] + 1 }
-                j++
-            }
-            i--
-        }
-        i64 best = 0
-        i = 0
-        while (i < n) {
-            if (inc[i] + dec[i] - 1 > best) { best = inc[i] + dec[i] - 1 }
-            i++
-        }
-        return best
-    
-}
-
-#@@fn i64arr_count_subarrays_with_sum
-i64 i64arr_count_subarrays_with_sum(dyn i64[] a, i64 target) {
-        i64 cnt = 0
-        i64 i = 0
-        while (i < len(a)) {
-            i64 s = 0
-            i64 j = i
-            while (j < len(a)) {
-                s += a[j]
-                if (s == target) { cnt++ }
-                j++
-            }
-            i++
-        }
-        return cnt
-    
-}
-
 #@@fn i64arr_smallest_missing_positive
 i64 i64arr_smallest_missing_positive(dyn i64[] a) {
         dyn i64[] seen
@@ -1088,749 +610,11 @@ i64 i64arr_smallest_missing_positive(dyn i64[] a) {
     
 }
 
-#@@fn i64arr_max_abs_range
-i64 i64arr_max_abs_range(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 mx = a[0]
-        i64 mn = a[0]
-        i64 i = 1
-        while (i < len(a)) {
-            if (a[i] > mx) { mx = a[i] }
-            if (a[i] < mn) { mn = a[i] }
-            i++
-        }
-        return mx - mn
-    
-}
-
-#@@fn i64arr_trimmed_sum
-i64 i64arr_trimmed_sum(dyn i64[] a) {
-        if (len(a) < 3) { return 0 }
-        i64 mx = a[0]
-        i64 mn = a[0]
-        i64 i = 1
-        while (i < len(a)) {
-            if (a[i] > mx) { mx = a[i] }
-            if (a[i] < mn) { mn = a[i] }
-            i++
-        }
-        i64 s = 0
-        i32 skip_max = 1
-        i32 skip_min = 1
-        i = 0
-        while (i < len(a)) {
-            if (a[i] == mx && skip_max == 1) { skip_max = 0 }
-            elif (a[i] == mn && skip_min == 1) { skip_min = 0 }
-            else { s += a[i] }
-            i++
-        }
-        return s
-    
-}
-
-#@@fn i64arr_count_lt
-i64 i64arr_count_lt(dyn i64[] a, i64 v) {
-            i64 c = 0
-            i64 i = 0
-            while (i < len(a)) { if (a[i] < v) { c++ } i++ }
-            return c
-        
-}
-
-#@@fn i64arr_count_le
-i64 i64arr_count_le(dyn i64[] a, i64 v) {
-            i64 c = 0
-            i64 i = 0
-            while (i < len(a)) { if (a[i] <= v) { c++ } i++ }
-            return c
-        
-}
-
-#@@fn i64arr_count_ge
-i64 i64arr_count_ge(dyn i64[] a, i64 v) {
-            i64 c = 0
-            i64 i = 0
-            while (i < len(a)) { if (a[i] >= v) { c++ } i++ }
-            return c
-        
-}
-
-#@@fn i64arr_count_ne
-i64 i64arr_count_ne(dyn i64[] a, i64 v) {
-            i64 c = 0
-            i64 i = 0
-            while (i < len(a)) { if (a[i] != v) { c++ } i++ }
-            return c
-        
-}
-
-#@@fn i64arr_count_between_incl
-i64 i64arr_count_between_incl(dyn i64[] a, i64 lo, i64 hi) {
-        i64 c = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] >= lo && a[i] <= hi) { c++ } i++ }
-        return c
-    
-}
-
-#@@fn i64arr_count_between_excl
-i64 i64arr_count_between_excl(dyn i64[] a, i64 lo, i64 hi) {
-        i64 c = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] > lo && a[i] < hi) { c++ } i++ }
-        return c
-    
-}
-
-#@@fn i64arr_count_divisible_by
-i64 i64arr_count_divisible_by(dyn i64[] a, i64 k) {
-        if (k == 0) { return 0 }
-        i64 c = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] % k == 0) { c++ } i++ }
-        return c
-    
-}
-
-#@@fn i64arr_count_from
-i64 i64arr_count_from(dyn i64[] a, i64 v, i64 start) {
-        if (start < 0) { start = 0 }
-        i64 c = 0
-        i64 i = start
-        while (i < len(a)) { if (a[i] == v) { c++ } i++ }
-        return c
-    
-}
-
-#@@fn i64arr_sum_abs
-i64 i64arr_sum_abs(dyn i64[] a) {
-        i64 s = 0
-        i64 i = 0
-        while (i < len(a)) { i64 x = a[i]; if (x < 0) { x = -x } s += x; i++ }
-        return s
-    
-}
-
-#@@fn i64arr_sum_even
-i64 i64arr_sum_even(dyn i64[] a) {
-            i64 s = 0
-            i64 i = 0
-            while (i < len(a)) { if (a[i] % 2 == 0) { s += a[i] } i++ }
-            return s
-        
-}
-
-#@@fn i64arr_sum_odd
-i64 i64arr_sum_odd(dyn i64[] a) {
-            i64 s = 0
-            i64 i = 0
-            while (i < len(a)) { if (a[i] % 2 != 0) { s += a[i] } i++ }
-            return s
-        
-}
-
-#@@fn i64arr_sum_pos
-i64 i64arr_sum_pos(dyn i64[] a) {
-            i64 s = 0
-            i64 i = 0
-            while (i < len(a)) { if (a[i] > 0) { s += a[i] } i++ }
-            return s
-        
-}
-
-#@@fn i64arr_sum_neg
-i64 i64arr_sum_neg(dyn i64[] a) {
-            i64 s = 0
-            i64 i = 0
-            while (i < len(a)) { if (a[i] < 0) { s += a[i] } i++ }
-            return s
-        
-}
-
-#@@fn i64arr_sum_nonzero
-i64 i64arr_sum_nonzero(dyn i64[] a) {
-            i64 s = 0
-            i64 i = 0
-            while (i < len(a)) { if (a[i] != 0) { s += a[i] } i++ }
-            return s
-        
-}
-
-#@@fn i64arr_sum_cubes
-i64 i64arr_sum_cubes(dyn i64[] a) {
-        i64 s = 0
-        i64 i = 0
-        while (i < len(a)) { s += a[i] * a[i] * a[i]; i++ }
-        return s
-    
-}
-
-#@@fn i64arr_sum_between_values
-i64 i64arr_sum_between_values(dyn i64[] a, i64 lo, i64 hi) {
-        i64 s = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] >= lo && a[i] <= hi) { s += a[i] } i++ }
-        return s
-    
-}
-
-#@@fn i64arr_sum_gt
-i64 i64arr_sum_gt(dyn i64[] a, i64 v) {
-        i64 s = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] > v) { s += a[i] } i++ }
-        return s
-    
-}
-
-#@@fn i64arr_sum_lt
-i64 i64arr_sum_lt(dyn i64[] a, i64 v) {
-        i64 s = 0
-        i64 i = 0
-        while (i < len(a)) { if (a[i] < v) { s += a[i] } i++ }
-        return s
-    
-}
-
-#@@fn i64arr_sum_abs_deltas
-i64 i64arr_sum_abs_deltas(dyn i64[] a) {
-        i64 s = 0
-        i64 i = 1
-        while (i < len(a)) { i64 d = a[i] - a[i - 1]; if (d < 0) { d = -d } s += d; i++ }
-        return s
-    
-}
-
-#@@fn i64arr_range_value
-i64 i64arr_range_value(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 mn = a[0]
-        i64 mx = a[0]
-        i64 i = 1
-        while (i < len(a)) { if (a[i] < mn) { mn = a[i] } if (a[i] > mx) { mx = a[i] } i++ }
-        return mx - mn
-    
-}
-
-#@@fn i64arr_variance_floor
-i64 i64arr_variance_floor(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 sum = 0
-        i64 i = 0
-        while (i < len(a)) { sum += a[i]; i++ }
-        i64 mean = sum / len(a)
-        if (sum % len(a) != 0 && sum < 0) { mean-- }
-        i64 acc = 0
-        i = 0
-        while (i < len(a)) { i64 d = a[i] - mean; acc += d * d; i++ }
-        return acc / len(a)
-    
-}
-
-#@@fn i64arr_prod_even_values
-i64 i64arr_prod_even_values(dyn i64[] a) {
-            i64 p = 1
-            i64 i = 0
-            while (i < len(a)) { if (a[i] % 2 == 0) { p *= a[i] } i++ }
-            return p
-        
-}
-
-#@@fn i64arr_prod_odd_values
-i64 i64arr_prod_odd_values(dyn i64[] a) {
-            i64 p = 1
-            i64 i = 0
-            while (i < len(a)) { if (a[i] % 2 != 0) { p *= a[i] } i++ }
-            return p
-        
-}
-
-#@@fn i64arr_prod_positive_values
-i64 i64arr_prod_positive_values(dyn i64[] a) {
-            i64 p = 1
-            i64 i = 0
-            while (i < len(a)) { if (a[i] > 0) { p *= a[i] } i++ }
-            return p
-        
-}
-
-#@@fn i64arr_prod_nonzero_values
-i64 i64arr_prod_nonzero_values(dyn i64[] a) {
-            i64 p = 1
-            i64 i = 0
-            while (i < len(a)) { if (a[i] != 0) { p *= a[i] } i++ }
-            return p
-        
-}
-
-#@@fn i64arr_max_abs_value
-i64 i64arr_max_abs_value(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 bi = i64arr_index_max_abs(a)
-        return a[bi]
-    
-}
-
-#@@fn i64arr_min_abs_value
-i64 i64arr_min_abs_value(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 bi = i64arr_index_min_abs(a)
-        return a[bi]
-    
-}
-
-#@@fn i64arr_index_max_abs
-i64 i64arr_index_max_abs(dyn i64[] a) {
-        if (len(a) == 0) { return -1 }
-        i64 bi = 0
-        i64 bv = a[0]
-        if (bv < 0) { bv = -bv }
-        i64 i = 1
-        while (i < len(a)) { i64 v = a[i]; if (v < 0) { v = -v } if (v > bv) { bv = v; bi = i } i++ }
-        return bi
-    
-}
-
-#@@fn i64arr_index_min_abs
-i64 i64arr_index_min_abs(dyn i64[] a) {
-        if (len(a) == 0) { return -1 }
-        i64 bi = 0
-        i64 bv = a[0]
-        if (bv < 0) { bv = -bv }
-        i64 i = 1
-        while (i < len(a)) { i64 v = a[i]; if (v < 0) { v = -v } if (v < bv) { bv = v; bi = i } i++ }
-        return bi
-    
-}
-
-#@@fn i64arr_first_lt
-i64 i64arr_first_lt(dyn i64[] a, i64 v) {
-            i64 i = 0
-            while (i < len(a)) { if (a[i] < v) { return a[i] } i++ }
-            return 0
-        
-}
-
-#@@fn i64arr_first_le
-i64 i64arr_first_le(dyn i64[] a, i64 v) {
-            i64 i = 0
-            while (i < len(a)) { if (a[i] <= v) { return a[i] } i++ }
-            return 0
-        
-}
-
-#@@fn i64arr_first_ge
-i64 i64arr_first_ge(dyn i64[] a, i64 v) {
-            i64 i = 0
-            while (i < len(a)) { if (a[i] >= v) { return a[i] } i++ }
-            return 0
-        
-}
-
-#@@fn i64arr_first_nonzero
-i64 i64arr_first_nonzero(dyn i64[] a) {
-        i64 i = 0
-        while (i < len(a)) { if (a[i] != 0) { return a[i] } i++ }
-        return 0
-    
-}
-
-#@@fn i64arr_last_gt
-i64 i64arr_last_gt(dyn i64[] a, i64 v) {
-        i64 i = len(a) - 1
-        while (i >= 0) { if (a[i] > v) { return a[i] } i-- }
-        return 0
-    
-}
-
-#@@fn i64arr_last_lt
-i64 i64arr_last_lt(dyn i64[] a, i64 v) {
-        i64 i = len(a) - 1
-        while (i >= 0) { if (a[i] < v) { return a[i] } i-- }
-        return 0
-    
-}
-
 #@@fn i64arr_last_index_of
 i64 i64arr_last_index_of(dyn i64[] a, i64 v) {
         i64 i = len(a) - 1
         while (i >= 0) { if (a[i] == v) { return i } i-- }
         return -1
-    
-}
-
-#@@fn i64arr_index_of_from
-i64 i64arr_index_of_from(dyn i64[] a, i64 v, i64 start) {
-        if (start < 0) { start = 0 }
-        i64 i = start
-        while (i < len(a)) { if (a[i] == v) { return i } i++ }
-        return -1
-    
-}
-
-#@@fn i64arr_all_nonneg
-i32 i64arr_all_nonneg(dyn i64[] a) {
-        i64 i = 0
-        while (i < len(a)) { if (a[i] < 0) { return 0 } i++ }
-        return 1
-    
-}
-
-#@@fn i64arr_all_nonpos
-i32 i64arr_all_nonpos(dyn i64[] a) {
-        i64 i = 0
-        while (i < len(a)) { if (a[i] > 0) { return 0 } i++ }
-        return 1
-    
-}
-
-#@@fn i64arr_all_nonzero
-i32 i64arr_all_nonzero(dyn i64[] a) {
-        i64 i = 0
-        while (i < len(a)) { if (a[i] == 0) { return 0 } i++ }
-        return 1
-    
-}
-
-#@@fn i64arr_any_pos
-i32 i64arr_any_pos(dyn i64[] a) {
-        i64 i = 0
-        while (i < len(a)) { if (a[i] > 0) { return 1 } i++ }
-        return 0
-    
-}
-
-#@@fn i64arr_any_zero
-i32 i64arr_any_zero(dyn i64[] a) {
-        i64 i = 0
-        while (i < len(a)) { if (a[i] == 0) { return 1 } i++ }
-        return 0
-    
-}
-
-#@@fn i64arr_all_equal
-i32 i64arr_all_equal(dyn i64[] a) {
-        i64 i = 1
-        while (i < len(a)) { if (a[i] != a[0]) { return 0 } i++ }
-        return 1
-    
-}
-
-#@@fn i64arr_all_distinct
-i32 i64arr_all_distinct(dyn i64[] a) {
-        i64 i = 0
-        while (i < len(a)) {
-            i64 j = i + 1
-            while (j < len(a)) { if (a[j] == a[i]) { return 0 } j++ }
-            i++
-        }
-        return 1
-    
-}
-
-#@@fn i64arr_is_strictly_increasing
-i32 i64arr_is_strictly_increasing(dyn i64[] a) {
-        i64 i = 1
-        while (i < len(a)) { if (a[i] <= a[i - 1]) { return 0 } i++ }
-        return 1
-    
-}
-
-#@@fn i64arr_is_strictly_decreasing
-i32 i64arr_is_strictly_decreasing(dyn i64[] a) {
-        i64 i = 1
-        while (i < len(a)) { if (a[i] >= a[i - 1]) { return 0 } i++ }
-        return 1
-    
-}
-
-#@@fn i64arr_is_bitonic
-i32 i64arr_is_bitonic(dyn i64[] a) {
-        i64 n = len(a)
-        i64 i = 0
-        while (i + 1 < n && a[i + 1] >= a[i]) { i++ }
-        while (i + 1 < n && a[i + 1] <= a[i]) { i++ }
-        if (i == n - 1) { return 1 }
-        return 0
-    
-}
-
-#@@fn i64arr_has_adjacent_equal
-i32 i64arr_has_adjacent_equal(dyn i64[] a) {
-        i64 i = 1
-        while (i < len(a)) { if (a[i] == a[i - 1]) { return 1 } i++ }
-        return 0
-    
-}
-
-#@@fn i64arr_has_adjacent_increasing_pair
-i32 i64arr_has_adjacent_increasing_pair(dyn i64[] a) {
-        i64 i = 1
-        while (i < len(a)) { if (a[i] > a[i - 1]) { return 1 } i++ }
-        return 0
-    
-}
-
-#@@fn i64arr_has_adjacent_decreasing_pair
-i32 i64arr_has_adjacent_decreasing_pair(dyn i64[] a) {
-        i64 i = 1
-        while (i < len(a)) { if (a[i] < a[i - 1]) { return 1 } i++ }
-        return 0
-    
-}
-
-#@@fn i64arr_prefix_products
-dyn i64[] i64arr_prefix_products(dyn i64[] a) {
-        dyn i64[] out
-        i64 p = 1
-        i64 i = 0
-        while (i < len(a)) { p *= a[i]; push(out, p); i++ }
-        return out
-    
-}
-
-#@@fn i64arr_suffix_products
-dyn i64[] i64arr_suffix_products(dyn i64[] a) {
-        dyn i64[] out
-        i64 p = 1
-        i64 i = len(a) - 1
-        while (i >= 0) { p *= a[i]; push(out, p); i-- }
-        i64 j = 0
-        i64 k = len(out) - 1
-        while (j < k) { i64 t = out[j]; out[j] = out[k]; out[k] = t; j++; k-- }
-        return out
-    
-}
-
-#@@fn i64arr_prefix_gcd
-dyn i64[] i64arr_prefix_gcd(dyn i64[] a) {
-        dyn i64[] out
-        i64 s = 0
-        i64 i = 0
-        while (i < len(a)) {
-            i64 x = s
-            i64 y = a[i]
-            if (x < 0) { x = -x }
-            if (y < 0) { y = -y }
-            while (y != 0) { i64 t = x % y; x = y; y = t }
-            s = x
-            push(out, s)
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_suffix_gcd
-dyn i64[] i64arr_suffix_gcd(dyn i64[] a) {
-        dyn i64[] rev
-        i64 s = 0
-        i64 i = len(a) - 1
-        while (i >= 0) {
-            i64 x = s
-            i64 y = a[i]
-            if (x < 0) { x = -x }
-            if (y < 0) { y = -y }
-            while (y != 0) { i64 t = x % y; x = y; y = t }
-            s = x
-            push(rev, s)
-            i--
-        }
-        dyn i64[] out
-        i64 j = len(rev) - 1
-        while (j >= 0) { push(out, rev[j]); j-- }
-        return out
-    
-}
-
-#@@fn i64arr_prefix_lcm
-dyn i64[] i64arr_prefix_lcm(dyn i64[] a) {
-        dyn i64[] out
-        i64 s = 0
-        i64 i = 0
-        while (i < len(a)) {
-            i64 x = s
-            i64 y = a[i]
-            if (y < 0) { y = -y }
-            if (y == 0) { s = 0 } elif (x == 0) { s = y } else {
-                i64 g = x
-                i64 h = y
-                while (h != 0) { i64 t = g % h; g = h; h = t }
-                s = x / g * y
-            }
-            push(out, s)
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_suffix_lcm
-dyn i64[] i64arr_suffix_lcm(dyn i64[] a) {
-        dyn i64[] rev
-        i64 s = 0
-        i64 i = len(a) - 1
-        while (i >= 0) {
-            i64 x = s
-            i64 y = a[i]
-            if (y < 0) { y = -y }
-            if (y == 0) { s = 0 } elif (x == 0) { s = y } else {
-                i64 g = x
-                i64 h = y
-                while (h != 0) { i64 t = g % h; g = h; h = t }
-                s = x / g * y
-            }
-            push(rev, s)
-            i--
-        }
-        dyn i64[] out
-        i64 j = len(rev) - 1
-        while (j >= 0) { push(out, rev[j]); j-- }
-        return out
-    
-}
-
-#@@fn i64arr_window_products
-dyn i64[] i64arr_window_products(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        if (k <= 0 || k > len(a)) { return out }
-        i64 i = 0
-        while (i + k <= len(a)) {
-            i64 p = 1
-            i64 j = 0
-            while (j < k) { p *= a[i + j]; j++ }
-            push(out, p)
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_window_xors
-dyn i64[] i64arr_window_xors(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        if (k <= 0 || k > len(a)) { return out }
-        i64 i = 0
-        while (i + k <= len(a)) {
-            i64 x = 0
-            i64 j = 0
-            while (j < k) { x ^= a[i + j]; j++ }
-            push(out, x)
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_window_gcds
-dyn i64[] i64arr_window_gcds(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        if (k <= 0 || k > len(a)) { return out }
-        i64 i = 0
-        while (i + k <= len(a)) {
-            i64 x = 0
-            i64 j = 0
-            while (j < k) {
-                i64 y = a[i + j]
-                if (y < 0) { y = -y }
-                i64 g = x
-                i64 h = y
-                while (h != 0) { i64 t = g % h; g = h; h = t }
-                x = g
-                j++
-            }
-            push(out, x)
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_window_max_list
-dyn i64[] i64arr_window_max_list(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        if (k <= 0 || k > len(a)) { return out }
-        i64 i = 0
-        while (i + k <= len(a)) {
-            i64 m = a[i]
-            i64 j = 1
-            while (j < k) { if (a[i + j] > m) { m = a[i + j] } j++ }
-            push(out, m)
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_window_min_list
-dyn i64[] i64arr_window_min_list(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        if (k <= 0 || k > len(a)) { return out }
-        i64 i = 0
-        while (i + k <= len(a)) {
-            i64 m = a[i]
-            i64 j = 1
-            while (j < k) { if (a[i + j] < m) { m = a[i + j] } j++ }
-            push(out, m)
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_window_distinct_counts
-dyn i64[] i64arr_window_distinct_counts(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        if (k <= 0 || k > len(a)) { return out }
-        i64 i = 0
-        while (i + k <= len(a)) {
-            i64 c = 0
-            i64 j = 0
-            while (j < k) {
-                i32 seen = 0
-                i64 t = 0
-                while (t < j) { if (a[i + t] == a[i + j]) { seen = 1 } t++ }
-                if (seen == 0) { c++ }
-                j++
-            }
-            push(out, c)
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_max_window_sum
-i64 i64arr_max_window_sum(dyn i64[] a, i64 k) {
-        if (k <= 0 || k > len(a)) { return 0 }
-        i64 best = 0
-        i64 first = 1
-        i64 i = 0
-        while (i + k <= len(a)) {
-            i64 s = 0
-            i64 j = 0
-            while (j < k) { s += a[i + j]; j++ }
-            if (first == 1 || s > best) { best = s; first = 0 }
-            i++
-        }
-        return best
-    
-}
-
-#@@fn i64arr_min_window_sum
-i64 i64arr_min_window_sum(dyn i64[] a, i64 k) {
-        if (k <= 0 || k > len(a)) { return 0 }
-        i64 best = 0
-        i64 first = 1
-        i64 i = 0
-        while (i + k <= len(a)) {
-            i64 s = 0
-            i64 j = 0
-            while (j < k) { s += a[i + j]; j++ }
-            if (first == 1 || s < best) { best = s; first = 0 }
-            i++
-        }
-        return best
     
 }
 
@@ -1843,47 +627,11 @@ dyn i64[] i64arr_map_add(dyn i64[] a, i64 k) {
         
 }
 
-#@@fn i64arr_map_sub
-dyn i64[] i64arr_map_sub(dyn i64[] a, i64 k) {
-            dyn i64[] out
-            i64 i = 0
-            while (i < len(a)) { push(out, a[i] - k); i++ }
-            return out
-        
-}
-
 #@@fn i64arr_map_mul
 dyn i64[] i64arr_map_mul(dyn i64[] a, i64 k) {
             dyn i64[] out
             i64 i = 0
             while (i < len(a)) { push(out, a[i] * k); i++ }
-            return out
-        
-}
-
-#@@fn i64arr_map_divide_by
-dyn i64[] i64arr_map_divide_by(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { if (k == 0) { push(out, 0) } else { push(out, a[i] / k) } i++ }
-        return out
-    
-}
-
-#@@fn i64arr_map_mod_by
-dyn i64[] i64arr_map_mod_by(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { if (k == 0) { push(out, 0) } else { push(out, pmod(a[i], k)) } i++ }
-        return out
-    
-}
-
-#@@fn i64arr_map_neg
-dyn i64[] i64arr_map_neg(dyn i64[] a) {
-            dyn i64[] out
-            i64 i = 0
-            while (i < len(a)) { push(out, -a[i]); i++ }
             return out
         
 }
@@ -1902,69 +650,6 @@ dyn i64[] i64arr_map_square(dyn i64[] a) {
             dyn i64[] out
             i64 i = 0
             while (i < len(a)) { push(out, a[i] * a[i]); i++ }
-            return out
-        
-}
-
-#@@fn i64arr_map_cube
-dyn i64[] i64arr_map_cube(dyn i64[] a) {
-            dyn i64[] out
-            i64 i = 0
-            while (i < len(a)) { push(out, a[i] * a[i] * a[i]); i++ }
-            return out
-        
-}
-
-#@@fn i64arr_map_inc
-dyn i64[] i64arr_map_inc(dyn i64[] a) {
-            dyn i64[] out
-            i64 i = 0
-            while (i < len(a)) { push(out, a[i] + 1); i++ }
-            return out
-        
-}
-
-#@@fn i64arr_map_dec
-dyn i64[] i64arr_map_dec(dyn i64[] a) {
-            dyn i64[] out
-            i64 i = 0
-            while (i < len(a)) { push(out, a[i] - 1); i++ }
-            return out
-        
-}
-
-#@@fn i64arr_filter_gt
-dyn i64[] i64arr_filter_gt(dyn i64[] a, i64 v) {
-            dyn i64[] out
-            i64 i = 0
-            while (i < len(a)) { if (a[i] > v) { push(out, a[i]) } i++ }
-            return out
-        
-}
-
-#@@fn i64arr_filter_lt
-dyn i64[] i64arr_filter_lt(dyn i64[] a, i64 v) {
-            dyn i64[] out
-            i64 i = 0
-            while (i < len(a)) { if (a[i] < v) { push(out, a[i]) } i++ }
-            return out
-        
-}
-
-#@@fn i64arr_filter_ge
-dyn i64[] i64arr_filter_ge(dyn i64[] a, i64 v) {
-            dyn i64[] out
-            i64 i = 0
-            while (i < len(a)) { if (a[i] >= v) { push(out, a[i]) } i++ }
-            return out
-        
-}
-
-#@@fn i64arr_filter_le
-dyn i64[] i64arr_filter_le(dyn i64[] a, i64 v) {
-            dyn i64[] out
-            i64 i = 0
-            while (i < len(a)) { if (a[i] <= v) { push(out, a[i]) } i++ }
             return out
         
 }
@@ -2003,84 +688,6 @@ dyn i64[] i64arr_filter_neg(dyn i64[] a) {
             while (i < len(a)) { if (a[i] < 0) { push(out, a[i]) } i++ }
             return out
         
-}
-
-#@@fn i64arr_filter_nonzero
-dyn i64[] i64arr_filter_nonzero(dyn i64[] a) {
-            dyn i64[] out
-            i64 i = 0
-            while (i < len(a)) { if (a[i] != 0) { push(out, a[i]) } i++ }
-            return out
-        
-}
-
-#@@fn i64arr_filter_not_equal
-dyn i64[] i64arr_filter_not_equal(dyn i64[] a, i64 v) {
-            dyn i64[] out
-            i64 i = 0
-            while (i < len(a)) { if (a[i] != v) { push(out, a[i]) } i++ }
-            return out
-        
-}
-
-#@@fn i64arr_filter_between
-dyn i64[] i64arr_filter_between(dyn i64[] a, i64 lo, i64 hi) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { if (a[i] >= lo && a[i] <= hi) { push(out, a[i]) } i++ }
-        return out
-    
-}
-
-#@@fn i64arr_filter_divisible_by
-dyn i64[] i64arr_filter_divisible_by(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        if (k == 0) { return out }
-        i64 i = 0
-        while (i < len(a)) { if (a[i] % k == 0) { push(out, a[i]) } i++ }
-        return out
-    
-}
-
-#@@fn i64arr_remove_all_value
-dyn i64[] i64arr_remove_all_value(dyn i64[] a, i64 v) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { if (a[i] != v) { push(out, a[i]) } i++ }
-        return out
-    
-}
-
-#@@fn i64arr_remove_first_value
-dyn i64[] i64arr_remove_first_value(dyn i64[] a, i64 v) {
-        dyn i64[] out
-        i64 skipped = 0
-        i64 i = 0
-        while (i < len(a)) {
-            if (a[i] == v && skipped == 0) { skipped = 1 } else { push(out, a[i]) }
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_remove_last_value
-dyn i64[] i64arr_remove_last_value(dyn i64[] a, i64 v) {
-        i64 idx = i64arr_last_index_of(a, v)
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { if (i != idx) { push(out, a[i]) } i++ }
-        return out
-    
-}
-
-#@@fn i64arr_remove_at_range
-dyn i64[] i64arr_remove_at_range(dyn i64[] a, i64 lo, i64 hi) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { if (i < lo || i > hi) { push(out, a[i]) } i++ }
-        return out
-    
 }
 
 #@@fn i64arr_take
@@ -2125,26 +732,6 @@ dyn i64[] i64arr_drop_last(dyn i64[] a, i64 n) {
     
 }
 
-#@@fn i64arr_slice_from
-dyn i64[] i64arr_slice_from(dyn i64[] a, i64 start) {
-        dyn i64[] out
-        if (start < 0) { start = 0 }
-        i64 i = start
-        while (i < len(a)) { push(out, a[i]); i++ }
-        return out
-    
-}
-
-#@@fn i64arr_slice_until
-dyn i64[] i64arr_slice_until(dyn i64[] a, i64 end) {
-        dyn i64[] out
-        if (end > len(a)) { end = len(a) }
-        i64 i = 0
-        while (i < end) { push(out, a[i]); i++ }
-        return out
-    
-}
-
 #@@fn i64arr_concat_array_copy
 dyn i64[] i64arr_concat_array_copy(dyn i64[] a, dyn i64[] b) {
         dyn i64[] out
@@ -2156,90 +743,12 @@ dyn i64[] i64arr_concat_array_copy(dyn i64[] a, dyn i64[] b) {
     
 }
 
-#@@fn i64arr_append_value_copy
-dyn i64[] i64arr_append_value_copy(dyn i64[] a, i64 v) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { push(out, a[i]); i++ }
-        push(out, v)
-        return out
-    
-}
-
-#@@fn i64arr_prepend_value_copy
-dyn i64[] i64arr_prepend_value_copy(dyn i64[] a, i64 v) {
-        dyn i64[] out
-        push(out, v)
-        i64 i = 0
-        while (i < len(a)) { push(out, a[i]); i++ }
-        return out
-    
-}
-
-#@@fn i64arr_swap_first_last_copy
-dyn i64[] i64arr_swap_first_last_copy(dyn i64[] a) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) { push(out, a[i]); i++ }
-        if (len(out) >= 2) { i64 t = out[0]; out[0] = out[len(out) - 1]; out[len(out) - 1] = t }
-        return out
-    
-}
-
-#@@fn i64arr_repeat_each_copy
-dyn i64[] i64arr_repeat_each_copy(dyn i64[] a, i64 times) {
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) {
-            i64 j = 0
-            while (j < times) { push(out, a[i]); j++ }
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_repeat_pattern_copy
-dyn i64[] i64arr_repeat_pattern_copy(dyn i64[] a, i64 times) {
-        dyn i64[] out
-        i64 t = 0
-        while (t < times) {
-            i64 i = 0
-            while (i < len(a)) { push(out, a[i]); i++ }
-            t++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_move_first_to_end_copy
-dyn i64[] i64arr_move_first_to_end_copy(dyn i64[] a) {
-        dyn i64[] out
-        i64 i = 1
-        while (i < len(a)) { push(out, a[i]); i++ }
-        if (len(a) > 0) { push(out, a[0]) }
-        return out
-    
-}
-
-#@@fn i64arr_move_value_to_front_copy
-dyn i64[] i64arr_move_value_to_front_copy(dyn i64[] a, i64 v) {
-        dyn i64[] out
-        i64 idx = i64arr_index_of(a, v)
-        if (idx < 0) { return i64arr_concat_array_copy(a, out) }
-        push(out, v)
-        i64 i = 0
-        while (i < len(a)) { if (i != idx) { push(out, a[i]) } i++ }
-        return out
-    
-}
-
 #@@fn i64arr_lower_bound_sorted
 i64 i64arr_lower_bound_sorted(dyn i64[] a, i64 v) {
         i64 lo = 0
         i64 hi = len(a)
         while (lo < hi) {
-            i64 mid = (lo + hi) / 2
+            i64 mid = (lo + hi) // 2
             if (a[mid] < v) { lo = mid + 1 } else { hi = mid }
         }
         return lo
@@ -2251,7 +760,7 @@ i64 i64arr_upper_bound_sorted(dyn i64[] a, i64 v) {
         i64 lo = 0
         i64 hi = len(a)
         while (lo < hi) {
-            i64 mid = (lo + hi) / 2
+            i64 mid = (lo + hi) // 2
             if (a[mid] <= v) { lo = mid + 1 } else { hi = mid }
         }
         return lo
@@ -2266,164 +775,9 @@ i64 i64arr_binary_search_sorted(dyn i64[] a, i64 v) {
     
 }
 
-#@@fn i64arr_count_sorted_value
-i64 i64arr_count_sorted_value(dyn i64[] a, i64 v) {
-        return i64arr_upper_bound_sorted(a, v) - i64arr_lower_bound_sorted(a, v)
-    
-}
-
-#@@fn i64arr_insert_sorted_copy
-dyn i64[] i64arr_insert_sorted_copy(dyn i64[] a, i64 v) {
-        i64 pos = i64arr_lower_bound_sorted(a, v)
-        dyn i64[] out
-        i64 i = 0
-        while (i < len(a)) {
-            if (i == pos) { push(out, v) }
-            push(out, a[i])
-            i++
-        }
-        if (pos >= len(a)) { push(out, v) }
-        return out
-    
-}
-
 #@@fn i64arr_sort_unique_copy
 dyn i64[] i64arr_sort_unique_copy(dyn i64[] a) {
         return i64arr_dedupe(i64arr_sorted_copy(a))
-    
-}
-
-#@@fn i64arr_chunk_sums
-dyn i64[] i64arr_chunk_sums(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        if (k <= 0) { return out }
-        i64 i = 0
-        while (i < len(a)) {
-            i64 s = 0
-            i64 j = 0
-            while (j < k && i + j < len(a)) { s += a[i + j]; j++ }
-            push(out, s)
-            i += k
-        }
-        return out
-    
-}
-
-#@@fn i64arr_chunk_products
-dyn i64[] i64arr_chunk_products(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        if (k <= 0) { return out }
-        i64 i = 0
-        while (i < len(a)) {
-            i64 p = 1
-            i64 j = 0
-            while (j < k && i + j < len(a)) { p *= a[i + j]; j++ }
-            push(out, p)
-            i += k
-        }
-        return out
-    
-}
-
-#@@fn i64arr_chunk_maxes
-dyn i64[] i64arr_chunk_maxes(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        if (k <= 0) { return out }
-        i64 i = 0
-        while (i < len(a)) {
-            i64 m = a[i]
-            i64 j = 1
-            while (j < k && i + j < len(a)) { if (a[i + j] > m) { m = a[i + j] } j++ }
-            push(out, m)
-            i += k
-        }
-        return out
-    
-}
-
-#@@fn i64arr_chunk_mins
-dyn i64[] i64arr_chunk_mins(dyn i64[] a, i64 k) {
-        dyn i64[] out
-        if (k <= 0) { return out }
-        i64 i = 0
-        while (i < len(a)) {
-            i64 m = a[i]
-            i64 j = 1
-            while (j < k && i + j < len(a)) { if (a[i + j] < m) { m = a[i + j] } j++ }
-            push(out, m)
-            i += k
-        }
-        return out
-    
-}
-
-#@@fn i64arr_longest_equal_run
-i64 i64arr_longest_equal_run(dyn i64[] a) {
-        if (len(a) == 0) { return 0 }
-        i64 best = 1
-        i64 cur = 1
-        i64 i = 1
-        while (i < len(a)) {
-            if (a[i] == a[i - 1]) { cur++ } else { cur = 1 }
-            if (cur > best) { best = cur }
-            i++
-        }
-        return best
-    
-}
-
-#@@fn i64arr_longest_zero_run
-i64 i64arr_longest_zero_run(dyn i64[] a) {
-        i64 best = 0
-        i64 cur = 0
-        i64 i = 0
-        while (i < len(a)) {
-            if (a[i] == 0) { cur++ } else { cur = 0 }
-            if (cur > best) { best = cur }
-            i++
-        }
-        return best
-    
-}
-
-#@@fn i64arr_longest_nonzero_run
-i64 i64arr_longest_nonzero_run(dyn i64[] a) {
-        i64 best = 0
-        i64 cur = 0
-        i64 i = 0
-        while (i < len(a)) {
-            if (a[i] != 0) { cur++ } else { cur = 0 }
-            if (cur > best) { best = cur }
-            i++
-        }
-        return best
-    
-}
-
-#@@fn i64arr_count_adjacent_equal_pairs
-i64 i64arr_count_adjacent_equal_pairs(dyn i64[] a) {
-        i64 c = 0
-        i64 i = 1
-        while (i < len(a)) { if (a[i] == a[i - 1]) { c++ } i++ }
-        return c
-    
-}
-
-#@@fn i64arr_count_adjacent_strict_inc_pairs
-i64 i64arr_count_adjacent_strict_inc_pairs(dyn i64[] a) {
-        i64 c = 0
-        i64 i = 1
-        while (i < len(a)) { if (a[i] > a[i - 1]) { c++ } i++ }
-        return c
-    
-}
-
-#@@fn i64arr_count_adjacent_strict_dec_pairs
-i64 i64arr_count_adjacent_strict_dec_pairs(dyn i64[] a) {
-        i64 c = 0
-        i64 i = 1
-        while (i < len(a)) { if (a[i] < a[i - 1]) { c++ } i++ }
-        return c
     
 }
 
@@ -2456,151 +810,6 @@ dyn i64[] i64arr_rle_decode_flat(dyn i64[] a) {
     
 }
 
-#@@fn i64arr_zip_sub
-dyn i64[] i64arr_zip_sub(dyn i64[] a, dyn i64[] b) {
-            dyn i64[] out
-            i64 n = len(a)
-            if (len(b) < n) { n = len(b) }
-            i64 i = 0
-            while (i < n) { push(out, a[i] - b[i]); i++ }
-            return out
-        
-}
-
-#@@fn i64arr_zip_max
-dyn i64[] i64arr_zip_max(dyn i64[] a, dyn i64[] b) {
-            dyn i64[] out
-            i64 n = len(a)
-            if (len(b) < n) { n = len(b) }
-            i64 i = 0
-            while (i < n) { push(out, max(a[i], b[i])); i++ }
-            return out
-        
-}
-
-#@@fn i64arr_zip_min
-dyn i64[] i64arr_zip_min(dyn i64[] a, dyn i64[] b) {
-            dyn i64[] out
-            i64 n = len(a)
-            if (len(b) < n) { n = len(b) }
-            i64 i = 0
-            while (i < n) { push(out, min(a[i], b[i])); i++ }
-            return out
-        
-}
-
-#@@fn i64arr_zip_xor
-dyn i64[] i64arr_zip_xor(dyn i64[] a, dyn i64[] b) {
-            dyn i64[] out
-            i64 n = len(a)
-            if (len(b) < n) { n = len(b) }
-            i64 i = 0
-            while (i < n) { push(out, a[i] ^ b[i]); i++ }
-            return out
-        
-}
-
-#@@fn i64arr_zip_and
-dyn i64[] i64arr_zip_and(dyn i64[] a, dyn i64[] b) {
-            dyn i64[] out
-            i64 n = len(a)
-            if (len(b) < n) { n = len(b) }
-            i64 i = 0
-            while (i < n) { push(out, a[i] & b[i]); i++ }
-            return out
-        
-}
-
-#@@fn i64arr_zip_or
-dyn i64[] i64arr_zip_or(dyn i64[] a, dyn i64[] b) {
-            dyn i64[] out
-            i64 n = len(a)
-            if (len(b) < n) { n = len(b) }
-            i64 i = 0
-            while (i < n) { push(out, a[i] | b[i]); i++ }
-            return out
-        
-}
-
-#@@fn i64arr_zip_div
-dyn i64[] i64arr_zip_div(dyn i64[] a, dyn i64[] b) {
-        dyn i64[] out
-        i64 n = len(a)
-        if (len(b) < n) { n = len(b) }
-        i64 i = 0
-        while (i < n) { if (b[i] == 0) { push(out, 0) } else { push(out, a[i] / b[i]) } i++ }
-        return out
-    
-}
-
-#@@fn i64arr_zip_gcd
-dyn i64[] i64arr_zip_gcd(dyn i64[] a, dyn i64[] b) {
-        dyn i64[] out
-        i64 n = len(a)
-        if (len(b) < n) { n = len(b) }
-        i64 i = 0
-        while (i < n) {
-            i64 x = a[i]
-            i64 y = b[i]
-            if (x < 0) { x = -x }
-            if (y < 0) { y = -y }
-            while (y != 0) { i64 t = x % y; x = y; y = t }
-            push(out, x)
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_second_deltas
-dyn i64[] i64arr_second_deltas(dyn i64[] a) {
-        dyn i64[] out
-        i64 i = 2
-        while (i < len(a)) { push(out, a[i] - 2 * a[i - 1] + a[i - 2]); i++ }
-        return out
-    
-}
-
-#@@fn i64arr_max_abs_delta
-i64 i64arr_max_abs_delta(dyn i64[] a) {
-        if (len(a) < 2) { return 0 }
-        i64 best = 0
-        i64 i = 1
-        while (i < len(a)) { i64 d = a[i] - a[i - 1]; if (d < 0) { d = -d } if (d > best) { best = d } i++ }
-        return best
-    
-}
-
-#@@fn i64arr_histogram_counts
-dyn i64[] i64arr_histogram_counts(dyn i64[] a, i64 lo, i64 hi) {
-        dyn i64[] out
-        i64 i = lo
-        while (i <= hi) { push(out, 0); i++ }
-        i = 0
-        while (i < len(a)) {
-            if (a[i] >= lo && a[i] <= hi) { out[a[i] - lo]++ }
-            i++
-        }
-        return out
-    
-}
-
-#@@fn i64arr_modes_all_copy
-dyn i64[] i64arr_modes_all_copy(dyn i64[] a) {
-        dyn i64[] out
-        if (len(a) == 0) { return out }
-        i64 bestc = 0
-        i64 i = 0
-        while (i < len(a)) { i64 c = i64arr_count(a, a[i]); if (c > bestc) { bestc = c } i++ }
-        i = 0
-        while (i < len(a)) {
-            if (i64arr_count(a, a[i]) == bestc && i64arr_contains(out, a[i]) == 0) { push(out, a[i]) }
-            i++
-        }
-        return out
-    
-}
-
 #@@fn i64arr_is_permutation_of_i64
 i64 i64arr_is_permutation_of_i64(dyn i64[] a, dyn i64[] b) {
         if (len(a) != len(b)) { return 0 }
@@ -2609,21 +818,6 @@ i64 i64arr_is_permutation_of_i64(dyn i64[] a, dyn i64[] b) {
         i64 i = 0
         while (i < len(sa)) {
             if (sa[i] != sb[i]) { return 0 }
-            i++
-        }
-        return 1
-    
-}
-
-#@@fn i64arr_all_distinct_i64
-i64 i64arr_all_distinct_i64(dyn i64[] a) {
-        i64 i = 0
-        while (i < len(a)) {
-            i64 j = i + 1
-            while (j < len(a)) {
-                if (a[j] == a[i]) { return 0 }
-                j++
-            }
             i++
         }
         return 1
@@ -2645,21 +839,6 @@ dyn i64[] i64arr_dedupe_sorted_copy_i64(dyn i64[] a) {
     
 }
 
-#@@fn i64arr_interleave_copy_i64
-dyn i64[] i64arr_interleave_copy_i64(dyn i64[] a, dyn i64[] b) {
-        dyn i64[] out
-        i64 n = len(a)
-        if (len(b) > n) { n = len(b) }
-        i64 i = 0
-        while (i < n) {
-            if (i < len(a)) { push(out, a[i]) }
-            if (i < len(b)) { push(out, b[i]) }
-            i++
-        }
-        return out
-    
-}
-
 #@@fn i64arr_zip_sum_copy_i64
 dyn i64[] i64arr_zip_sum_copy_i64(dyn i64[] a, dyn i64[] b) {
         dyn i64[] out
@@ -2667,17 +846,6 @@ dyn i64[] i64arr_zip_sum_copy_i64(dyn i64[] a, dyn i64[] b) {
         if (len(b) < n) { n = len(b) }
         i64 i = 0
         while (i < n) { push(out, a[i] + b[i]); i++ }
-        return out
-    
-}
-
-#@@fn i64arr_zip_product_copy_i64
-dyn i64[] i64arr_zip_product_copy_i64(dyn i64[] a, dyn i64[] b) {
-        dyn i64[] out
-        i64 n = len(a)
-        if (len(b) < n) { n = len(b) }
-        i64 i = 0
-        while (i < n) { push(out, a[i] * b[i]); i++ }
         return out
     
 }
@@ -2703,8 +871,8 @@ i64 i64arr_median2_two_sorted_i64(dyn i64[] a, dyn i64[] b) {
             if (take_a == 0) { push(m, b[j]); j++ }
         }
         if (len(m) == 0) { return 0 }
-        if (len(m) % 2 == 1) { return 2 * m[len(m) / 2] }
-        return m[len(m) / 2 - 1] + m[len(m) / 2]
+        if (len(m) % 2 == 1) { return 2 * m[len(m) // 2] }
+        return m[len(m) // 2 - 1] + m[len(m) // 2]
     
 }
 
@@ -2721,4 +889,3 @@ i64 i64arr_max_gap_sorted_i64(dyn i64[] a) {
         return best
     
 }
-

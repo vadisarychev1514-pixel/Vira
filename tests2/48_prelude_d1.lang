@@ -7,12 +7,8 @@ int main() {
     print(mat_mul_vec_i64(m, 2, 3, v3), mat_row_sum_i64(m, 2, 3, 1), mat_col_sum_i64(m, 2, 3, 1))
     dyn i64[] s3 = [1, 2, 3, 2, 5, 6, 3, 6, 9]
     print(mat_is_symmetric_i64(s3, 3), mat_diag_sum_i64(s3, 3), mat_trace_i64(s3, 3))
-    print(mat_upper_triangular_sum_i64(s3, 3), mat_lower_triangular_sum_i64(s3, 3))
-    print(mat_identity_i64(3), mat_zero_i64(2, 3))
     dyn i64[] nine = [1, 2, 3, 4, 5, 6, 7, 8, 9]
-    print(mat_rotate_cw_i64(nine, 3), mat_spiral_order_i64(nine, 3, 3))
     dyn i64[] m24 = [1, 2, 3, 4, 5, 6, 7, 8]
-    print(mat_flip_h_i64(m, 2, 3), mat_flip_v_i64(m, 2, 3), mat_spiral_order_i64(m24, 2, 4))
     dyn i64[] ma = [1, 2, 3, 4]
     dyn i64[] mb = [5, 6, 7, 8]
     print(mat_mul_i64(ma, mb, 2), mat_det2_i64(ma))

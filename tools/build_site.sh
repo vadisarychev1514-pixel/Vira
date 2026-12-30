@@ -223,7 +223,7 @@ fix_book_special() { # <in.html> <out.html>
     local f="$1" name q
     cp "$f" "$2"
     sed -i 's|href="УЧЕБНИК\.md|href="index.html|g' "$2"
-    for name in 'ДОКУМЕНТАЦИЯ' 'ПРЕЛЮДИЯ_1864'; do
+    for name in 'ДОКУМЕНТАЦИЯ' 'ПРЕЛЮДИЯ_1866' 'MODULES' 'MODULES_API' 'VEP8'; do
         q="$(urlquote "$name")"
         sed -i "s|href=\"${name}\.md|href=\"${GH_BLOB}${q}.md|g" "$2"
     done
@@ -447,7 +447,7 @@ HOME_BODY="$TMP/home.html"
     fi
     if [ ${#WIKI_SLUGS[@]} -gt 0 ]; then
         printf '%s\n' '<h2 id="wiki">Справочник вики</h2>'
-        printf '%s\n' '<p class="lede">Компактная карта языка: главы-справочники, коды ошибок VA и справочник прелюдии (1866 функций).</p>'
+        printf '%s\n' '<p class="lede">Компактная карта языка: главы-справочники, коды ошибок VA и справочник прелюдии (957 функций).</p>'
         cards='<ul class="cards">'
         i=0
         while [ $i -lt ${#WIKI_SLUGS[@]} ]; do

@@ -7,7 +7,7 @@ import utf8;
 import scalar;
 
 module strlib {
-# Библиотека прелюдии Vira: str (347 функций), исходник — этот файл;
+# Библиотека прелюдии Vira: str (270 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 
     pub i32 str_contains(str s, str sub) {
@@ -453,25 +453,6 @@ module strlib {
     return r
 }
 
-    pub str str_rot13(str s) {
-    return str_caesar(s, 13)
-}
-
-    pub str str_caesar(str s, i64 shift) {
-    i64 sh = shift % 26
-    if (sh < 0) { sh += 26 }
-    str r = ""
-    i64 i = 0
-    while (i < len(s)) {
-        i32 c = s[i]
-        if (c >= 65 && c <= 90) { r = r + chr(65 + (c - 65 + sh) % 26) }
-        elif (c >= 97 && c <= 122) { r = r + chr(97 + (c - 97 + sh) % 26) }
-        else { r = r + chr(c) }
-        i++
-    }
-    return r
-}
-
     pub str str_xor_byte(str s, i32 k) {
     str r = ""
     i64 i = 0
@@ -622,19 +603,6 @@ module strlib {
     return str_from_codes(codes)
 }
 
-    pub str str_swap_case(str s) {
-    str r = ""
-    i64 i = 0
-    while (i < len(s)) {
-        i32 c = s[i]
-        if (c >= 65 && c <= 90) { r = r + chr(c + 32) }
-        elif (c >= 97 && c <= 122) { r = r + chr(c - 32) }
-        else { r = r + chr(c) }
-        i++
-    }
-    return r
-}
-
     pub i64 str_count_upper(str s) {
     i64 n = 0
     i64 i = 0
@@ -646,31 +614,6 @@ module strlib {
     i64 n = 0
     i64 i = 0
     while (i < len(s)) { if (s[i] >= 97 && s[i] <= 122) { n++ } i++ }
-    return n
-}
-
-    pub i64 str_count_vowels(str s) {
-    i64 n = 0
-    i64 i = 0
-    while (i < len(s)) {
-        i32 c = s[i]
-        if (c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85) { n++ }
-        i++
-    }
-    return n
-}
-
-    pub i64 str_count_consonants(str s) {
-    i64 n = 0
-    i64 i = 0
-    while (i < len(s)) {
-        i32 c = s[i]
-        i32 isv = 0
-        if (c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 65 || c == 69 || c == 73 || c == 79 || c == 85) { isv = 1 }
-        i32 isl = (c >= 97 && c <= 122) || (c >= 65 && c <= 90)
-        if (isl == 1 && isv == 0) { n++ }
-        i++
-    }
     return n
 }
 
@@ -816,22 +759,6 @@ module strlib {
     return 1
 }
 
-    pub i32 str_is_valid_float_str(str s) {
-    i64 i = 0
-    if (len(s) > 0 && (s[0] == 45 || s[0] == 43)) { i = 1 }
-    i64 digits = 0
-    i64 dots = 0
-    while (i < len(s)) {
-        i32 c = s[i]
-        if (c >= 48 && c <= 57) { digits++ }
-        elif (c == 46) { dots++; if (dots > 1) { return 0 } }
-        else { return 0 }
-        i++
-    }
-    if (digits == 0) { return 0 }
-    return 1
-}
-
     pub str str_to_snake(str s) {
     str r = ""
     i64 i = 0
@@ -875,53 +802,6 @@ module strlib {
     }
     if (len(r) > 0 && r[len(r) - 1] == 45) { r = str_slice(r, 0, len(r) - 1) }
     return r
-}
-
-    pub str str_mask_digits(str s, str repl) {
-    str r = ""
-    i64 i = 0
-    while (i < len(s)) {
-        if (s[i] >= 48 && s[i] <= 57) { r = r + repl } else { r = r + chr(s[i]) }
-        i++
-    }
-    return r
-}
-
-    pub str str_before_char(str s, str ch) {
-    if (len(ch) == 0) { return s }
-    i64 i = 0
-    while (i < len(s)) { if (s[i] == ch[0]) { return str_slice(s, 0, i) } i++ }
-    return s
-}
-
-    pub str str_after_char(str s, str ch) {
-    if (len(ch) == 0) { return s }
-    i64 i = 0
-    while (i < len(s)) { if (s[i] == ch[0]) { return str_slice(s, i + 1, len(s)) } i++ }
-    return ""
-}
-
-    pub str str_before_last_char(str s, str ch) {
-    if (len(ch) == 0) { return s }
-    i64 i = len(s) - 1
-    while (i >= 0) { if (s[i] == ch[0]) { return str_slice(s, 0, i) } i-- }
-    return s
-}
-
-    pub str str_after_last_char(str s, str ch) {
-    if (len(ch) == 0) { return s }
-    i64 i = len(s) - 1
-    while (i >= 0) { if (s[i] == ch[0]) { return str_slice(s, i + 1, len(s)) } i-- }
-    return ""
-}
-
-    pub str str_extract_between(str s, str open_m, str close_m) {
-    i64 a = str_index_of_sub(s, open_m)
-    if (a < 0) { return "" }
-    a += len(open_m)
-    i64 b = str_index_of_sub(str_slice(s, a, len(s)), close_m)
-    if (b < 0) { return "" }
-    return str_slice(s, a, a + b)
 }
 
     pub i64 str_to_int_base_i64(str s, i64 base) {
@@ -1085,31 +965,8 @@ module strlib {
     return 1
 }
 
-    pub dyn i64[] str_digit_values(str s) {
-    dyn i64[] out
-    i64 i = 0
-    while (i < len(s)) { if (s[i] >= 48 && s[i] <= 57) { push(out, s[i] - 48) } i++ }
-    return out
-}
-
     pub dyn str[] str_parse_csv_line(str s) {
     return str_split(s, ",")
-}
-
-    pub dyn str[] str_kv_pair(str s) {
-    dyn str[] out
-    i64 i = 0
-    while (i < len(s)) {
-        if (s[i] == 61) {
-            push(out, str_slice(s, 0, i))
-            push(out, str_slice(s, i + 1, len(s)))
-            return out
-        }
-        i++
-    }
-    push(out, s)
-    push(out, "")
-    return out
 }
 
     pub str str_quote(str s) {
@@ -1243,19 +1100,6 @@ module strlib {
         i++
     }
     return best
-}
-
-    pub i64 str_count_distinct_chars(str s) {
-    dyn i64[] seen
-    i64 i = 0
-    while (i < 256) { push(seen, 0); i++ }
-    i64 c = 0
-    i = 0
-    while (i < len(s)) {
-        if (seen[s[i] & 255] == 0) { seen[s[i] & 255] = 1; c++ }
-        i++
-    }
-    return c
 }
 
     pub i64 str_first_unique_char(str s) {
@@ -1509,14 +1353,6 @@ module strlib {
     return h
 }
 
-    pub i64 str_count_digits(str s) {
-            i64 cnt = 0
-            i64 i = 0
-            while (i < len(s)) { i32 c = s[i]; if (c >= 48 && c <= 57) { cnt++ } i++ }
-            return cnt
-        
-}
-
     pub i64 str_first_digits_index(str s) {
             i64 i = 0
             while (i < len(s)) { i32 c = s[i]; if (c >= 48 && c <= 57) { return i } i++ }
@@ -1563,14 +1399,6 @@ module strlib {
             i64 i = 0
             while (i < len(s)) { i32 c = s[i]; if (c >= 48 && c <= 57) { r = r + chr(c) } i++ }
             return r
-        
-}
-
-    pub i64 str_count_letters(str s) {
-            i64 cnt = 0
-            i64 i = 0
-            while (i < len(s)) { i32 c = s[i]; if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { cnt++ } i++ }
-            return cnt
         
 }
 
@@ -1623,14 +1451,6 @@ module strlib {
         
 }
 
-    pub i64 str_count_alnum(str s) {
-            i64 cnt = 0
-            i64 i = 0
-            while (i < len(s)) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { cnt++ } i++ }
-            return cnt
-        
-}
-
     pub i64 str_first_alnum_index(str s) {
             i64 i = 0
             while (i < len(s)) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { return i } i++ }
@@ -1677,14 +1497,6 @@ module strlib {
             i64 i = 0
             while (i < len(s)) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { r = r + chr(c) } i++ }
             return r
-        
-}
-
-    pub i64 str_count_spaces(str s) {
-            i64 cnt = 0
-            i64 i = 0
-            while (i < len(s)) { i32 c = s[i]; if (c == 32 || c == 9 || c == 10 || c == 13) { cnt++ } i++ }
-            return cnt
         
 }
 
@@ -1737,14 +1549,6 @@ module strlib {
         
 }
 
-    pub i64 str_count_punct(str s) {
-            i64 cnt = 0
-            i64 i = 0
-            while (i < len(s)) { i32 c = s[i]; if ((c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126)) { cnt++ } i++ }
-            return cnt
-        
-}
-
     pub i64 str_first_punct_index(str s) {
             i64 i = 0
             while (i < len(s)) { i32 c = s[i]; if ((c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126)) { return i } i++ }
@@ -1791,14 +1595,6 @@ module strlib {
             i64 i = 0
             while (i < len(s)) { i32 c = s[i]; if ((c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126)) { r = r + chr(c) } i++ }
             return r
-        
-}
-
-    pub i64 str_count_hexdigits(str s) {
-            i64 cnt = 0
-            i64 i = 0
-            while (i < len(s)) { i32 c = s[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) { cnt++ } i++ }
-            return cnt
         
 }
 
@@ -1851,14 +1647,6 @@ module strlib {
         
 }
 
-    pub i64 str_count_bindigits(str s) {
-            i64 cnt = 0
-            i64 i = 0
-            while (i < len(s)) { i32 c = s[i]; if (c == 48 || c == 49) { cnt++ } i++ }
-            return cnt
-        
-}
-
     pub i64 str_first_bindigits_index(str s) {
             i64 i = 0
             while (i < len(s)) { i32 c = s[i]; if (c == 48 || c == 49) { return i } i++ }
@@ -1905,14 +1693,6 @@ module strlib {
             i64 i = 0
             while (i < len(s)) { i32 c = s[i]; if (c == 48 || c == 49) { r = r + chr(c) } i++ }
             return r
-        
-}
-
-    pub i64 str_count_octdigits(str s) {
-            i64 cnt = 0
-            i64 i = 0
-            while (i < len(s)) { i32 c = s[i]; if (c >= 48 && c <= 55) { cnt++ } i++ }
-            return cnt
         
 }
 
@@ -1965,14 +1745,6 @@ module strlib {
         
 }
 
-    pub i64 str_count_newlines(str s) {
-            i64 cnt = 0
-            i64 i = 0
-            while (i < len(s)) { i32 c = s[i]; if (c == 10) { cnt++ } i++ }
-            return cnt
-        
-}
-
     pub i64 str_first_newlines_index(str s) {
             i64 i = 0
             while (i < len(s)) { i32 c = s[i]; if (c == 10) { return i } i++ }
@@ -2019,14 +1791,6 @@ module strlib {
             i64 i = 0
             while (i < len(s)) { i32 c = s[i]; if (c == 10) { r = r + chr(c) } i++ }
             return r
-        
-}
-
-    pub i64 str_count_tabs(str s) {
-            i64 cnt = 0
-            i64 i = 0
-            while (i < len(s)) { i32 c = s[i]; if (c == 9) { cnt++ } i++ }
-            return cnt
         
 }
 
@@ -2079,14 +1843,6 @@ module strlib {
         
 }
 
-    pub i64 str_count_uppercase_letters(str s) {
-            i64 cnt = 0
-            i64 i = 0
-            while (i < len(s)) { i32 c = s[i]; if (c >= 65 && c <= 90) { cnt++ } i++ }
-            return cnt
-        
-}
-
     pub i64 str_first_uppercase_letters_index(str s) {
             i64 i = 0
             while (i < len(s)) { i32 c = s[i]; if (c >= 65 && c <= 90) { return i } i++ }
@@ -2133,14 +1889,6 @@ module strlib {
             i64 i = 0
             while (i < len(s)) { i32 c = s[i]; if (c >= 65 && c <= 90) { r = r + chr(c) } i++ }
             return r
-        
-}
-
-    pub i64 str_count_lowercase_letters(str s) {
-            i64 cnt = 0
-            i64 i = 0
-            while (i < len(s)) { i32 c = s[i]; if (c >= 97 && c <= 122) { cnt++ } i++ }
-            return cnt
         
 }
 
@@ -2265,23 +2013,6 @@ module strlib {
     
 }
 
-    pub i64 str_count_same_adjacent_pairs(str s) {
-        i64 cnt = 0
-        i64 i = 1
-        while (i < len(s)) { if (s[i] == s[i - 1]) { cnt++ } i++ }
-        return cnt
-    
-}
-
-    pub i64 str_count_char_runs(str s) {
-        if (len(s) == 0) { return 0 }
-        i64 runs = 1
-        i64 i = 1
-        while (i < len(s)) { if (s[i] != s[i - 1]) { runs++ } i++ }
-        return runs
-    
-}
-
     pub i64 str_longest_char_run_len(str s) {
         if (len(s) == 0) { return 0 }
         i64 best = 1
@@ -2324,12 +2055,6 @@ module strlib {
     
 }
 
-    pub i64 str_count_distinct_words(str s) {
-        dyn str[] w = str_words(s)
-        return len(strarr_dedupe(w))
-    
-}
-
     pub i64 str_longest_consecutive_letters_len(str s) {
         i64 best = 0
         i64 cur = 0
@@ -2355,15 +2080,6 @@ module strlib {
             i++
         }
         return best
-    
-}
-
-    pub i64 str_count_words_of_len(str s, i64 n) {
-        dyn str[] w = str_words(s)
-        i64 c = 0
-        i64 i = 0
-        while (i < len(w)) { if (len(w[i]) == n) { c++ } i++ }
-        return c
     
 }
 
@@ -2486,14 +2202,6 @@ module strlib {
     
 }
 
-    pub str str_delete_range(str s, i64 a, i64 b) {
-        if (a < 0) { a = 0 }
-        if (b > len(s)) { b = len(s) }
-        if (b <= a) { return s }
-        return str_slice(s, 0, a) + str_slice(s, b, len(s))
-    
-}
-
     pub str str_replace_range(str s, i64 a, i64 b, str repl) {
         if (a < 0) { a = 0 }
         if (b > len(s)) { b = len(s) }
@@ -2545,17 +2253,6 @@ module strlib {
             i++
         }
         return str_from_codes(codes)
-    
-}
-
-    pub str str_dedupe_chars(str s) {
-        str r = ""
-        i64 i = 0
-        while (i < len(s)) {
-            if (str_index_char(r, s[i]) < 0) { r = r + chr(s[i]) }
-            i++
-        }
-        return r
     
 }
 
@@ -2639,18 +2336,6 @@ module strlib {
     
 }
 
-    pub str str_atbash(str s) {
-        str r = ""
-        i64 i = 0
-        while (i < len(s)) {
-            i32 c = s[i]
-            if (c >= 65 && c <= 90) { r = r + chr(155 - c) } elif (c >= 97 && c <= 122) { r = r + chr(219 - c) } else { r = r + chr(c) }
-            i++
-        }
-        return r
-    
-}
-
     pub str str_to_kebab(str s) {
             str r = ""
             i64 i = 0
@@ -2701,194 +2386,6 @@ module strlib {
             }
             return r
         
-}
-
-    pub str str_to_screaming_snake(str s) {
-            str r = ""
-            i64 i = 0
-            i64 n = len(s)
-            i32 firsttok = 1
-            while (i < n) {
-                while (i < n) { i32 cc = s[i]; if ((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || (cc >= 48 && cc <= 57)) { break } i++ }
-                i64 j = i
-                while (j < n) { i32 cc = s[j]; if (!((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || (cc >= 48 && cc <= 57))) { break } j++ }
-                if (j > i) {
-                    if (firsttok == 0) { r = r + "_" }
-                    firsttok = 0
-                    i64 t = i
-                    i32 first = 1
-                    while (t < j) {
-                        i32 c = s[t]
-                        r = r + chr(str_upper_code(c))
-                        t++
-                    }
-                }
-                i = j
-            }
-            return r
-        
-}
-
-    pub str str_to_train_case(str s) {
-            str r = ""
-            i64 i = 0
-            i64 n = len(s)
-            i32 firsttok = 1
-            while (i < n) {
-                while (i < n) { i32 cc = s[i]; if ((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || (cc >= 48 && cc <= 57)) { break } i++ }
-                i64 j = i
-                while (j < n) { i32 cc = s[j]; if (!((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || (cc >= 48 && cc <= 57))) { break } j++ }
-                if (j > i) {
-                    if (firsttok == 0) { r = r + "-" }
-                    firsttok = 0
-                    i64 t = i
-                    i32 first = 1
-                    while (t < j) {
-                        i32 c = s[t]
-                        if (first == 1) { r = r + chr(str_upper_code(c)); first = 0 } else { r = r + chr(str_lower_code(c)) }
-                        t++
-                    }
-                }
-                i = j
-            }
-            return r
-        
-}
-
-    pub str str_sentence_case(str s) {
-        str r = ""
-        i32 cap = 1
-        i64 i = 0
-        while (i < len(s)) {
-            i32 c = s[i]
-            if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) {
-                if (cap == 1) { r = r + chr(str_upper_code(c)) } else { r = r + chr(str_lower_code(c)) }
-                cap = 0
-            } else {
-                r = r + chr(c)
-                if (c == 46 || c == 33 || c == 63) { cap = 1 }
-            }
-            i++
-        }
-        return r
-    
-}
-
-    pub str str_swap_first_case(str s) {
-        if (len(s) == 0) { return s }
-        i32 c = s[0]
-        if (c >= 65 && c <= 90) { return chr(str_lower_code(c)) + str_drop(s, 1) }
-        if (c >= 97 && c <= 122) { return chr(str_upper_code(c)) + str_drop(s, 1) }
-        return s
-    
-}
-
-    pub str str_initials(str s) {
-        dyn str[] w = str_words(s)
-        str r = ""
-        i64 i = 0
-        while (i < len(w)) {
-            if (len(w[i]) > 0) { r = r + chr(str_upper_code(w[i][0])) }
-            i++
-        }
-        return r
-    
-}
-
-    pub str str_sort_words(str s) {
-        dyn str[] w = str_words(s)
-        dyn str[] u = strarr_sorted_copy(w)
-        return str_join(u, " ")
-    
-}
-
-    pub str str_unique_words(str s) {
-        dyn str[] w = str_words(s)
-        dyn str[] u = strarr_dedupe(w)
-        return str_join(u, " ")
-    
-}
-
-    pub str str_word_count_pairs(str s) {
-        dyn str[] w = str_words(s)
-        dyn str[] u = strarr_dedupe(w)
-        str r = ""
-        i64 i = 0
-        while (i < len(u)) {
-            i64 c = 0
-            i64 j = 0
-            while (j < len(w)) { if (str_cmp(w[j], u[i]) == 0) { c++ } j++ }
-            if (i > 0) { r = r + "," }
-            r = r + u[i] + "=" + int_to_base_str_i64(c, 10)
-            i++
-        }
-        return r
-    
-}
-
-    pub str str_reverse_each_word(str s) {
-        str r = ""
-        i64 i = 0
-        i64 n = len(s)
-        while (i < n) {
-            i32 c = s[i]
-            if (c == 32 || c == 9 || c == 10 || c == 13) {
-                r = r + chr(c)
-                i++
-            } else {
-                i64 j = i
-                while (j < n) { i32 cc = s[j]; if (cc == 32 || cc == 9 || cc == 10 || cc == 13) { break } j++ }
-                i64 t = j - 1
-                while (t >= i) { r = r + chr(s[t]); t-- }
-                i = j
-            }
-        }
-        return r
-    
-}
-
-    pub str str_rotate_words_left(str s, i64 k) {
-        dyn str[] w = str_words(s)
-        i64 n = len(w)
-        if (n == 0) { return "" }
-        i64 sh = k % n
-        if (sh < 0) { sh += n }
-        dyn str[] out
-        i64 i = 0
-        while (i < n) { push(out, w[(i + sh) % n]); i++ }
-        return str_join(out, " ")
-    
-}
-
-    pub str str_wrap_words(str s, i64 width) {
-        if (width <= 0) { return s }
-        dyn str[] w = str_words(s)
-        dyn str[] lines
-        str cur = ""
-        i64 i = 0
-        while (i < len(w)) {
-            if (len(cur) == 0) {
-                cur = w[i]
-            } elif (len(cur) + 1 + len(w[i]) <= width) {
-                cur = cur + " " + w[i]
-            } else {
-                push(lines, cur)
-                cur = w[i]
-            }
-            i++
-        }
-        if (len(cur) > 0) { push(lines, cur) }
-        return strarr_join_plain(lines, chr(10))
-    
-}
-
-    pub str str_indent_lines(str s, str prefix) {
-        dyn str[] lines = str_lines(s)
-        dyn str[] out
-        i64 i = 0
-        while (i < len(lines)) { push(out, prefix + lines[i]); i++ }
-        return strarr_join_plain(out, chr(10))
-    
 }
 
     pub str str_strip_tags(str s) {
@@ -2969,15 +2466,6 @@ module strlib {
     
 }
 
-    pub str str_truncate_middle(str s, i64 n) {
-        if (len(s) <= n) { return s }
-        if (n < 5) { return str_take(s, n) }
-        i64 left = (n - 3) / 2
-        i64 right = n - 3 - left
-        return str_take(s, left) + "..." + str_drop(s, len(s) - right)
-    
-}
-
     pub dyn i64[] str_find_all_indices(str s, str pat) {
         dyn i64[] out
         i64 m = len(pat)
@@ -3050,34 +2538,8 @@ module strlib {
     
 }
 
-    pub dyn str[] str_split_by_tab(str s) {
-        return str_split_by_char(s, 9)
-    
-}
-
     pub dyn str[] str_split_by_comma(str s) {
         return str_split_by_char(s, 44)
-    
-}
-
-    pub str str_replace_nth_occurrence(str s, str from_v, str to_v, i64 k) {
-        i64 idx = str_nth_occurrence_index(s, from_v, k)
-        if (idx < 0) { return s }
-        return str_slice(s, 0, idx) + to_v + str_slice(s, idx + len(from_v), len(s))
-    
-}
-
-    pub str str_strip_prefix_repeat(str s, str p) {
-        str r = s
-        while (len(p) > 0 && str_starts_with(r, p) == 1) { r = str_drop(r, len(p)) }
-        return r
-    
-}
-
-    pub str str_strip_suffix_repeat(str s, str p) {
-        str r = s
-        while (len(p) > 0 && str_ends_with(r, p) == 1) { r = str_drop_last(r, len(p)) }
-        return r
     
 }
 
@@ -3095,180 +2557,6 @@ module strlib {
             i++
         }
         return d
-    
-}
-
-    pub i64 str_longest_k_distinct_substr_len(str s, i64 k) {
-        if (k <= 0) { return 0 }
-        i64 best = 0
-        i64 n = len(s)
-        i64 a = 0
-        while (a < n) {
-            dyn i32[] seen
-            i64 b = a
-            while (b < n) {
-                i32 c = s[b]
-                i32 found = 0
-                i64 t = 0
-                while (t < len(seen)) { if (seen[t] == c) { found = 1 } t++ }
-                if (found == 0) {
-                    if (len(seen) >= k) { break }
-                    push(seen, c)
-                }
-                b++
-                if (b - a > best) { best = b - a }
-            }
-            a++
-        }
-        return best
-    
-}
-
-    pub i32 str_is_palindrome_ci(str s) {
-        return str_is_palindrome(s)
-    
-}
-
-    pub str str_morse_encode(str s) {
-        str r = ""
-        i64 i = 0
-        while (i < len(s)) {
-            i32 c = s[i]
-            if (c >= 65 && c <= 90) { c += 32 }
-            if (c == 32) {
-                r = r + "/ "
-            } else {
-            str code = ""
-            if (c == 97) { code = ".-" }
-            elif (c == 98) { code = "-..." }
-            elif (c == 99) { code = "-.-." }
-            elif (c == 100) { code = "-.." }
-            elif (c == 101) { code = "." }
-            elif (c == 102) { code = "..-." }
-            elif (c == 103) { code = "--." }
-            elif (c == 104) { code = "...." }
-            elif (c == 105) { code = ".." }
-            elif (c == 106) { code = ".---" }
-            elif (c == 107) { code = "-.-" }
-            elif (c == 108) { code = ".-.." }
-            elif (c == 109) { code = "--" }
-            elif (c == 110) { code = "-." }
-            elif (c == 111) { code = "---" }
-            elif (c == 112) { code = ".--." }
-            elif (c == 113) { code = "--.-" }
-            elif (c == 114) { code = ".-." }
-            elif (c == 115) { code = "..." }
-            elif (c == 116) { code = "-" }
-            elif (c == 117) { code = "..-" }
-            elif (c == 118) { code = "...-" }
-            elif (c == 119) { code = ".--" }
-            elif (c == 120) { code = "-..-" }
-            elif (c == 121) { code = "-.--" }
-            elif (c == 122) { code = "--.." }
-            elif (c == 48) { code = "-----" }
-            elif (c == 49) { code = ".----" }
-            elif (c == 50) { code = "..---" }
-            elif (c == 51) { code = "...--" }
-            elif (c == 52) { code = "....-" }
-            elif (c == 53) { code = "....." }
-            elif (c == 54) { code = "-...." }
-            elif (c == 55) { code = "--..." }
-            elif (c == 56) { code = "---.." }
-            elif (c == 57) { code = "----." }
-                if (len(code) > 0) { r = r + code + " " }
-            }
-            i++
-        }
-        if (len(r) > 0 && r[len(r) - 1] == 32) { r = str_drop_last(r, 1) }
-        return r
-    
-}
-
-    pub str str_morse_decode(str s) {
-        dyn str[] toks = str_words(s)
-        str r = ""
-        i64 i = 0
-        while (i < len(toks)) {
-            str tok = toks[i]
-            if (str_cmp(tok, "/") == 0) {
-                r = r + " "
-            } else {
-            if (str_cmp(tok, ".-") == 0) { r = r + "A" }
-            elif (str_cmp(tok, "-...") == 0) { r = r + "B" }
-            elif (str_cmp(tok, "-.-.") == 0) { r = r + "C" }
-            elif (str_cmp(tok, "-..") == 0) { r = r + "D" }
-            elif (str_cmp(tok, ".") == 0) { r = r + "E" }
-            elif (str_cmp(tok, "..-.") == 0) { r = r + "F" }
-            elif (str_cmp(tok, "--.") == 0) { r = r + "G" }
-            elif (str_cmp(tok, "....") == 0) { r = r + "H" }
-            elif (str_cmp(tok, "..") == 0) { r = r + "I" }
-            elif (str_cmp(tok, ".---") == 0) { r = r + "J" }
-            elif (str_cmp(tok, "-.-") == 0) { r = r + "K" }
-            elif (str_cmp(tok, ".-..") == 0) { r = r + "L" }
-            elif (str_cmp(tok, "--") == 0) { r = r + "M" }
-            elif (str_cmp(tok, "-.") == 0) { r = r + "N" }
-            elif (str_cmp(tok, "---") == 0) { r = r + "O" }
-            elif (str_cmp(tok, ".--.") == 0) { r = r + "P" }
-            elif (str_cmp(tok, "--.-") == 0) { r = r + "Q" }
-            elif (str_cmp(tok, ".-.") == 0) { r = r + "R" }
-            elif (str_cmp(tok, "...") == 0) { r = r + "S" }
-            elif (str_cmp(tok, "-") == 0) { r = r + "T" }
-            elif (str_cmp(tok, "..-") == 0) { r = r + "U" }
-            elif (str_cmp(tok, "...-") == 0) { r = r + "V" }
-            elif (str_cmp(tok, ".--") == 0) { r = r + "W" }
-            elif (str_cmp(tok, "-..-") == 0) { r = r + "X" }
-            elif (str_cmp(tok, "-.--") == 0) { r = r + "Y" }
-            elif (str_cmp(tok, "--..") == 0) { r = r + "Z" }
-            elif (str_cmp(tok, "-----") == 0) { r = r + "0" }
-            elif (str_cmp(tok, ".----") == 0) { r = r + "1" }
-            elif (str_cmp(tok, "..---") == 0) { r = r + "2" }
-            elif (str_cmp(tok, "...--") == 0) { r = r + "3" }
-            elif (str_cmp(tok, "....-") == 0) { r = r + "4" }
-            elif (str_cmp(tok, ".....") == 0) { r = r + "5" }
-            elif (str_cmp(tok, "-....") == 0) { r = r + "6" }
-            elif (str_cmp(tok, "--...") == 0) { r = r + "7" }
-            elif (str_cmp(tok, "---..") == 0) { r = r + "8" }
-            elif (str_cmp(tok, "----.") == 0) { r = r + "9" }
-            }
-            i++
-        }
-        return r
-    
-}
-
-    pub i32 str_is_palindrome_ignore_case(str s) {
-        i64 i = 0
-        i64 j = len(s) - 1
-        while (i < j) {
-            if (str_lower_code(s[i]) != str_lower_code(s[j])) { return 0 }
-            i++
-            j--
-        }
-        return 1
-    
-}
-
-    pub i32 str_is_palindrome_alnum(str s) {
-        str t = str_keep_alnum_chars(s)
-        i64 a = 0
-        i64 b = len(t) - 1
-        while (a < b) {
-            if (str_lower_code(t[a]) != str_lower_code(t[b])) { return 0 }
-            a++
-            b--
-        }
-        return 1
-    
-}
-
-    pub i64 str_longest_palindromic_prefix_len(str s) {
-        i64 n = len(s)
-        i64 L = n
-        while (L > 0) {
-            if (str_is_palindrome(str_slice(s, 0, L)) == 1) { return L }
-            L--
-        }
-        return 0
     
 }
 
@@ -3295,32 +2583,6 @@ module strlib {
         }
         while (len(r) % 4 != 0) { r = r + "=" }
         return str_base64_decode(r)
-    
-}
-
-    pub str str_form_url_encode(str s) {
-        str r = ""
-        i64 i = 0
-        while (i < len(s)) {
-            i32 c = s[i]
-            if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 95 || c == 46 || c == 126) {
-                r = r + chr(c)
-            } elif (c == 32) {
-                r = r + "+"
-            } else {
-                r = r + "%" + str_hex(c)
-            }
-            i++
-        }
-        return r
-    
-}
-
-    pub str str_form_url_decode(str s) {
-        str r = ""
-        i64 i = 0
-        while (i < len(s)) { if (s[i] == 43) { r = r + " " } else { r = r + chr(s[i]) } i++ }
-        return str_percent_decode(r)
     
 }
 
@@ -3383,34 +2645,6 @@ module strlib {
     
 }
 
-    pub dyn i64[] str_ipv4_octets(str s) {
-        dyn i64[] out
-        if (str_is_valid_ipv4(s) == 0) { return out }
-        dyn str[] parts = str_split_by_char(s, 46)
-        i64 i = 0
-        while (i < len(parts)) { push(out, str_to_int_base_i64(parts[i], 10)); i++ }
-        return out
-    
-}
-
-    pub i32 str_ipv4_is_loopback(str s) {
-        dyn i64[] o = str_ipv4_octets(s)
-        if (len(o) != 4) { return 0 }
-        if (o[0] == 127) { return 1 }
-        return 0
-    
-}
-
-    pub i32 str_ipv4_is_private(str s) {
-        dyn i64[] o = str_ipv4_octets(s)
-        if (len(o) != 4) { return 0 }
-        if (o[0] == 10) { return 1 }
-        if (o[0] == 172 && o[1] >= 16 && o[1] <= 31) { return 1 }
-        if (o[0] == 192 && o[1] == 168) { return 1 }
-        return 0
-    
-}
-
     pub dyn i64[] str_to_bytes_i64(str s) {
     dyn i64[] out
     i64 i = 0
@@ -3448,13 +2682,6 @@ module strlib {
         i++
     }
     return 1
-    
-}
-
-    pub i64 str_utf8_nth_cp_i64(str s, i64 n) {
-    dyn i64[] cps = str_utf8_codepoints_i64(s)
-    if (n < 0 || n >= len(cps)) { return -1 }
-    return cps[n]
     
 }
 
@@ -3510,22 +2737,6 @@ module strlib {
     
 }
 
-    pub str str_utf8_take_last_i64(str s, i64 n) {
-    if (n <= 0) { return "" }
-    i64 cnt = str_utf8_char_count_i64(s)
-    if (n >= cnt) { return s }
-    return str_utf8_slice_i64(s, cnt - n, cnt)
-    
-}
-
-    pub str str_utf8_drop_last_i64(str s, i64 n) {
-    if (n <= 0) { return s }
-    i64 cnt = str_utf8_char_count_i64(s)
-    if (n >= cnt) { return "" }
-    return str_utf8_slice_i64(s, 0, cnt - n)
-    
-}
-
     pub i64 str_utf8_index_of_cp_i64(str s, i64 cp) {
     dyn i64[] cps = str_utf8_codepoints_i64(s)
     i64 i = 0
@@ -3534,93 +2745,6 @@ module strlib {
         i++
     }
     return -1
-    
-}
-
-    pub i64 str_utf8_last_index_of_cp_i64(str s, i64 cp) {
-    dyn i64[] cps = str_utf8_codepoints_i64(s)
-    i64 i = len(cps) - 1
-    while (i >= 0) {
-        if (cps[i] == cp) { return i }
-        i--
-    }
-    return -1
-    
-}
-
-    pub dyn str[] str_utf8_chars_i64(str s) {
-    dyn str[] out
-    i64 n = str_utf8_char_count_i64(s)
-    i64 i = 0
-    while (i < n) { push(out, str_utf8_slice_i64(s, i, i + 1)); i++ }
-    return out
-    
-}
-
-    pub i64 str_parse_grouped_int_i64(str s) {
-    str clean = ""
-    i64 i = 0
-    while (i < len(s)) {
-        i64 c = s[i]
-        if (c < 0) { c += 256 }
-        if (c >= 0 && c != 95) { clean = clean + chr(c) }
-        i++
-    }
-    return str_to_int_base_i64(clean, 10)
-    
-}
-
-    pub i32 str_is_valid_hm_str(str s) {
-        if (len(s) != 5) { return 0 }
-        if (s[2] != 58) { return 0 }
-        i64 i = 0
-        while (i < 5) {
-            if (i != 2) { if (s[i] < 48 || s[i] > 57) { return 0 } }
-            i++
-        }
-        i64 h = str_to_i(str_slice(s, 0, 2))
-        i64 m = str_to_i(str_slice(s, 3, 5))
-        if (h > 23 || m > 59) { return 0 }
-        return 1
-    
-}
-
-    pub str str_longest_common_prefix_many(dyn str[] a) {
-        str r = ""
-        if (len(a) == 0) { return r }
-        r = a[0]
-        i64 i = 1
-        while (i < len(a)) { r = str_common_prefix_str(r, a[i]); i++ }
-        return r
-    
-}
-
-    pub str str_longest_common_suffix_many(dyn str[] a) {
-        str r = ""
-        if (len(a) == 0) { return r }
-        r = a[0]
-        i64 i = 1
-        while (i < len(a)) { r = str_common_suffix_str(r, a[i]); i++ }
-        return r
-    
-}
-
-    pub i64 str_is_identifier_i64(str s) {
-        i64 n = len(s)
-        if (n == 0) { return 0 }
-        i32 c0 = s[0]
-        i64 ok0 = 0
-        if ((c0 >= 65 && c0 <= 90) || (c0 >= 97 && c0 <= 122) || c0 == 95) { ok0 = 1 }
-        if (ok0 == 0) { return 0 }
-        i64 i = 1
-        while (i < n) {
-            i32 c = s[i]
-            i64 ok = 0
-            if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95) { ok = 1 }
-            if (ok == 0) { return 0 }
-            i++
-        }
-        return 1
     
 }
 
@@ -3643,15 +2767,6 @@ module strlib {
             if (c < 48 || c > 57) { i++ }
         }
         return out
-    
-}
-
-    pub i64 str_sum_ints_i64(str s) {
-        dyn i64[] v = str_extract_ints_i64(s)
-        i64 sum = 0
-        i64 i = 0
-        while (i < len(v)) { sum += v[i]; i++ }
-        return sum
     
 }
 
@@ -3697,70 +2812,6 @@ module strlib {
         if (i < na) { return 1 }
         if (j < nb) { return -1 }
         return 0
-    
-}
-
-    pub i64 str_longest_palindromic_substring_len_i64(str s) {
-        i64 n = len(s)
-        i64 best = 0
-        i64 c = 0
-        while (c < n) {
-            i64 l = c
-            i64 r = c
-            while (l >= 0 && r < n && s[l] == s[r]) {
-                if ((r - l + 1) > best) { best = r - l + 1 }
-                l--
-                r++
-            }
-            l = c
-            r = c + 1
-            while (l >= 0 && r < n && s[l] == s[r]) {
-                if ((r - l + 1) > best) { best = r - l + 1 }
-                l--
-                r++
-            }
-            c++
-        }
-        return best
-    
-}
-
-    pub i64 str_count_distinct_chars_i64(str s) {
-        i64 n = len(s)
-        i64 cnt = 0
-        i64 i = 0
-        while (i < n) {
-            i64 seen = 0
-            i64 j = 0
-            while (j < i) {
-                if (s[j] == s[i]) { seen = 1 }
-                j++
-            }
-            if (seen == 0) { cnt++ }
-            i++
-        }
-        return cnt
-    
-}
-
-    pub i64 str_first_non_repeated_char_i64(str s) {
-        i64 n = len(s)
-        i64 i = 0
-        while (i < n) {
-            i64 cnt = 0
-            i64 j = 0
-            while (j < n) {
-                if (s[j] == s[i]) { cnt++ }
-                j++
-            }
-            if (cnt == 1) {
-                i64 b = s[i]
-                if (b < 0) { b += 256 }
-                return b
-            }
-            i++
-        }
-        return -1
     
 }
 

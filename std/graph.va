@@ -3,7 +3,7 @@
 # Не править вручную: правки вносить в прелюдию и зеркало следом.
 
 module graph {
-# Библиотека прелюдии Vira: graph (85 функций), исходник — этот файл;
+# Библиотека прелюдии Vira: graph (75 функций), исходник — этот файл;
 # драйвер подмешивает только используемые функции (ленивая прелюдия).
 #
 # КОНТРАКТ: adj — плоская матрица смежности n x n,
@@ -758,17 +758,6 @@ module graph {
     return out
 }
 
-    pub dyn i64[] graph_complete_digraph_i64(i64 n) {
-    dyn i64[] out
-    i64 i = 0
-    while (i < n) {
-        i64 j = 0
-        while (j < n) { if (i != j) { push(out, 1) } else { push(out, 0) } j++ }
-        i++
-    }
-    return out
-}
-
     pub i32 graph_eulerian_circuit_undirected_i64(dyn i64[] adj, i64 n) {
     if (n <= 0) { return 0 }
     i64 i = 0
@@ -1140,47 +1129,6 @@ module graph {
     return out
 }
 
-    pub dyn i64[] graph_core_numbers_i64(dyn i64[] adj, i64 n) {
-    dyn i64[] core
-    i64 i = 0
-    while (i < n) { push(core, 0); i++ }
-    i64 kk = 1
-    while (kk <= n) {
-        dyn i64[] alive
-        i = 0
-        while (i < n) { push(alive, 1); i++ }
-        i64 changed = 1
-        while (changed == 1) {
-            changed = 0
-            i64 v = 0
-            while (v < n) {
-                if (alive[v] == 1) {
-                    i64 deg = 0
-                    i64 w = 0
-                    while (w < n) {
-                        if (w != v && alive[w] == 1 && (adj[v * n + w] != 0 || adj[w * n + v] != 0)) { deg++ }
-                        w++
-                    }
-                    if (deg < kk) { alive[v] = 0; changed = 1 }
-                }
-                v++
-            }
-        }
-        i = 0
-        while (i < n) { if (alive[i] == 1) { core[i] = kk } i++ }
-        kk++
-    }
-    return core
-}
-
-    pub i64 graph_degeneracy_i64(dyn i64[] adj, i64 n) {
-    dyn i64[] core = graph_core_numbers_i64(adj, n)
-    i64 best = 0
-    i64 i = 0
-    while (i < len(core)) { if (core[i] > best) { best = core[i] } i++ }
-    return best
-}
-
     pub dyn i64[] graph_greedy_coloring_i64(dyn i64[] adj, i64 n) {
     dyn i64[] colors
     i64 i = 0
@@ -1277,113 +1225,6 @@ module graph {
     return 1
 }
 
-    pub i64 graph_max_clique_size_bruteforce_i64(dyn i64[] adj, i64 n) {
-    if (n <= 0) { return 0 }
-    i64 total = 1
-    i64 t = 0
-    while (t < n) { total = total * 2; t++ }
-    dyn i64[] bits
-    i64 i = 0
-    while (i < n) { push(bits, 0); i++ }
-    i64 best = 0
-    i64 mask = 0
-    while (mask < total) {
-        i64 tmp = mask
-        i64 pop = 0
-        i64 v = 0
-        while (v < n) { bits[v] = tmp % 2; if (bits[v] == 1) { pop++ } tmp = tmp / 2; v++ }
-        i64 ok = 1
-        i64 a = 0
-        while (a < n) {
-            i64 b = a + 1
-            while (b < n) {
-                if (bits[a] == 1 && bits[b] == 1 && adj[a * n + b] == 0 && adj[b * n + a] == 0) { ok = 0 }
-                b++
-            }
-            a++
-        }
-        if (ok == 1 && pop > best) { best = pop }
-        mask++
-    }
-    return best
-}
-
-    pub i64 graph_independent_set_size_bruteforce_i64(dyn i64[] adj, i64 n) {
-    if (n <= 0) { return 0 }
-    i64 total = 1
-    i64 t = 0
-    while (t < n) { total = total * 2; t++ }
-    dyn i64[] bits
-    i64 i = 0
-    while (i < n) { push(bits, 0); i++ }
-    i64 best = 0
-    i64 mask = 0
-    while (mask < total) {
-        i64 tmp = mask
-        i64 pop = 0
-        i64 v = 0
-        while (v < n) { bits[v] = tmp % 2; if (bits[v] == 1) { pop++ } tmp = tmp / 2; v++ }
-        i64 ok = 1
-        i64 a = 0
-        while (a < n) {
-            i64 b = a + 1
-            while (b < n) {
-                if (bits[a] == 1 && bits[b] == 1 && (adj[a * n + b] != 0 || adj[b * n + a] != 0)) { ok = 0 }
-                b++
-            }
-            a++
-        }
-        if (ok == 1 && pop > best) { best = pop }
-        mask++
-    }
-    return best
-}
-
-    pub i64 graph_vertex_cover_size_bruteforce_i64(dyn i64[] adj, i64 n) {
-    if (n <= 0) { return 0 }
-    return n - graph_independent_set_size_bruteforce_i64(adj, n)
-}
-
-    pub dyn i64[] graph_dominating_set_greedy_i64(dyn i64[] adj, i64 n) {
-    dyn i64[] out
-    dyn i64[] covered
-    dyn i64[] chosen
-    i64 i = 0
-    while (i < n) { push(covered, 0); push(chosen, 0); i++ }
-    i64 covered_cnt = 0
-    while (covered_cnt < n) {
-        i64 bestv = -1
-        i64 bestgain = -1
-        i64 v = 0
-        while (v < n) {
-            if (chosen[v] == 0) {
-                i64 gain = 0
-                i64 u = 0
-                while (u < n) {
-                    if (covered[u] == 0 && (u == v || adj[v * n + u] != 0 || adj[u * n + v] != 0)) { gain++ }
-                    u++
-                }
-                if (gain > bestgain) { bestgain = gain; bestv = v }
-            }
-            v++
-        }
-        if (bestv < 0) { break }
-        chosen[bestv] = 1
-        push(out, bestv)
-        i64 u2 = 0
-        while (u2 < n) {
-            if ((u2 == bestv || adj[bestv * n + u2] != 0 || adj[u2 * n + bestv] != 0) && covered[u2] == 0) { covered[u2] = 1; covered_cnt++ }
-            u2++
-        }
-    }
-    return out
-}
-
-    pub i64 graph_dominating_set_size_greedy_i64(dyn i64[] adj, i64 n) {
-    dyn i64[] ds = graph_dominating_set_greedy_i64(adj, n)
-    return len(ds)
-}
-
     pub dyn i64[] graph_eccentricities_i64(dyn i64[] adj, i64 n) {
     dyn i64[] out
     i64 i = 0
@@ -1443,54 +1284,6 @@ module graph {
         i++
     }
     return out
-}
-
-    pub i64 graph_wiener_index_i64(dyn i64[] adj, i64 n) {
-    if (n <= 1) { return 0 }
-    dyn i64[] sym
-    i64 i = 0
-    while (i < n) {
-        i64 j = 0
-        while (j < n) {
-            if (adj[i * n + j] != 0 || adj[j * n + i] != 0) { push(sym, 1) } else { push(sym, 0) }
-            j++
-        }
-        i++
-    }
-    i64 total = 0
-    i = 0
-    while (i < n) {
-        dyn i64[] d = graph_bfs_distances_i64(sym, n, i)
-        i64 j = i + 1
-        while (j < n) {
-            if (d[j] < 0) { return -1 }
-            total += d[j]
-            j++
-        }
-        i++
-    }
-    return total
-}
-
-    pub i64 graph_betweenness_pair_count_i64(dyn i64[] adj, i64 n, i64 v) {
-    if (v < 0 || v >= n) { return 0 }
-    dyn i64[] dv = graph_bfs_distances_i64(adj, n, v)
-    i64 cnt = 0
-    i64 s = 0
-    while (s < n) {
-        if (s != v) {
-            dyn i64[] ds = graph_bfs_distances_i64(adj, n, s)
-            i64 t = 0
-            while (t < n) {
-                if (t != v && t != s && ds[t] >= 0 && ds[v] >= 0 && dv[t] >= 0) {
-                    if (ds[t] == ds[v] + dv[t]) { cnt++ }
-                }
-                t++
-            }
-        }
-        s++
-    }
-    return cnt
 }
 
     pub dyn i64[] graph_reachable_set_i64(dyn i64[] adj, i64 n, i64 src) {

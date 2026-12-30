@@ -1,0 +1,6 @@
+ANF(A|B): B ^ A ^ A & B
+simplify 1: A
+simplify 2: B
+simplify 3: (!A & !B)
+simplify 4: (!x & !y) | (y & z)
+LOGIC_OK

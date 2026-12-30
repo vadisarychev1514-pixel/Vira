@@ -1,0 +1,210 @@
+# std/worm_vira.va — терминальный TUI-модуль для Vira
+# Подключение: import "std/worm_vira.va" as worm;
+# Возможности:
+#   - управление терминалом (raw-режим, alt-screen, курсор, очистка)
+#   - неблокирующий ввод клавиш через сырой syscall SYS_read (без буфера stdio!)
+#   - ANSI-цвета (16-цветные, 24-bit RGB) и стили
+#   - буферизация кадра (strbuf) и абсолютное позиционирование без мерцания
+
+extern "C" {
+    i32 usleep(i32 usec);
+    i64 syscall(i64 num, i64 fd, ptr buf, i64 count);
+    ptr calloc(i64 n, i64 sz);
+    ptr getenv(str name);
+}
+
+module worm_vira {
+
+    # --- Константы клавиш ---
+    pub i32 key_none()  { return -1 }
+    pub i32 key_enter() { return 10 }
+    pub i32 key_esc()   { return 27 }
+    pub i32 key_space() { return 32 }
+    pub i32 key_up()    { return 1001 }
+    pub i32 key_down()  { return 1002 }
+    pub i32 key_right() { return 1003 }
+    pub i32 key_left()  { return 1004 }
+
+    # --- Базовый ESC ---
+    pub str esc() { return chr(27) }
+
+    pub str home_dir() {
+        ptr p = getenv("HOME")
+        return p
+    }
+
+    # --- Управление терминалом ---
+    pub void raw_on() {
+        sys_exec("stty -echo -icanon -isig min 0 time 0 < /dev/tty 2>/dev/null")
+    }
+
+    pub void raw_off() {
+        sys_exec("stty echo icanon isig < /dev/tty 2>/dev/null")
+    }
+
+    pub void hide_cursor() {
+        write_stdout(esc() + "[?25l")
+        stdout_flush()
+    }
+
+    pub void show_cursor() {
+        write_stdout(esc() + "[?25h")
+        stdout_flush()
+    }
+
+    pub void alt_screen_on() {
+        write_stdout(esc() + "[?1049h")
+        stdout_flush()
+    }
+
+    pub void alt_screen_off() {
+        write_stdout(esc() + "[?1049l")
+        stdout_flush()
+    }
+
+    pub void clear_screen() {
+        write_stdout(esc() + "[2J" + esc() + "[H")
+        stdout_flush()
+    }
+
+    pub void reset_style() {
+        write_stdout(esc() + "[0m")
+        stdout_flush()
+    }
+
+    pub void enter() {
+        alt_screen_on()
+        raw_on()
+        hide_cursor()
+        clear_screen()
+    }
+
+    pub void leave() {
+        reset_style()
+        show_cursor()
+        raw_off()
+        alt_screen_off()
+    }
+
+    pub void sleep_ms(i32 ms) {
+        if (ms > 0) { usleep(ms * 1000) }
+    }
+
+    pub void beep() {
+        write_stdout(chr(7))
+        stdout_flush()
+    }
+
+    pub str move_seq(i32 x, i32 y) {
+        return esc() + "[" + itos(y) + ";" + itos(x) + "H"
+    }
+
+    pub void move(i32 x, i32 y) {
+        write_stdout(move_seq(x, y))
+        stdout_flush()
+    }
+
+    # --- Неблокирующее чтение 1 байта напрямую из fd 0 (ядро Linux) ---
+    pub i32 read_byte_raw(ptr buf) {
+        i8* b = buf
+        b[0] = 0
+        i64 n = syscall(0, 0, buf, 1)
+        if (n <= 0) { return -1 }
+        i32 v = (i32)b[0]
+        if (v < 0) { v += 256 }
+        return v
+    }
+
+    # --- Неблокирующее чтение клавиш (ASCII + стрелки ESC [ A/B/C/D) ---
+    pub i32 key_poll(ptr buf) {
+        i32 c = read_byte_raw(buf)
+        if (c < 0) { return -1 }
+        if (c == 3) { return 3 } # Ctrl+C
+        if (c == 27) {
+            i32 c1 = read_byte_raw(buf)
+            if (c1 == 91 || c1 == 79) { # ESC [ or ESC O
+                i32 c2 = read_byte_raw(buf)
+                if (c2 == 65) { return 1001 } # up
+                if (c2 == 66) { return 1002 } # down
+                if (c2 == 67) { return 1003 } # right
+                if (c2 == 68) { return 1004 } # left
+                return -1
+            }
+            return 27
+        }
+        return c
+    }
+
+    # --- ANSI-цвета и стили ---
+    pub str reset() { return esc() + "[0m" }
+    pub str bold()  { return esc() + "[1m" }
+    pub str dim()   { return esc() + "[2m" }
+
+    pub str fg(i32 code) {
+        return esc() + "[" + itos(code) + "m"
+    }
+
+    pub str rgb_fg(i32 r, i32 g, i32 b) {
+        return esc() + "[38;2;" + itos(r) + ";" + itos(g) + ";" + itos(b) + "m"
+    }
+
+    pub str rgb_bg(i32 r, i32 g, i32 b) {
+        return esc() + "[48;2;" + itos(r) + ";" + itos(g) + ";" + itos(b) + "m"
+    }
+
+    pub str paint(str text, i32 code) {
+        return fg(code) + text + reset()
+    }
+
+    # --- Буферизация кадра (рендер без мерцания) ---
+    pub ptr frame_new() {
+        return strbuf_new()
+    }
+
+    pub void frame_text(ptr fb, str s) {
+        strbuf_append(fb, s)
+    }
+
+    pub void frame_at(ptr fb, i32 x, i32 y, str s) {
+        strbuf_append(fb, move_seq(x, y))
+        strbuf_append(fb, s)
+    }
+
+    pub void frame_home(ptr fb) {
+        strbuf_append(fb, esc() + "[H")
+    }
+
+    pub void frame_hline(ptr fb, i32 x, i32 y, i32 count, str ch) {
+        strbuf_append(fb, move_seq(x, y))
+        i32 i = 0
+        while (i < count) {
+            strbuf_append(fb, ch)
+            i++
+        }
+    }
+
+    pub void frame_box(ptr fb, i32 x, i32 y, i32 w, i32 h, str style_seq) {
+        if (w < 2 || h < 2) { return }
+        str rst = reset()
+        strbuf_append(fb, style_seq)
+        strbuf_append(fb, move_seq(x, y) + "┌")
+        i32 i = 0
+        while (i < w - 2) { strbuf_append(fb, "─"); i++ }
+        strbuf_append(fb, "┐")
+        i32 r = 1
+        while (r < h - 1) {
+            strbuf_append(fb, move_seq(x, y + r) + "│")
+            strbuf_append(fb, move_seq(x + w - 1, y + r) + "│")
+            r++
+        }
+        strbuf_append(fb, move_seq(x, y + h - 1) + "└")
+        i = 0
+        while (i < w - 2) { strbuf_append(fb, "─"); i++ }
+        strbuf_append(fb, "┘" + rst)
+    }
+
+    pub void frame_flush(ptr fb) {
+        write_stdout(strbuf_str(fb))
+        stdout_flush()
+    }
+}

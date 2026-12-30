@@ -271,6 +271,11 @@ define dso_local ptr @__sb_str(ptr %b) {
   %len = load i64, ptr %lp
   %dp = getelementptr inbounds i8, ptr %b, i64 0
   %d = load ptr, ptr %dp
+  %isn = icmp eq ptr %d, null
+  br i1 %isn, label %empty, label %nonempty
+empty:
+  ret ptr @.str_empty
+nonempty:
   %ep = getelementptr inbounds i8, ptr %d, i64 %len
   store i8 0, ptr %ep
   ret ptr %d

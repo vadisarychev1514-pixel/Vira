@@ -16,7 +16,6 @@ int main() {
     print(str_title("hello WORLD"), str_trunc("hello world", 8))
     print(str_hex_encode("Hi"), str_hex_decode("4869"))
     print(str_base64_encode("Man"), str_base64_encode("Ma"), str_base64_decode("TWFu"))
-    print(str_rot13("Hello"), str_caesar("Zebra", 1))
     print(str_percent_encode("a b&c"), str_percent_decode("a%20b%26c"))
     str esc_src = "a\"b\nc\\d"
     print(str_unescape(str_escape(esc_src)) == esc_src)
@@ -34,12 +33,7 @@ int main() {
     print(gcd_arr_i64(ga), lcm_arr_i64(ga))
     print(icbrt_i64(999), digit_reverse_i64(12300), num_is_palindrome(121))
     print(divisors_i64(28))
-    print(divisor_sum_i64(28), num_is_perfect(28))
-    print(perfects_upto_i64(30))
-    print(collatz_steps_i64(27), collatz_peak_i64(27))
-    print(num_is_armstrong(153), factorial_zeros(100))
     print(log2_floor_i64(1023), next_pow2_i64(17), reverse_bits_i64(13, 4))
-    print(gray_decode_i64(gray_encode_i64(42)), morton_decode_x(morton_encode(5, 3)), morton_decode_y(morton_encode(5, 3)))
     dyn i64[] a
     push(a, 5)
     push(a, 2)
@@ -51,7 +45,6 @@ int main() {
     print(i64arr_window_sums(a, 3))
     print(i64arr_sort_desc(a))
     print(i64arr_dedupe(a))
-    print(i64arr_index_max(a), i64arr_longest_nondecr_run(a), i64arr_count_runs(a))
     dyn i32[] b3
     push(b3, 3)
     push(b3, 1)
@@ -74,7 +67,6 @@ int main() {
     print(str_crc32("123456789"))
     print(str_adler32("Wikipedia"))
     print(str_fnv1a32("hello"))
-    print(format_int_commas(1234567), int_to_hex_str(255), hex_str_to_int("FF"))
     print(join_i64_list(parse_i64_list("1, 2,3"), "-"))
     dyn str[] sa
     push(sa, "a")

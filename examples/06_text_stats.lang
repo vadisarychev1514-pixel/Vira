@@ -8,29 +8,29 @@
 # поэтому счётчики здесь — локальные, а не методы класса-обёртки.
 
 str strip_punct(str w) {
-    str t = str_trim(w)
+    str t = w.trim()
     while (len(t) > 0) {
-        str first = str_sub(t, 0, 1)
-        str last = str_sub(t, len(t) - 1, len(t))
-        if (!str_is_alpha(first)) { t = str_sub(t, 1, len(t)) }
-        elif (!str_is_alpha(last)) { t = str_sub(t, 0, len(t) - 1) }
+        str first = t.at(0)
+        str last = t.at(len(t) - 1)
+        if (!first.isalpha()) { t = t[1:] }
+        elif (!last.isalpha()) { t = t[:-1] }
         else { break }
     }
     return t
 }
 
 bool is_valid_int(str s) {
-    str t = str_trim(s)
+    str t = s.trim()
     if (len(t) == 0) { return false }
     i64 start = 0
     if (t[0] == 45 || t[0] == 43) { start = 1 }
     if (start >= len(t)) { return false }
-    return str_is_digit(str_sub(t, start, len(t)))
+    return t[start:].isdigit()
 }
 
 i32 main(i32 argc, str* argv) {
     str src = ""
-    if (argc > 1) { src = file_read(argv[1]) }
+    if (argc > 1) { src = fread(argv[1]) }
     if (len(src) == 0) {
         # Встроенный демо-лог: 7 строк, 6 валидных, 1 битая.
         src = "10.0.0.5 GET /api/fact 200 512\n"
@@ -50,15 +50,15 @@ i32 main(i32 argc, str* argv) {
     dyn str[] p_order = []
     ptr sb = strbuf_new()
 
-    dyn str[] lines = str_split(src, "\n")
+    dyn str[] lines = src.split("\n")
     i64 ok_lines = 0
     i64 skipped = 0
     i64 total_bytes = 0
 
     for i in range(len(lines)) {
-        str ln = str_trim(lines[i])
+        str ln = lines[i].trim()
         if (len(ln) == 0) { cont }
-        dyn str[] f = str_split(ln, " ")
+        dyn str[] f = ln.split(" ")
         if (len(f) != 5 || !is_valid_int(f[3]) || !is_valid_int(f[4])) {
             skipped++
             strbuf_append(sb, $"skip: {ln}\n")
@@ -71,7 +71,7 @@ i32 main(i32 argc, str* argv) {
         st_count[code] = st_count[code] + 1
         if (p_count[path] == 0) { push(p_order, path) }
         p_count[path] = p_count[path] + 1
-        total_bytes += str_to_i(f[4])
+        total_bytes += stoi(f[4])
     }
 
     # Сводка по кодам ответов (в порядке первых вставок).

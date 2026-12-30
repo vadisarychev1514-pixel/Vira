@@ -300,6 +300,8 @@ global i32 cur_depth = 0
 # Ожидаемый целевой тип bdecimal (%Dec*): точные литералы и десятичная
 # арифметика в правой части bdecimal-объявления/присваивания/возврата.
 global i32 g_dec_ctx = 0
+global str g_read_ctx_ty = ""
+global i32 g_read_strict_int = 0
 
 global i32 try_depth = 0
 
@@ -608,7 +610,7 @@ i64 eval_const_mul() {
         str op = pk_val(0); tk_pos++
         i64 r = eval_const_prim()
         if (op == "*") { v = v * r }
-        elif (op == "/" && r != 0) { v = v / r }
+        elif (op == "/" && r != 0) { v = v // r }
         elif (op == "%" && r != 0) { v = v % r }
     }
     return v
@@ -842,7 +844,7 @@ str hex_byte(i8 c) {
     i32 v = c
     if (v < 0) { v += 256 }
     str digits = "0123456789ABCDEF"
-    i32 hi = v / 16
+    i32 hi = v // 16
     i32 lo = v % 16
     return "\\" + ch_to_str(digits[hi]) + ch_to_str(digits[lo])
 }

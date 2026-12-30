@@ -1,0 +1,326 @@
+# vira-ruff — быстрый линтер, автофиксер и форматтер для Vira (в стиле ruff + VEP 8)
+# Использование:
+#   vira-ruff check [--fix] <file.va ...>
+#   vira-ruff format [--check] <file.va ...>
+
+str esc() { return chr(27) }
+str c_reset() { return esc() + "[0m" }
+str c_bold() { return esc() + "[1m" }
+str c_dim() { return esc() + "[2m" }
+str c_red() { return esc() + "[38;2;224;108;117m" }
+str c_green() { return esc() + "[38;2;115;199;138m" }
+str c_yellow() { return esc() + "[38;2;229;192;123m" }
+str c_blue() { return esc() + "[38;2;116;173;232m" }
+str c_coral() { return esc() + "[38;2;217;119;87m" }
+
+i32 is_upper_ch(i32 c) { return (c >= 65 && c <= 90) ? 1 : 0 }
+i32 is_lower_ch(i32 c) { return (c >= 97 && c <= 122) ? 1 : 0 }
+i32 is_digit_ch(i32 c) { return (c >= 48 && c <= 57) ? 1 : 0 }
+i32 is_ident_ch(i32 c) {
+    if (is_upper_ch(c) == 1 || is_lower_ch(c) == 1 || is_digit_ch(c) == 1 || c == 95) { return 1 }
+    return 0
+}
+
+str spaces(i64 n) {
+    if (n <= 0) { return "" }
+    ptr sb = strbuf_new()
+    for i in range(n) { strbuf_append(sb, " ") }
+    return strbuf_str(sb)
+}
+
+str rtrim_str(str s) {
+    i64 e = len(s)
+    while (e > 0 && (s[e - 1] == 32 || s[e - 1] == 9 || s[e - 1] == 13)) { e-- }
+    if (e == 0) { return "" }
+    return str_sub(s, 0, e)
+}
+
+str ltrim_str(str s) {
+    i64 i = 0; i64 n = len(s)
+    while (i < n && (s[i] == 32 || s[i] == 9)) { i++ }
+    if (i >= n) { return "" }
+    return str_sub(s, i, n)
+}
+
+void scan_braces(str s, dyn i64[] out) {
+    i64 open_b = 0; i64 close_b = 0; i64 lead_c = 0; i32 has_comm = 0
+    i32 seen = 0; i32 in_str = 0; i32 q = 0; i32 esc_n = 0
+    for i in range(len(s)) {
+        i32 c = s[i]
+        if (esc_n == 1) { esc_n = 0; cont }
+        if (in_str == 1) {
+            if (c == 92) { esc_n = 1; cont }
+            if (c == q) { in_str = 0 }
+            cont
+        }
+        if (c == 34 || c == 39) { in_str = 1; q = c; seen = 1; cont }
+        if (c == 35) { has_comm = 1; break }
+        if (c != 32 && c != 9) {
+            if (c == 125 && seen == 0) { lead_c++ }
+            seen = 1
+        }
+        if (c == 123) { open_b++ }
+        elif (c == 125) { close_b++ }
+    }
+    out[0] = open_b; out[1] = close_b; out[2] = lead_c; out[3] = has_comm
+}
+
+str strip_comment_and_strings(str s) {
+    ptr sb = strbuf_new()
+    i64 cnt = 0; i32 in_str = 0; i32 q = 0; i32 esc_n = 0
+    for i in range(len(s)) {
+        i32 c = s[i]
+        if (esc_n == 1) { esc_n = 0; cont }
+        if (in_str == 1) {
+            if (c == 92) { esc_n = 1; cont }
+            if (c == q) { in_str = 0 }
+            cont
+        }
+        if (c == 34 || c == 39) { in_str = 1; q = c; strbuf_append(sb, " "); cnt++; cont }
+        if (c == 35) { break }
+        strbuf_append(sb, chr(c)); cnt++
+    }
+    if (cnt == 0) { return "" }
+    return strbuf_str(sb)
+}
+
+str normalize_line(str s) {
+    i64 n = len(s)
+    if (n == 0) { return "" }
+    i64 comm_pos = n
+    i32 in_str = 0; i32 q = 0; i32 esc_n = 0
+    for i in range(n) {
+        i32 c = s[i]
+        if (esc_n == 1) { esc_n = 0; cont }
+        if (in_str == 1) {
+            if (c == 92) { esc_n = 1; cont }
+            if (c == q) { in_str = 0 }
+            cont
+        }
+        if (c == 34 || c == 39) { in_str = 1; q = c; cont }
+        if (c == 35) { comm_pos = i; break }
+    }
+    str code = rtrim_str(str_sub(s, 0, comm_pos))
+    str comm = ""
+    if (comm_pos < n) { comm = str_sub(s, comm_pos, n) }
+    if (len(code) > 0 && code[len(code) - 1] == 59 && str_find(code, "extern ") < 0) {
+        code = rtrim_str(str_sub(code, 0, len(code) - 1))
+    }
+    ptr sb = strbuf_new()
+    in_str = 0; q = 0; esc_n = 0
+    i64 cn = len(code); i64 i = 0
+    while (i < cn) {
+        i32 c = code[i]
+        if (esc_n == 1) { strbuf_append(sb, chr(c)); esc_n = 0; i++; cont }
+        if (in_str == 1) {
+            strbuf_append(sb, chr(c))
+            if (c == 92) { esc_n = 1 } elif (c == q) { in_str = 0 }
+            i++; cont
+        }
+        if (c == 34 || c == 39) { in_str = 1; q = c; strbuf_append(sb, chr(c)); i++; cont }
+        if (i + 3 <= cn && str_sub(code, i, i + 3) == "if(" && (i == 0 || code[i - 1] == 32 || code[i - 1] == 125)) {
+            strbuf_append(sb, "if ("); i += 3; cont
+        }
+        if (i + 5 <= cn && str_sub(code, i, i + 5) == "elif(" && (i == 0 || code[i - 1] == 32 || code[i - 1] == 125)) {
+            strbuf_append(sb, "elif ("); i += 5; cont
+        }
+        if (i + 6 <= cn && str_sub(code, i, i + 6) == "while(" && (i == 0 || code[i - 1] == 32 || code[i - 1] == 125)) {
+            strbuf_append(sb, "while ("); i += 6; cont
+        }
+        if (c == 123 && i > 0 && code[i - 1] != 32 && code[i - 1] != 40) {
+            strbuf_append(sb, " {"); i++; cont
+        }
+        if (c == 125 && i + 1 < cn && code[i + 1] != 32 && code[i + 1] != 41 && code[i + 1] != 44 && code[i + 1] != 59) {
+            strbuf_append(sb, "} "); i++; cont
+        }
+        strbuf_append(sb, chr(c)); i++
+    }
+    str out_c = ""
+    if (cn > 0) { out_c = strbuf_str(sb) }
+    if (len(comm) > 0) {
+        if (len(out_c) > 0) { return out_c + "  " + comm }
+        return comm
+    }
+    return out_c
+}
+
+str format_src(str src) {
+    dyn str[] raw = str_split(src, "\n")
+    dyn str[] out = []
+    i64 indent = 0; i64 blanks = 0
+    dyn i64[] info = [0, 0, 0, 0]
+    for li in range(len(raw)) {
+        str tr = rtrim_str(ltrim_str(raw[li]))
+        if (len(tr) == 0) {
+            blanks++
+            if (len(out) > 0 && blanks <= (indent == 0 ? 2 : 1)) { push(out, "") }
+            cont
+        }
+        blanks = 0
+        if (tr == "{" && len(out) > 0) {
+            str prev = out[len(out) - 1]
+            scan_braces(prev, info)
+            if (len(prev) > 0 && info[3] == 0) {
+                out[len(out) - 1] = prev + " {"
+                indent++
+                cont
+            }
+        }
+        str nm = normalize_line(tr)
+        scan_braces(nm, info)
+        i64 ci = indent - info[2]
+        if (ci < 0) { ci = 0 }
+        push(out, spaces(ci * 4) + nm)
+        indent = indent + info[0] - info[1]
+        if (indent < 0) { indent = 0 }
+    }
+    while (len(out) > 0 && len(out[len(out) - 1]) == 0) { pop(out) }
+    if (len(out) == 0) { return "" }
+    return str_join(out, "\n") + "\n"
+}
+
+# === Линтер (VEP 8 + bugbear правила) ===
+
+void emit_diag(str path, i64 line, i64 col, str code, str msg, i32 fixable) {
+    str fix_tag = (fixable == 1) ? (c_dim() + " [*]" + c_reset()) : ""
+    print(c_bold() + path + ":" + str_from_i64(line) + ":" + str_from_i64(col) + ": " + c_reset() + c_coral() + code + c_reset() + " " + msg + fix_tag)
+}
+
+void lint_file(str path, str src, dyn i64[] counts) {
+    dyn str[] lines = str_split(src, "\n")
+    dyn i64[] info = [0, 0, 0, 0]
+    i64 indent = 0
+
+    for li in range(len(lines)) {
+        i64 ln = li + 1
+        str raw = lines[li]
+        i64 rn = len(raw)
+        if (rn > 0 && raw[rn - 1] == 13) { raw = str_sub(raw, 0, rn - 1); rn-- }
+
+        # VEP001: табы
+        i64 tab_pos = str_find(raw, "\t")
+        if (tab_pos >= 0) {
+            emit_diag(path, ln, tab_pos + 1, "VEP001", "таб вместо 4 пробелов", 1)
+            counts[0]++; counts[1]++
+        }
+        # VEP002: хвостовые пробелы
+        if (rn > 0 && raw[rn - 1] == 32) {
+            emit_diag(path, ln, rn, "VEP002", "хвостовые пробелы", 1)
+            counts[0]++; counts[1]++
+        }
+        str tr = ltrim_str(rtrim_str(raw))
+        if (len(tr) == 0) { cont }
+        str code_only = rtrim_str(strip_comment_and_strings(tr))
+
+        # VEP004: одинокая '{' с новой строки
+        if (tr == "{") {
+            emit_diag(path, ln, 1, "VEP004", "открывающая '{' должна быть на предыдущей строке (K&R)", 1)
+            counts[0]++; counts[1]++
+        }
+
+        # VEP003: лишняя ';' в конце строки
+        if (len(code_only) > 0 && code_only[len(code_only) - 1] == 59 && str_find(code_only, "extern ") < 0) {
+            emit_diag(path, ln, rn, "VEP003", "лишняя ';' в конце строки", 1)
+            counts[0]++; counts[1]++
+        }
+
+        # VEP101: PascalCase для record/struct/class/enum
+        if (str_starts_with(tr, "record ") || str_starts_with(tr, "struct ") || str_starts_with(tr, "class ") || str_starts_with(tr, "enum ")) {
+            i64 sp = str_find(tr, " ")
+            if (sp >= 0 && sp + 1 < len(tr) && is_lower_ch(tr[sp + 1]) == 1) {
+                emit_diag(path, ln, sp + 2, "VEP101", "имя типа должно быть в PascalCase", 0)
+                counts[0]++
+            }
+        }
+
+        # VEP202: 1 << >=31 без i64
+        i64 sh = str_find(code_only, "1 << ")
+        if (sh >= 0 && sh + 5 < len(code_only) && is_digit_ch(code_only[sh + 5]) == 1) {
+            i64 p = sh + 5
+            i64 val = 0
+            while (p < len(code_only) && is_digit_ch(code_only[p]) == 1) {
+                val = val * 10 + (i64)(code_only[p] - 48)
+                p++
+            }
+            if (val >= 31) {
+                emit_diag(path, ln, sh + 1, "VEP202", "литерал 1 << " + str_from_i64(val) + " может переполнить i32 (используй i64 one = 1)", 0)
+                counts[0]++
+            }
+        }
+
+        # VEP206: глубокая вложенность (>= 5 уровней)
+        scan_braces(tr, info)
+        i64 ci = indent - info[2]
+        if (ci >= 5) {
+            emit_diag(path, ln, 1, "VEP206", "глубокая вложенность (" + str_from_i64(ci) + " ур.) — используй ранний return", 0)
+            counts[0]++
+        }
+        indent = indent + info[0] - info[1]
+        if (indent < 0) { indent = 0 }
+    }
+}
+
+void print_help() {
+    print(c_coral() + "✻ vira-ruff" + c_reset() + " — быстрый линтер и форматтер для Vira (VEP 8)")
+    print("")
+    print("Использование:")
+    print("  vira-ruff check [--fix] <file.va ...>   проверить (и починить) код")
+    print("  vira-ruff format [--check] <file.va ...> отформатировать по VEP 8")
+}
+
+i32 main(i32 argc, str* argv) {
+    if (argc < 2) { print_help(); return 0 }
+    str cmd = argv[1]
+    if (cmd == "-h" || cmd == "--help" || cmd == "help") { print_help(); return 0 }
+
+    i32 fix_mode = 0
+    i32 check_fmt = 0
+    dyn str[] files = []
+    for i in 2..argc {
+        str a = argv[i]
+        if (a == "--fix") { fix_mode = 1 }
+        elif (a == "--check") { check_fmt = 1 }
+        else { push(files, a) }
+    }
+    if (len(files) == 0 && cmd != "check" && cmd != "format" && cmd != "fmt") {
+        for i in 1..argc { push(files, argv[i]) }
+        cmd = "check"
+    }
+    if (len(files) == 0) { print(c_red() + "✗ Не указаны файлы" + c_reset()); return 2 }
+
+    if (cmd == "format" || cmd == "fmt") {
+        i32 dirty = 0
+        for fi in range(len(files)) {
+            str path = files[fi]
+            str src = file_read(path)
+            str fmted = format_src(src)
+            if (check_fmt == 1) {
+                if (fmted != src) { print(c_yellow() + "! " + c_reset() + path); dirty = 1 }
+                else { print(c_green() + "✓ " + c_reset() + path) }
+            } else {
+                if (fmted != src) { file_write(path, fmted); print(c_green() + "✓ " + c_reset() + path) }
+                else { print(c_dim() + "= " + c_reset() + path) }
+            }
+        }
+        return dirty
+    }
+
+    dyn i64[] counts = [0, 0]
+    for fi in range(len(files)) {
+        str path = files[fi]
+        str src = file_read(path)
+        if (fix_mode == 1) {
+            str fixed = format_src(src)
+            if (fixed != src) { file_write(path, fixed); src = fixed }
+        }
+        lint_file(path, src, counts)
+    }
+
+    if (counts[0] == 0) {
+        print(c_green() + "✓ All checks passed!" + c_reset())
+        return 0
+    }
+    str hint = (counts[1] > 0) ? (" (" + str_from_i64(counts[1]) + " fixable with --fix)") : ""
+    print(c_red() + "Found " + str_from_i64(counts[0]) + " errors" + c_reset() + c_dim() + hint + c_reset())
+    return 1
+}

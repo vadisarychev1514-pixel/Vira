@@ -46,10 +46,6 @@
         {
           "name": "comment.line.number-sign.langconc",
           "match": "#.*$"
-        },
-        {
-          "name": "comment.line.double-slash.langconc",
-          "match": "//.*$"
         }
       ]
     },
@@ -57,7 +53,7 @@
       "patterns": [
         {
           "name": "keyword.control.langconc",
-          "match": "\\b(if|else|elif|also|switch|case|cswitch|match|when|while|do|for|in|break|cont|wait|return|yield|async|await|try|catch|throw|using|lock|import|defer|checked|unchecked)\\b"
+          "match": "\\b(if|else|elif|also|switch|case|cswitch|match|when|while|do|for|in|and|or|not|break|cont|wait|return|yield|async|await|try|catch|throw|using|lock|import|lazy|defer|checked|unchecked)\\b"
         },
         {
           "name": "keyword.other.b.langconc",
@@ -73,7 +69,7 @@
         },
         {
           "name": "constant.language.boolean.langconc",
-          "match": "\\b(true|false|null|default|Ok|Err)\\b"
+          "match": "\\b(true|false|True|False|null|None|default|Ok|Err)\\b"
         },
         {
           "name": "variable.language.this.langconc",
@@ -85,7 +81,7 @@
       "patterns": [
         {
           "name": "storage.type.primitive.langconc",
-          "match": "\\b(void|bool|i1|int|char|str|string|ptr|i8|i16|i24|i32|i48|i64|i96|i128|u8|u16|u24|u32|u48|u64|u96|u128|usize|isize|bi|float|double|decimal|bdecimal|dyn|list|dict|Result|List|Dict|object|any|Thread|HttpClient|HttpResponse|TcpListener|TcpClient|UdpClient|var|var_type|var_int|var_dyn_type|var_dyn_int)\\b"
+          "match": "\\b(void|bool|i1|int|char|chr|str|string|ptr|i8|i16|i24|i32|i48|i64|i96|i128|u|u8|u16|u24|u32|u48|u64|u96|u128|usize|isize|iint|bi|f32|f64|flt|d32|d64|d128|dec|float|double|decimal|bdecimal|dyn|list|dict|Result|List|Dict|object|obj|Thread|HttpClient|HttpResponse|TcpListener|TcpClient|UdpClient|var|var_type|var_int|var_float)\\b"
         }
       ]
     },

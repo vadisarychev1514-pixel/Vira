@@ -1,20 +1,18 @@
-# 21: type-pattern matching по object с guard-условиями
+# 21: классификация значений dyn с проверкой типа
 
-str describe(object x) {
-    return match (x) {
-        i32 n when n > 100 => "huge",
-        i32 n when n > 0 => "small-pos",
-        i32 n => "neg-or-zero",
-        str s => s,
-        _ => "?"
-    }
+str describe(dyn x) {
+    if (typeof(x) == "str") { return (str)x }
+    i32 n = x
+    if (n > 100) { return "huge" }
+    if (n > 0) { return "small-pos" }
+    return "neg-or-zero"
 }
 
 int main() {
-    object a = 500
-    object b = 7
-    object c = -4
-    object d = "textual"
+    dyn a = 500
+    dyn b = 7
+    dyn c = -4
+    dyn d = "textual"
     print(describe(a))
     print(describe(b))
     print(describe(c))

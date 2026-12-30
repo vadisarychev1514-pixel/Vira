@@ -1,18 +1,16 @@
-str classify(object x) {
-    return match (x) {
-        i32 n when n > 10 => "big",
-        i32 n when n > 0 => "pos",
-        i32 n => "nonpos",
-        str s => s,
-        _ => "other"
-    }
+str classify(dyn x) {
+    if (typeof(x) == "str") { return (str)x }
+    i32 n = x
+    if (n > 10) { return "big" }
+    if (n > 0) { return "pos" }
+    return "nonpos"
 }
 
 i32 main() {
-    object a = 15
-    object b = 5
-    object c = -2
-    object d = "vira"
+    dyn a = 15
+    dyn b = 5
+    dyn c = -2
+    dyn d = "vira"
     print(classify(a))
     print(classify(b))
     print(classify(c))

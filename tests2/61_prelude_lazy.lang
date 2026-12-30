@@ -13,8 +13,6 @@ int main() {
     print(frac_add_i64(f1, f2))
     dyn i64[] a = [1, 1, 2, 2]
     print(stats_entropy_bits_x1000_i64(a))
-    print(str_sum_ints_i64("a12b-3c45"))
-    print(date_add_business_days_iso("2024-01-05", 1))
     dyn i64[] g = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
     print(graph_bfs_path_i64(g, 4, 0, 3))
     print("lazy ok")

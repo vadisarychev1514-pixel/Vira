@@ -1,0 +1,633 @@
+# std/logic.va — Универсальный солвер и упроститель алгебры логики на Vira:
+# - парсер формул: !, ~, not, &, &&, *, /\, ^, xor, |, ||, +, \/, ->, =>, <->, <=>, =, ==, 0, 1
+# - таблица истинности, тавтология, противоречие, выполнимость, эквивалентность двух формул
+# - СДНФ (sdnf), СКНФ (sknf), полином Жегалкина / АНФ (anf)
+# - минимизация ДНФ методом Куайна-Мак-Класки (simplify)
+# - солвер решений (solve_all / solve_text)
+# Подключение: import "std/logic.va" as lg;
+
+module logic {
+
+    # === Внутренний токенизатор и рекурсивный спуск ===
+    # Токены кодируются строками:
+    #   "0", "1", "V:<name>", "(", ")", "!", "&", "^", "|", "->", "<->"
+
+    i32 is_alpha_ch(i32 c) {
+        if (c >= 65 && c <= 90) { return 1 }
+        if (c >= 97 && c <= 122) { return 1 }
+        if (c == 95) { return 1 }
+        return 0
+    }
+
+    i32 is_alnum_ch(i32 c) {
+        if (is_alpha_ch(c) == 1) { return 1 }
+        if (c >= 48 && c <= 57) { return 1 }
+        return 0
+    }
+
+    dyn str[] tokenize(str expr) {
+        dyn str[] toks = []
+        i64 i = 0
+        i64 n = len(expr)
+        while (i < n) {
+            i32 c = expr[i]
+            if (c == 32 || c == 9 || c == 10 || c == 13) { i++; cont }
+            if (c == 40) { push(toks, "("); i++; cont }
+            if (c == 41) { push(toks, ")"); i++; cont }
+            if (c == 33 || c == 126) { push(toks, "!"); i++; cont }
+            if (c == 94) { push(toks, "^"); i++; cont }
+            if (c == 42) { push(toks, "&"); i++; cont }
+            if (c == 43) { push(toks, "|"); i++; cont }
+            if (c == 38) {
+                if (i + 1 < n && expr[i + 1] == 38) { i += 2 } else { i++ }
+                push(toks, "&"); cont
+            }
+            if (c == 124) {
+                if (i + 1 < n && expr[i + 1] == 124) { i += 2 } else { i++ }
+                push(toks, "|"); cont
+            }
+            if (c == 47 && i + 1 < n && expr[i + 1] == 92) {
+                push(toks, "&"); i += 2; cont
+            }
+            if (c == 92 && i + 1 < n && expr[i + 1] == 47) {
+                push(toks, "|"); i += 2; cont
+            }
+            if (c == 60 && i + 2 < n && expr[i + 1] == 45 && expr[i + 2] == 62) {
+                push(toks, "<->"); i += 3; cont
+            }
+            if (c == 60 && i + 2 < n && expr[i + 1] == 61 && expr[i + 2] == 62) {
+                push(toks, "<->"); i += 3; cont
+            }
+            if (c == 45 && i + 1 < n && expr[i + 1] == 62) {
+                push(toks, "->"); i += 2; cont
+            }
+            if (c == 61 && i + 1 < n && expr[i + 1] == 62) {
+                push(toks, "->"); i += 2; cont
+            }
+            if (c == 61) {
+                if (i + 1 < n && expr[i + 1] == 61) { i += 2 } else { i++ }
+                push(toks, "<->"); cont
+            }
+            if (c == 48) { push(toks, "0"); i++; cont }
+            if (c == 49) { push(toks, "1"); i++; cont }
+            if (is_alpha_ch(c) == 1) {
+                i64 st = i
+                while (i < n && is_alnum_ch(expr[i]) == 1) { i++ }
+                str w = str_sub(expr, st, i)
+                str wl = str_to_lower(w)
+                if (wl == "not") { push(toks, "!") }
+                elif (wl == "and") { push(toks, "&") }
+                elif (wl == "or") { push(toks, "|") }
+                elif (wl == "xor") { push(toks, "^") }
+                elif (wl == "true") { push(toks, "1") }
+                elif (wl == "false") { push(toks, "0") }
+                else { push(toks, "V:" + w) }
+                cont
+            }
+            i++
+        }
+        return toks
+    }
+
+    dyn str[] extract_vars_from_toks(dyn str[] toks) {
+        dyn str[] vs = []
+        i64 i = 0
+        while (i < len(toks)) {
+            str t = toks[i]
+            if (len(t) > 2 && t[0] == 86 && t[1] == 58) {
+                str nm = str_sub(t, 2, len(t))
+                if (strarr_contains(vs, nm) == 0) {
+                    push(vs, nm)
+                }
+            }
+            i++
+        }
+        sort(vs)
+        return vs
+    }
+
+    # Извлечь отсортированный список уникальных переменных формулы
+    pub dyn str[] vars(str expr) {
+        dyn str[] toks = tokenize(expr)
+        return extract_vars_from_toks(toks)
+    }
+
+    # Вычислить формулу при заданном списке переменных и битовой маске
+    # (переменная vars[k] получает бит (mask >> (nvars - 1 - k)) & 1)
+    # Состояние парсера передаётся через p[0]
+    i32 parse_equiv(dyn str[] toks, dyn i64[] p, dyn str[] vs, i64 mask) {
+        i32 lhs = parse_imp(toks, p, vs, mask)
+        while (p[0] < len(toks) && toks[p[0]] == "<->") {
+            p[0] = p[0] + 1
+            i32 rhs = parse_imp(toks, p, vs, mask)
+            if (lhs == rhs) { lhs = 1 } else { lhs = 0 }
+        }
+        return lhs
+    }
+
+    i32 parse_imp(dyn str[] toks, dyn i64[] p, dyn str[] vs, i64 mask) {
+        i32 lhs = parse_or(toks, p, vs, mask)
+        if (p[0] < len(toks) && toks[p[0]] == "->") {
+            p[0] = p[0] + 1
+            i32 rhs = parse_imp(toks, p, vs, mask)
+            if (lhs == 1 && rhs == 0) { return 0 }
+            return 1
+        }
+        return lhs
+    }
+
+    i32 parse_or(dyn str[] toks, dyn i64[] p, dyn str[] vs, i64 mask) {
+        i32 lhs = parse_xor(toks, p, vs, mask)
+        while (p[0] < len(toks) && toks[p[0]] == "|") {
+            p[0] = p[0] + 1
+            i32 rhs = parse_xor(toks, p, vs, mask)
+            if (lhs == 1 || rhs == 1) { lhs = 1 } else { lhs = 0 }
+        }
+        return lhs
+    }
+
+    i32 parse_xor(dyn str[] toks, dyn i64[] p, dyn str[] vs, i64 mask) {
+        i32 lhs = parse_and(toks, p, vs, mask)
+        while (p[0] < len(toks) && toks[p[0]] == "^") {
+            p[0] = p[0] + 1
+            i32 rhs = parse_and(toks, p, vs, mask)
+            lhs = lhs ^ rhs
+        }
+        return lhs
+    }
+
+    i32 parse_and(dyn str[] toks, dyn i64[] p, dyn str[] vs, i64 mask) {
+        i32 lhs = parse_unary(toks, p, vs, mask)
+        while (p[0] < len(toks) && toks[p[0]] == "&") {
+            p[0] = p[0] + 1
+            i32 rhs = parse_unary(toks, p, vs, mask)
+            if (lhs == 1 && rhs == 1) { lhs = 1 } else { lhs = 0 }
+        }
+        return lhs
+    }
+
+    i32 parse_unary(dyn str[] toks, dyn i64[] p, dyn str[] vs, i64 mask) {
+        if (p[0] < len(toks) && toks[p[0]] == "!") {
+            p[0] = p[0] + 1
+            i32 v = parse_unary(toks, p, vs, mask)
+            return 1 - v
+        }
+        if (p[0] < len(toks) && toks[p[0]] == "(") {
+            p[0] = p[0] + 1
+            i32 v = parse_equiv(toks, p, vs, mask)
+            if (p[0] < len(toks) && toks[p[0]] == ")") { p[0] = p[0] + 1 }
+            return v
+        }
+        if (p[0] < len(toks)) {
+            str t = toks[p[0]]
+            p[0] = p[0] + 1
+            if (t == "1") { return 1 }
+            if (t == "0") { return 0 }
+            if (len(t) > 2 && t[0] == 86 && t[1] == 58) {
+                str nm = str_sub(t, 2, len(t))
+                i64 idx = strarr_index_of(vs, nm)
+                if (idx >= 0) {
+                    i64 shift = len(vs) - 1 - idx
+                    return (i32)((mask >> shift) & 1)
+                }
+            }
+        }
+        return 0
+    }
+
+    i32 eval_toks(dyn str[] toks, dyn str[] vs, i64 mask) {
+        dyn i64[] p = [0]
+        return parse_equiv(toks, p, vs, mask)
+    }
+
+    # Вычислить формулу при битовой маске (старший бит соответствует vs[0])
+    pub i32 eval_mask(str expr, i64 mask) {
+        dyn str[] toks = tokenize(expr)
+        dyn str[] vs = extract_vars_from_toks(toks)
+        return eval_toks(toks, vs, mask)
+    }
+
+    # === Анализ свойств формулы ===
+
+    pub i64 count_true(str expr) {
+        dyn str[] toks = tokenize(expr)
+        dyn str[] vs = extract_vars_from_toks(toks)
+        i64 total = ipow(2, len(vs))
+        i64 cnt = 0
+        i64 m = 0
+        while (m < total) {
+            if (eval_toks(toks, vs, m) == 1) { cnt++ }
+            m++
+        }
+        return cnt
+    }
+
+    pub bool is_tautology(str expr) {
+        dyn str[] toks = tokenize(expr)
+        dyn str[] vs = extract_vars_from_toks(toks)
+        i64 total = ipow(2, len(vs))
+        i64 m = 0
+        while (m < total) {
+            if (eval_toks(toks, vs, m) == 0) { return false }
+            m++
+        }
+        return true
+    }
+
+    pub bool is_contradiction(str expr) {
+        return count_true(expr) == 0
+    }
+
+    pub bool is_satisfiable(str expr) {
+        return count_true(expr) > 0
+    }
+
+    # Проверка логической эквивалентности двух формул по всем их общим переменным
+    pub bool equiv(str expr1, str expr2) {
+        dyn str[] t1 = tokenize(expr1)
+        dyn str[] t2 = tokenize(expr2)
+        dyn str[] v1 = extract_vars_from_toks(t1)
+        dyn str[] v2 = extract_vars_from_toks(t2)
+        dyn str[] vs = []
+        i64 i = 0
+        while (i < len(v1)) { push(vs, v1[i]); i++ }
+        i = 0
+        while (i < len(v2)) {
+            if (strarr_contains(vs, v2[i]) == 0) { push(vs, v2[i]) }
+            i++
+        }
+        sort(vs)
+        i64 total = ipow(2, len(vs))
+        i64 m = 0
+        while (m < total) {
+            if (eval_toks(t1, vs, m) != eval_toks(t2, vs, m)) { return false }
+            m++
+        }
+        return true
+    }
+
+    # === Таблица истинности и солвер ===
+
+    pub str truth_table(str expr) {
+        dyn str[] toks = tokenize(expr)
+        dyn str[] vs = extract_vars_from_toks(toks)
+        i64 nv = len(vs)
+        ptr sb = strbuf_new()
+        i64 i = 0
+        while (i < nv) {
+            strbuf_append(sb, vs[i] + " ")
+            i++
+        }
+        strbuf_append(sb, "| F\n")
+        i64 total = ipow(2, nv)
+        i64 m = 0
+        while (m < total) {
+            i = 0
+            while (i < nv) {
+                i64 bit = (m >> (nv - 1 - i)) & 1
+                strbuf_append(sb, str_from_i64(bit) + " ")
+                i++
+            }
+            strbuf_append(sb, "| " + str_from_i64(eval_toks(toks, vs, m)) + "\n")
+            m++
+        }
+        return strbuf_str(sb)
+    }
+
+    # Все битовые маски, на которых формула истинна
+    pub dyn i64[] solve_all(str expr) {
+        dyn str[] toks = tokenize(expr)
+        dyn str[] vs = extract_vars_from_toks(toks)
+        i64 total = ipow(2, len(vs))
+        dyn i64[] sols = []
+        i64 m = 0
+        while (m < total) {
+            if (eval_toks(toks, vs, m) == 1) { push(sols, m) }
+            m++
+        }
+        return sols
+    }
+
+    # Читаемый список всех решений: "A=0, B=1\n..."
+    pub str solve_text(str expr) {
+        dyn str[] toks = tokenize(expr)
+        dyn str[] vs = extract_vars_from_toks(toks)
+        i64 nv = len(vs)
+        i64 total = ipow(2, nv)
+        ptr sb = strbuf_new()
+        i64 count = 0
+        i64 m = 0
+        while (m < total) {
+            if (eval_toks(toks, vs, m) == 1) {
+                if (count > 0) { strbuf_append(sb, "\n") }
+                i64 i = 0
+                while (i < nv) {
+                    if (i > 0) { strbuf_append(sb, ", ") }
+                    i64 bit = (m >> (nv - 1 - i)) & 1
+                    strbuf_append(sb, vs[i] + "=" + str_from_i64(bit))
+                    i++
+                }
+                count++
+            }
+            m++
+        }
+        if (count == 0) { return "NO SOLUTIONS" }
+        return strbuf_str(sb)
+    }
+
+    # === Канонические формы: СДНФ, СКНФ, АНФ (полином Жегалкина) ===
+
+    pub str sdnf(str expr) {
+        dyn str[] toks = tokenize(expr)
+        dyn str[] vs = extract_vars_from_toks(toks)
+        i64 nv = len(vs)
+        if (nv == 0) {
+            if (eval_toks(toks, vs, 0) == 1) { return "1" }
+            return "0"
+        }
+        i64 total = ipow(2, nv)
+        dyn str[] terms = []
+        i64 m = 0
+        while (m < total) {
+            if (eval_toks(toks, vs, m) == 1) {
+                dyn str[] lits = []
+                i64 i = 0
+                while (i < nv) {
+                    i64 bit = (m >> (nv - 1 - i)) & 1
+                    if (bit == 1) { push(lits, vs[i]) } else { push(lits, "!" + vs[i]) }
+                    i++
+                }
+                push(terms, "(" + str_join(lits, " & ") + ")")
+            }
+            m++
+        }
+        if (len(terms) == 0) { return "0" }
+        return str_join(terms, " | ")
+    }
+
+    pub str sknf(str expr) {
+        dyn str[] toks = tokenize(expr)
+        dyn str[] vs = extract_vars_from_toks(toks)
+        i64 nv = len(vs)
+        if (nv == 0) {
+            if (eval_toks(toks, vs, 0) == 1) { return "1" }
+            return "0"
+        }
+        i64 total = ipow(2, nv)
+        dyn str[] clauses = []
+        i64 m = 0
+        while (m < total) {
+            if (eval_toks(toks, vs, m) == 0) {
+                dyn str[] lits = []
+                i64 i = 0
+                while (i < nv) {
+                    i64 bit = (m >> (nv - 1 - i)) & 1
+                    if (bit == 0) { push(lits, vs[i]) } else { push(lits, "!" + vs[i]) }
+                    i++
+                }
+                push(clauses, "(" + str_join(lits, " | ") + ")")
+            }
+            m++
+        }
+        if (len(clauses) == 0) { return "1" }
+        return str_join(clauses, " & ")
+    }
+
+    # Полином Жегалкина (АНФ) через быстрое преобразование Мёбиуса по таблице истинности
+    pub str anf(str expr) {
+        dyn str[] toks = tokenize(expr)
+        dyn str[] vs = extract_vars_from_toks(toks)
+        i64 nv = len(vs)
+        if (nv == 0) {
+            if (eval_toks(toks, vs, 0) == 1) { return "1" }
+            return "0"
+        }
+        i64 total = ipow(2, nv)
+        dyn i64[] c = []
+        i64 m = 0
+        while (m < total) {
+            push(c, (i64)eval_toks(toks, vs, m))
+            m++
+        }
+        # Преобразование Мёбиуса над GF(2)
+        i64 b = 0
+        while (b < nv) {
+            i64 bit = 1 << b
+            i64 mask = 0
+            while (mask < total) {
+                if ((mask & bit) != 0) {
+                    c[mask] = c[mask] ^ c[mask ^ bit]
+                }
+                mask++
+            }
+            b++
+        }
+        dyn str[] mons = []
+        m = 0
+        while (m < total) {
+            if (c[m] == 1) {
+                if (m == 0) {
+                    push(mons, "1")
+                } else {
+                    dyn str[] fac = []
+                    i64 i = 0
+                    while (i < nv) {
+                        i64 bit = (m >> (nv - 1 - i)) & 1
+                        if (bit == 1) { push(fac, vs[i]) }
+                        i++
+                    }
+                    push(mons, str_join(fac, " & "))
+                }
+            }
+            m++
+        }
+        if (len(mons) == 0) { return "0" }
+        return str_join(mons, " ^ ")
+    }
+
+    # === Упроститель (минимизация ДНФ методом Куайна-Мак-Класки) ===
+
+    str format_implicant(i64 val, i64 dmask, dyn str[] vs) {
+        i64 nv = len(vs)
+        dyn str[] lits = []
+        i64 i = 0
+        while (i < nv) {
+            i64 shift = nv - 1 - i
+            i64 bit = 1 << shift
+            if ((dmask & bit) == 0) {
+                if ((val & bit) != 0) { push(lits, vs[i]) }
+                else { push(lits, "!" + vs[i]) }
+            }
+            i++
+        }
+        if (len(lits) == 0) { return "1" }
+        if (len(lits) == 1) { return lits[0] }
+        return "(" + str_join(lits, " & ") + ")"
+    }
+
+    pub str simplify(str expr) {
+        dyn str[] toks = tokenize(expr)
+        dyn str[] vs = extract_vars_from_toks(toks)
+        i64 nv = len(vs)
+        if (nv == 0) {
+            if (eval_toks(toks, vs, 0) == 1) { return "1" }
+            return "0"
+        }
+        i64 total = ipow(2, nv)
+        dyn i64[] minterms = []
+        i64 m = 0
+        while (m < total) {
+            if (eval_toks(toks, vs, m) == 1) { push(minterms, m) }
+            m++
+        }
+        if (len(minterms) == 0) { return "0" }
+        if (len(minterms) == total) { return "1" }
+
+        # Текущие импликанты: (val, dmask)
+        dyn i64[] cur_v = []
+        dyn i64[] cur_d = []
+        i64 i = 0
+        while (i < len(minterms)) {
+            push(cur_v, minterms[i])
+            push(cur_d, 0)
+            i++
+        }
+
+        dyn i64[] prime_v = []
+        dyn i64[] prime_d = []
+
+        while (len(cur_v) > 0) {
+            i64 k = len(cur_v)
+            dyn i64[] used = []
+            i = 0
+            while (i < k) { push(used, 0); i++ }
+            dyn i64[] next_v = []
+            dyn i64[] next_d = []
+
+            i = 0
+            while (i < k) {
+                i64 j = i + 1
+                while (j < k) {
+                    if (cur_d[i] == cur_d[j]) {
+                        i64 diff = (cur_v[i] ^ cur_v[j]) & ((total - 1) ^ cur_d[i])
+                        if (diff != 0 && (diff & (diff - 1)) == 0) {
+                            used[i] = 1
+                            used[j] = 1
+                            i64 nv_val = cur_v[i] & ((total - 1) ^ diff)
+                            i64 nv_d = cur_d[i] | diff
+                            # Проверка на дубликат
+                            i32 dup = 0
+                            i64 u = 0
+                            while (u < len(next_v)) {
+                                if (next_v[u] == nv_val && next_d[u] == nv_d) { dup = 1; break }
+                                u++
+                            }
+                            if (dup == 0) {
+                                push(next_v, nv_val)
+                                push(next_d, nv_d)
+                            }
+                        }
+                    }
+                    j++
+                }
+                i++
+            }
+            i = 0
+            while (i < k) {
+                if (used[i] == 0) {
+                    push(prime_v, cur_v[i])
+                    push(prime_d, cur_d[i])
+                }
+                i++
+            }
+            cur_v = next_v
+            cur_d = next_d
+        }
+
+        # Таблица покрытия: выбираем существенные + жадное покрытие остальных минтермов
+        i64 np = len(prime_v)
+        i64 nm = len(minterms)
+        dyn i64[] chosen = []
+        dyn i64[] covered = []
+        i = 0
+        while (i < np) { push(chosen, 0); i++ }
+        i = 0
+        while (i < nm) { push(covered, 0); i++ }
+
+        # 1. Существенные простые импликанты
+        i64 mi = 0
+        while (mi < nm) {
+            i64 mt = minterms[mi]
+            i64 cnt_cov = 0
+            i64 last_p = -1
+            i64 pi = 0
+            while (pi < np) {
+                if ((mt & ((total - 1) ^ prime_d[pi])) == prime_v[pi]) {
+                    cnt_cov++
+                    last_p = pi
+                }
+                pi++
+            }
+            if (cnt_cov == 1 && last_p >= 0) {
+                chosen[last_p] = 1
+            }
+            mi++
+        }
+        i64 pi = 0
+        while (pi < np) {
+            if (chosen[pi] == 1) {
+                mi = 0
+                while (mi < nm) {
+                    if ((minterms[mi] & ((total - 1) ^ prime_d[pi])) == prime_v[pi]) {
+                        covered[mi] = 1
+                    }
+                    mi++
+                }
+            }
+            pi++
+        }
+
+        # 2. Жадное покрытие оставшихся минтермов
+        while (true) {
+            i64 best_p = -1
+            i64 best_gain = 0
+            pi = 0
+            while (pi < np) {
+                if (chosen[pi] == 0) {
+                    i64 gain = 0
+                    mi = 0
+                    while (mi < nm) {
+                        if (covered[mi] == 0 && (minterms[mi] & ((total - 1) ^ prime_d[pi])) == prime_v[pi]) {
+                            gain++
+                        }
+                        mi++
+                    }
+                    if (gain > best_gain) {
+                        best_gain = gain
+                        best_p = pi
+                    }
+                }
+                pi++
+            }
+            if (best_p < 0) { break }
+            chosen[best_p] = 1
+            mi = 0
+            while (mi < nm) {
+                if ((minterms[mi] & ((total - 1) ^ prime_d[best_p])) == prime_v[best_p]) {
+                    covered[mi] = 1
+                }
+                mi++
+            }
+        }
+
+        dyn str[] out_terms = []
+        pi = 0
+        while (pi < np) {
+            if (chosen[pi] == 1) {
+                push(out_terms, format_implicant(prime_v[pi], prime_d[pi], vs))
+            }
+            pi++
+        }
+        return str_join(out_terms, " | ")
+    }
+}

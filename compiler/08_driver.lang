@@ -211,22 +211,116 @@ void pl_scan(str text) {
     while (i < n) {
         i64 c0 = text[i]
         if (c0 < 0) { c0 += 256 }
+        if (c0 == 34) {
+            i++
+            while (i < n) {
+                i64 sc = text[i]
+                if (sc == 92) { i += 2; cont }
+                if (sc == 34) { i++; break }
+                i++
+            }
+            cont
+        }
+        if (c0 == 35) {
+            while (i < n && text[i] != 10) { i++ }
+            cont
+        }
         i64 is_id0 = 0
         if ((c0 >= 65 && c0 <= 90) || (c0 >= 97 && c0 <= 122) || c0 == 95) { is_id0 = 1 }
         if (is_id0 == 1) {
-            str tok = ""
-            i64 done = 0
-            while (i < n && done == 0) {
+            i64 st = i
+            i++
+            while (i < n) {
                 i64 d = text[i]
                 if (d < 0) { d += 256 }
-                i64 ok = 0
-                if ((d >= 65 && d <= 90) || (d >= 97 && d <= 122) || (d >= 48 && d <= 57) || d == 95) { ok = 1 }
-                if (ok == 1) { tok = tok + chr(d); i++ }
-                if (ok == 0) { done = 1 }
+                if ((d >= 65 && d <= 90) || (d >= 97 && d <= 122) || (d >= 48 && d <= 57) || d == 95) { i++ }
+                else { break }
             }
-            pl_mark_tok(tok)
+            pl_mark_tok(str_sub(text, st, i))
+        } else {
+            i++
         }
-        if (is_id0 == 0) { i++ }
+    }
+}
+
+void pl_scan_seed(str text, dyn i32[] allowed) {
+    i64 n = len(text)
+    i64 i = 0
+    while (i < n) {
+        i64 c0 = text[i]
+        if (c0 < 0) { c0 += 256 }
+        if (c0 == 34) {
+            i64 is_fstr = 0
+            if (i > 0 && text[i - 1] == 102) { is_fstr = 1 }
+            i++
+            if (is_fstr == 0) {
+                while (i < n) {
+                    i64 sc = text[i]
+                    if (sc == 92) { i += 2; cont }
+                    if (sc == 34) { i++; break }
+                    i++
+                }
+                cont
+            }
+            while (i < n) {
+                i64 sc = text[i]
+                if (sc == 92) { i += 2; cont }
+                if (sc == 34) { i++; break }
+                if (sc == 123) {
+                    i++
+                    i64 bd = 1
+                    while (i < n && bd > 0) {
+                        i64 bc = text[i]
+                        if (bc < 0) { bc += 256 }
+                        if (bc == 123) { bd++; i++ }
+                        elif (bc == 125) { bd--; i++ }
+                        elif ((bc >= 65 && bc <= 90) || (bc >= 97 && bc <= 122) || bc == 95) {
+                            i64 bst = i
+                            i++
+                            while (i < n) {
+                                i64 bd2 = text[i]
+                                if (bd2 < 0) { bd2 += 256 }
+                                if ((bd2 >= 65 && bd2 <= 90) || (bd2 >= 97 && bd2 <= 122) || (bd2 >= 48 && bd2 <= 57) || bd2 == 95) { i++ }
+                                else { break }
+                            }
+                            i64 bidx = pl_find(str_sub(text, bst, i))
+                            if (bidx >= 0 && g_lib_need[bidx] == 0 && allowed[bidx] == 1) {
+                                g_lib_need[bidx] = 1
+                                push(g_lib_stack, bidx)
+                            }
+                        } else {
+                            i++
+                        }
+                    }
+                    cont
+                }
+                i++
+            }
+            cont
+        }
+        if (c0 == 35) {
+            while (i < n && text[i] != 10) { i++ }
+            cont
+        }
+        i64 is_id0 = 0
+        if ((c0 >= 65 && c0 <= 90) || (c0 >= 97 && c0 <= 122) || c0 == 95) { is_id0 = 1 }
+        if (is_id0 == 1) {
+            i64 st = i
+            i++
+            while (i < n) {
+                i64 d = text[i]
+                if (d < 0) { d += 256 }
+                if ((d >= 65 && d <= 90) || (d >= 97 && d <= 122) || (d >= 48 && d <= 57) || d == 95) { i++ }
+                else { break }
+            }
+            i64 idx = pl_find(str_sub(text, st, i))
+            if (idx >= 0 && g_lib_need[idx] == 0 && allowed[idx] == 1) {
+                g_lib_need[idx] = 1
+                push(g_lib_stack, idx)
+            }
+        } else {
+            i++
+        }
     }
 }
 
@@ -296,59 +390,36 @@ str lazy_prelude_for(str user_src) {
     }
     if (g_lib_loaded == 0) { return empty }
     g_pl_ok = 1
+    dyn i32[] allowed = []
     i64 i = 0
-    while (i < len(g_lib_need)) { g_lib_need[i] = 0; i++ }
+    while (i < len(g_lib_need)) {
+        g_lib_need[i] = 0
+        if (g_strict_import == 0 || pl_lib_imported(g_lib_of[i]) == 1) {
+            push(allowed, 1)
+        } else {
+            push(allowed, 0)
+        }
+        i++
+    }
     while (len(g_lib_stack) > 0) { pop(g_lib_stack) }
-    pl_scan(user_src)
+    # Точный однопроходный BFS: стартуем ТОЛЬКО от токенов user_src,
+    # принадлежащих импортированным библиотекам, и транзитивно тянем
+    # исключительно реально вызываемые зависимости (без O(N^2) цикла по 1892 fn).
+    pl_scan_seed(user_src, allowed)
     i64 head = 0
     while (head < len(g_lib_stack)) {
         i64 idx = g_lib_stack[head]
         head++
         pl_scan(g_lib_texts[idx])
     }
-    # Строгий импорт: множество допущенных библиотек = импортированные +
-    # транзитивное замыкание по упоминаниям функций в тексте библиотек.
-    dyn str[] alibs
-    if (g_strict_import == 0) {
-        i = 0
-        while (i < len(g_lib_names)) {
-            if (is_in_list(alibs, g_lib_of[i]) == 0) { push(alibs, g_lib_of[i]) }
-            i++
-        }
-    } else {
-        i = 0
-        while (i < len(g_lib_names)) {
-            if (pl_lib_imported(g_lib_of[i]) == 1 && is_in_list(alibs, g_lib_of[i]) == 0) { push(alibs, g_lib_of[i]) }
-            i++
-        }
-        i32 changed = 1
-        while (changed == 1) {
-            changed = 0
-            i64 k = 0
-            while (k < len(g_lib_names)) {
-                if (is_in_list(alibs, g_lib_of[k]) == 1) {
-                    i64 m = 0
-                    while (m < len(g_lib_names)) {
-                        if (g_lib_of[m] != g_lib_of[k] && is_in_list(alibs, g_lib_of[m]) == 0) {
-                            if (pl_text_mentions(g_lib_texts[k], g_lib_names[m]) == 1) {
-                                push(alibs, g_lib_of[m])
-                                changed = 1
-                            }
-                        }
-                        m++
-                    }
-                }
-                k++
-            }
-        }
-    }
-    str out = ""
+    dyn str[] out_parts = []
     i = 0
     while (i < len(g_lib_names)) {
-        if (g_lib_need[i] == 1 && is_in_list(alibs, g_lib_of[i]) == 1) { out = out + g_lib_texts[i] + "\n" }
+        if (g_lib_need[i] == 1) { push(out_parts, g_lib_texts[i]) }
         i++
     }
-    return out
+    if (len(out_parts) == 0) { return empty }
+    return str_join(out_parts, "\n") + "\n"
 }
 
 # --- Слайсер рантаймов ---------------------------------------------------
@@ -557,7 +628,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         if (len(cur_src_dir) == 0) { cdir0 = ".vira_cache" }
         i64 fh = -3750763034362895579
         fh = hash64_more(fh, src)
-        fh = hash64_more(fh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=65|")
+        fh = hash64_more(fh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=67|")
         fh = hash64_more(fh, read_rt("net_runtime.ll"))
         fh = hash64_more(fh, "|")
         fh = hash64_more(fh, read_rt("sd_runtime.ll"))
@@ -587,7 +658,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         if (file_read(ff_file) == fh_str && len(file_read(fc_bin)) > 0) {
             # Атомарная выдача из кэша (cp во временное имя + mv): параллельная
             # сборка не должна прочитать обрезанный бинарь.
-            sys_exec("cp " + fc_bin + " " + out_path + ".tmp." + "$" + "$ && chmod +x " + out_path + ".tmp." + "$" + "$ && mv -f " + out_path + ".tmp." + "$" + "$ " + out_path)
+            sys_exec("cp \"" + fc_bin + "\" \"" + out_path + ".tmp." + "$" + "$\" && chmod +x \"" + out_path + ".tmp." + "$" + "$\" && mv -f \"" + out_path + ".tmp." + "$" + "$\" \"" + out_path + "\"")
             if (len(file_read(out_path)) > 0) {
                 i64 dt_f = now_ms() - t0
                 print("-> " + out_path + " (cached, " + str_from_i64(dt_f) + " ms)")
@@ -609,7 +680,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     # cv: бампить при изменениях header-шаблонов драйвера (epoll/net) и рантаймов
     i64 hh = -3750763034362895579
     hh = hash64_more(hh, prep_src)
-    hh = hash64_more(hh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=65|")
+    hh = hash64_more(hh, "|o=" + str_from_i64(opt_lvl) + "|t=" + target_triple + "|cv=67|")
     hh = hash64_more(hh, read_rt("net_runtime.ll"))
     hh = hash64_more(hh, "|")
     hh = hash64_more(hh, read_rt("sd_runtime.ll"))
@@ -627,7 +698,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     if (keep_ll == 0 && emit_obj == 0) {
         if (file_read(cfile) == chash && len(file_read(cbin)) > 0) {
             # Атомарная выдача из кэша — симметрично записи ниже (tmp + mv).
-            sys_exec("cp " + cbin + " " + out_path + ".tmp." + "$" + "$ && chmod +x " + out_path + ".tmp." + "$" + "$ && mv -f " + out_path + ".tmp." + "$" + "$ " + out_path)
+            sys_exec("cp \"" + cbin + "\" \"" + out_path + ".tmp." + "$" + "$\" && chmod +x \"" + out_path + ".tmp." + "$" + "$\" && mv -f \"" + out_path + ".tmp." + "$" + "$\" \"" + out_path + "\"")
             # Кэш мог быть вытеснен/повреждён параллельной сборкой — если копия
             # не появилась, падаем на обычную компиляцию вместо "cached".
             if (len(file_read(out_path)) > 0) {
@@ -673,6 +744,9 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     push(hparts, "declare i32 @printf(ptr, ...)\n")
     push(hparts, "declare i32 @scanf(ptr, ...)\n")
     push(hparts, "declare i32 @getchar()\n")
+    push(hparts, "declare i32 @ungetc(i32, ptr)\n")
+    push(hparts, "declare i64 @getline(ptr, ptr, ptr)\n")
+    push(hparts, "@stdin = external global ptr\n")
     push(hparts, "declare i32 @fflush(ptr)\n")
     push(hparts, "declare i32 @snprintf(ptr, i64, ptr, ...)\n")
     push(hparts, "declare noalias ptr @malloc(i64) nounwind\n")
@@ -682,6 +756,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     push(hparts, "declare ptr @memmove(ptr, ptr, i64) nounwind\n")
     push(hparts, "declare i64 @strlen(ptr) readonly nounwind\n")
     push(hparts, "declare i32 @strcmp(ptr, ptr)\n")
+    push(hparts, "declare ptr @strdup(ptr) nounwind\n")
     push(hparts, "declare i32 @system(ptr)\n")
     push(hparts, "declare i32 @mkdir(ptr, i32)\n")
     push(hparts, "declare i32 @remove(ptr)\n")
@@ -737,8 +812,11 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     push(hparts2, "@.fmt_s = private unnamed_addr constant [4 x i8] c\"%s \\00\"\n")
     push(hparts2, "@.fmt_raw_s = private unnamed_addr constant [3 x i8] c\"%s\\00\"\n")
     push(hparts2, "@.fmt_d0 = private unnamed_addr constant [3 x i8] c\"%d\\00\"\n")
+    push(hparts2, "@.fmt_i0 = private unnamed_addr constant [5 x i8] c\"%lld\\00\"\n")
     push(hparts2, "@.fmt_u0 = private unnamed_addr constant [5 x i8] c\"%llu\\00\"\n")
     push(hparts2, "@.fmt_f0 = private unnamed_addr constant [3 x i8] c\"%f\\00\"\n")
+    push(hparts2, "@.fmt_lf0 = private unnamed_addr constant [4 x i8] c\"%Lf\\00\"\n")
+    push(hparts2, "@.fmt_fp = private unnamed_addr constant [5 x i8] c\"%.*f\\00\"\n")
     push(hparts2, "@.fmt_arr_open = private unnamed_addr constant [2 x i8] c\"[\\00\"\n")
     push(hparts2, "@.fmt_arr_sep = private unnamed_addr constant [3 x i8] c\", \\00\"\n")
     push(hparts2, "@.fmt_arr_close = private unnamed_addr constant [3 x i8] c\"] \\00\"\n")
@@ -770,6 +848,9 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     push(hparts2, "@.str_ty_i96 = private unnamed_addr constant [4 x i8] c\"i96\\00\"\n")
     push(hparts2, "@.str_ty_str = private unnamed_addr constant [4 x i8] c\"str\\00\"\n")
     push(hparts2, "@.rt_prefix = private unnamed_addr constant [15 x i8] c\"RuntimeError: \\00\"\n")
+    push(hparts2, "@.panic_prefix = private unnamed_addr constant [8 x i8] c\"panic: \\00\"\n")
+    push(hparts2, "@.str_read_err_i = private unnamed_addr constant [30 x i8] c\"panic: invalid integer input\\0A\\00\"\n")
+    push(hparts2, "@.str_read_err_f = private unnamed_addr constant [28 x i8] c\"panic: invalid float input\\0A\\00\"\n")
     push(hparts2, "@.rt_nl = private unnamed_addr constant [2 x i8] c\"\\0A\\00\"\n")
     push(hparts2, "@.rt_name_div0 = private unnamed_addr constant [15 x i8] c\"DivisionByZero\\00\"\n")
     push(hparts2, "@.rt_name_idx = private unnamed_addr constant [17 x i8] c\"IndexOutOfBounds\\00\"\n")
@@ -792,6 +873,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     push(hparts2, "@.rt_code_parse_i = private unnamed_addr constant [8 x i8] c\"VA502: \\00\"\n")
     push(hparts2, "@.rt_name_parse_f = private unnamed_addr constant [13 x i8] c\"InvalidFloat\\00\"\n")
     push(hparts2, "@.rt_code_parse_f = private unnamed_addr constant [8 x i8] c\"VA503: \\00\"\n")
+    push(hparts2, "@.rt_name_objkey = private unnamed_addr constant [15 x i8] c\"ObjKeyNotFound\\00\"\n")
     # VA421: HTTPS/TLS недоступен (libssl не открылся через dlopen). Глобалка
     # с текстом dlerror() пишется рантаймом net_runtime.ll, печатается здесь.
     push(hparts2, "@.rt_name_ssl = private unnamed_addr constant [20 x i8] c\"HttpsTlsUnavailable\\00\"\n")
@@ -847,9 +929,11 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     rt = rt + "define internal void @__vira_rt_raise(ptr %name) {\nentry:\n  store ptr %name, ptr @__exc_str\n  %sp = load i32, ptr @__exc_sp\n  %has = icmp sgt i32 %sp, 0\n  br i1 %has, label %caught, label %unh\ncaught:\n  %nsp = sub i32 %sp, 1\n  store i32 %nsp, ptr @__exc_sp\n  %jb = getelementptr inbounds [64 x [256 x i8]], ptr @__exc_stack, i32 0, i32 %nsp, i32 0\n  call void @longjmp(ptr %jb, i32 1)\n  unreachable\nunh:\n  %isnull = icmp eq ptr %name, null\n  %nm = select i1 %isnull, ptr @.rt_name_uncaught, ptr %name\n  %c_div = icmp eq ptr %nm, @.rt_name_div0\n  %c_idx = icmp eq ptr %nm, @.rt_name_idx\n  %c_ovf = icmp eq ptr %nm, @.rt_name_ovf\n  %c_unc = icmp eq ptr %nm, @.rt_name_uncaught\n  %c_shift = icmp eq ptr %nm, @.rt_name_shift\n  %c_pop = icmp eq ptr %nm, @.rt_name_pop\n  %c_null = icmp eq ptr %nm, @.rt_name_null\n  %c_ifree = icmp eq ptr %nm, @.rt_name_ifree\n  %c_pi = icmp eq ptr %nm, @.rt_name_parse_i\n  %c_pf = icmp eq ptr %nm, @.rt_name_parse_f\n  %code1 = select i1 %c_div, ptr @.rt_code_div0, ptr @.rt_code_throw\n  %code2 = select i1 %c_idx, ptr @.rt_code_idx, ptr %code1\n  %code3 = select i1 %c_ovf, ptr @.rt_code_ovf, ptr %code2\n  %code = select i1 %c_unc, ptr @.rt_code_unc, ptr %code3\n  %code4 = select i1 %c_shift, ptr @.rt_code_shift, ptr %code\n  %code5 = select i1 %c_pop, ptr @.rt_code_pop, ptr %code4\n  %code6 = select i1 %c_null, ptr @.rt_code_null, ptr %code5\n  %code7 = select i1 %c_ifree, ptr @.rt_code_ifree, ptr %code6\n  %code8 = select i1 %c_pi, ptr @.rt_code_parse_i, ptr %code7\n  %code9 = select i1 %c_pf, ptr @.rt_code_parse_f, ptr %code8\n  %c_ssl = icmp eq ptr %nm, @.rt_name_ssl\n  %code10 = select i1 %c_ssl, ptr @.rt_code_ssl, ptr %code9\n  call i32 @fflush(ptr null)\n  call i64 @write(i32 2, ptr @.rt_prefix, i64 14)\n  call i64 @write(i32 2, ptr %code10, i64 7)\n  %ln = call i64 @strlen(ptr %nm)\n  call i64 @write(i32 2, ptr %nm, i64 %ln)\n  %serr = load ptr, ptr @__ssl_last_err\n  %serr_ok = icmp ne ptr %serr, null\n  %do_ssl = and i1 %c_ssl, %serr_ok\n  br i1 %do_ssl, label %ssl_x, label %ssl_n\nssl_x:\n  call i64 @write(i32 2, ptr @.rt_sep, i64 2)\n  %sln = call i64 @strlen(ptr %serr)\n  call i64 @write(i32 2, ptr %serr, i64 %sln)\n  br label %ssl_n\nssl_n:\n  call i64 @write(i32 2, ptr @.rt_nl, i64 1)\n  call void @exit(i32 1)\n  unreachable\n}\n"
     rt = rt + "define internal void @__print_f(double %v) {\nentry:\n  %a = call double @fabs(double %v)\n  %big = fcmp oge double %a, 1.0000000000000000e+15\n  br i1 %big, label %pg, label %chk\nchk:\n  %nz = fcmp one double %v, 0.0000000000000000e+00\n  %smalla = fcmp olt double %a, 1.0000000000000000e-04\n  %small = and i1 %nz, %smalla\n  br i1 %small, label %pg, label %pf\npg:\n  call i32 (ptr, ...) @printf(ptr @.fmt_g_sp, double %v)\n  ret void\npf:\n  call i32 (ptr, ...) @printf(ptr @.fmt_f, double %v)\n  ret void\n}\n"
     rt = rt + "define internal void @__print_f0(double %v) {\nentry:\n  %a = call double @fabs(double %v)\n  %big = fcmp oge double %a, 1.0000000000000000e+15\n  br i1 %big, label %pg, label %chk\nchk:\n  %nz = fcmp one double %v, 0.0000000000000000e+00\n  %smalla = fcmp olt double %a, 1.0000000000000000e-04\n  %small = and i1 %nz, %smalla\n  br i1 %small, label %pg, label %pf\npg:\n  call i32 (ptr, ...) @printf(ptr @.fmt_g, double %v)\n  ret void\npf:\n  call i32 (ptr, ...) @printf(ptr @.fmt_f0, double %v)\n  ret void\n}\n"
+    rt = rt + "define internal void @__print_fp(double %v, i32 %p) {\nentry:\n  %neg = icmp slt i32 %p, 0\n  br i1 %neg, label %pg, label %pf\npg:\n  call i32 (ptr, ...) @printf(ptr @.fmt_g17, double %v)\n  ret void\npf:\n  call i32 (ptr, ...) @printf(ptr @.fmt_fp, i32 %p, double %v)\n  ret void\n}\n"
     rt = rt + "define internal i32 @__vira_str_to_i(ptr %s) {\nentry:\n  %ep = alloca ptr\n  store ptr null, ptr %ep\n  %v = call i64 @strtoll(ptr %s, ptr %ep, i32 10)\n  %e = load ptr, ptr %ep\n  %no = icmp eq ptr %e, %s\n  br i1 %no, label %bad, label %chk\nchk:\n  %p = phi ptr [ %e, %entry ], [ %pn, %skip ]\n  %ec = load i8, ptr %p\n  %w1 = icmp eq i8 %ec, 32\n  %w2 = icmp eq i8 %ec, 9\n  %w3 = icmp eq i8 %ec, 13\n  %w4 = icmp eq i8 %ec, 10\n  %wa = or i1 %w1, %w2\n  %wb = or i1 %w3, %w4\n  %ws = or i1 %wa, %wb\n  %pn = getelementptr inbounds i8, ptr %p, i64 1\n  br i1 %ws, label %skip, label %tail\nskip:\n  br label %chk\ntail:\n  %ec3 = load i8, ptr %p\n  %end = icmp eq i8 %ec3, 0\n  %big = icmp sgt i64 %v, 2147483647\n  %small = icmp slt i64 %v, -2147483648\n  %oor = or i1 %big, %small\n  %noor = xor i1 %oor, 1\n  %good = and i1 %end, %noor\n  br i1 %good, label %ok, label %bad\nok:\n  %r = trunc i64 %v to i32\n  ret i32 %r\nbad:\n  call void @__vira_rt_raise(ptr @.rt_name_parse_i)\n  unreachable\n}\n"
     rt = rt + "define internal double @__vira_str_to_f(ptr %s) {\nentry:\n  %ep = alloca ptr\n  store ptr null, ptr %ep\n  %v = call double @strtod(ptr %s, ptr %ep)\n  %e = load ptr, ptr %ep\n  %no = icmp eq ptr %e, %s\n  br i1 %no, label %bad, label %chk\nchk:\n  %p = phi ptr [ %e, %entry ], [ %pn, %skip ]\n  %ec = load i8, ptr %p\n  %w1 = icmp eq i8 %ec, 32\n  %w2 = icmp eq i8 %ec, 9\n  %w3 = icmp eq i8 %ec, 13\n  %w4 = icmp eq i8 %ec, 10\n  %wa = or i1 %w1, %w2\n  %wb = or i1 %w3, %w4\n  %ws = or i1 %wa, %wb\n  %pn = getelementptr inbounds i8, ptr %p, i64 1\n  br i1 %ws, label %skip, label %tail\nskip:\n  br label %chk\ntail:\n  %ec3 = load i8, ptr %p\n  %end = icmp eq i8 %ec3, 0\n  br i1 %end, label %ok, label %bad\nok:\n  ret double %v\nbad:\n  call void @__vira_rt_raise(ptr @.rt_name_parse_f)\n  unreachable\n}\n"
     rt = rt + "define internal i64 @__vira_pow_chk(i64 %b, i64 %e) {\nentry:\n  %neg = icmp slt i64 %e, 0\n  br i1 %neg, label %done0, label %init\ndone0:\n  ret i64 0\ninit:\n  br label %head\nhead:\n  %res = phi i64 [ 1, %init ], [ %resn, %tail ]\n  %bb = phi i64 [ %b, %init ], [ %bbn, %tail ]\n  %ee = phi i64 [ %e, %init ], [ %een, %tail ]\n  %gt = icmp sgt i64 %ee, 0\n  br i1 %gt, label %body, label %done\nbody:\n  %odd = and i64 %ee, 1\n  %isodd = icmp ne i64 %odd, 0\n  br i1 %isodd, label %domul, label %skipmul\ndomul:\n  %p1 = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %res, i64 %bb)\n  %v1 = extractvalue { i64, i1 } %p1, 0\n  %o1 = extractvalue { i64, i1 } %p1, 1\n  br i1 %o1, label %bad, label %sh1\nsh1:\n  br label %sh\nskipmul:\n  br label %sh\nsh:\n  %resn0 = phi i64 [ %v1, %sh1 ], [ %res, %skipmul ]\n  %een = lshr i64 %ee, 1\n  %ne = icmp ne i64 %een, 0\n  br i1 %ne, label %dosq, label %tail\ndosq:\n  %p2 = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %bb, i64 %bb)\n  %v2 = extractvalue { i64, i1 } %p2, 0\n  %o2 = extractvalue { i64, i1 } %p2, 1\n  br i1 %o2, label %bad, label %sqok\nsqok:\n  br label %tail\ntail:\n  %bbn = phi i64 [ %v2, %sqok ], [ %bb, %sh ]\n  %resn = phi i64 [ %resn0, %sqok ], [ %resn0, %sh ]\n  br label %head\ndone:\n  ret i64 %res\nbad:\n  call void @__vira_rt_raise(ptr @.rt_name_ovf)\n  unreachable\n}\n"
+    rt = rt + "define internal i64 @__vira_lcm_chk(i64 %a, i64 %b) {\nentry:\n  %za = icmp eq i64 %a, 0\n  %zb = icmp eq i64 %b, 0\n  %z = or i1 %za, %zb\n  br i1 %z, label %ret0, label %calc\nret0:\n  ret i64 0\ncalc:\n  %aneg = icmp slt i64 %a, 0\n  %na = sub i64 0, %a\n  %aa = select i1 %aneg, i64 %na, i64 %a\n  %bneg = icmp slt i64 %b, 0\n  %nb = sub i64 0, %b\n  %bb = select i1 %bneg, i64 %nb, i64 %b\n  br label %gloop\ngloop:\n  %ga = phi i64 [ %aa, %calc ], [ %gb, %gstep ]\n  %gb = phi i64 [ %bb, %calc ], [ %gr, %gstep ]\n  %gdone = icmp eq i64 %gb, 0\n  br i1 %gdone, label %gout, label %gstep\ngstep:\n  %gr = srem i64 %ga, %gb\n  br label %gloop\ngout:\n  %q = sdiv i64 %aa, %ga\n  %p = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %q, i64 %bb)\n  %v = extractvalue { i64, i1 } %p, 0\n  %o = extractvalue { i64, i1 } %p, 1\n  %neg_res = icmp slt i64 %v, 0\n  %bad_res = or i1 %o, %neg_res\n  br i1 %bad_res, label %bad, label %ok\nok:\n  ret i64 %v\nbad:\n  call void @__vira_rt_raise(ptr @.rt_name_ovf)\n  unreachable\n}\n"
     i32 need_dyn = 0
     if (str_find(body, "@__dyn_") >= 0) { need_dyn = 1 }
     i32 need_arena = 0
@@ -938,8 +1022,20 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
     if (str_find(body, "@__pow_i64") >= 0) {
         rt = rt + "define internal i64 @__pow_i64(i64 %base, i64 %exp) alwaysinline {\nentry:\n  %neg = icmp slt i64 %exp, 0\n  br i1 %neg, label %r0, label %lp\nr0:\n  ret i64 0\nlp:\n  %res = phi i64 [ 1, %entry ], [ %nr, %st ]\n  %b = phi i64 [ %base, %entry ], [ %nb, %st ]\n  %e = phi i64 [ %exp, %entry ], [ %ne, %st ]\n  %dn = icmp eq i64 %e, 0\n  br i1 %dn, label %out, label %st\nst:\n  %odd = and i64 %e, 1\n  %iso = icmp ne i64 %odd, 0\n  %mr = mul i64 %res, %b\n  %nr = select i1 %iso, i64 %mr, i64 %res\n  %nb = mul i64 %b, %b\n  %ne = lshr i64 %e, 1\n  br label %lp\nout:\n  ret i64 %res\n}\n"
     }
+    if (str_find(body, "@__read_line") >= 0) {
+        rt = rt + "define internal ptr @__read_line() {\nentry:\n  %line = alloca ptr\n  %cap = alloca i64\n  store ptr null, ptr %line\n  store i64 0, ptr %cap\n  %si = load ptr, ptr @stdin\n  %n = call i64 @getline(ptr %line, ptr %cap, ptr %si)\n  %eof = icmp slt i64 %n, 0\n  br i1 %eof, label %ret_empty, label %strip\nret_empty:\n  %eb = load ptr, ptr %line\n  %en = icmp ne ptr %eb, null\n  br i1 %en, label %free_e, label %re\nfree_e:\n  call void @free(ptr %eb)\n  br label %re\nre:\n  ret ptr @.str_empty\nstrip:\n  %buf = load ptr, ptr %line\n  br label %slp\nslp:\n  %len = phi i64 [ %n, %strip ], [ %nlen, %sd ]\n  %pos = icmp sgt i64 %len, 0\n  br i1 %pos, label %chk, label %done\nchk:\n  %lm1 = sub i64 %len, 1\n  %cp = getelementptr inbounds i8, ptr %buf, i64 %lm1\n  %ch = load i8, ptr %cp\n  %is_nl = icmp eq i8 %ch, 10\n  %is_cr = icmp eq i8 %ch, 13\n  %is_eol = or i1 %is_nl, %is_cr\n  br i1 %is_eol, label %sd, label %done\nsd:\n  store i8 0, ptr %cp\n  %nlen = add i64 %lm1, 0\n  br label %slp\ndone:\n  ret ptr %buf\n}\n"
+    }
+    if (str_find(body, "@__read_i32_chk") >= 0) {
+        rt = rt + "define internal i32 @__read_i32_chk() {\nentry:\n  %tmp = alloca i32\n  store i32 0, ptr %tmp\n  %rc = call i32 (ptr, ...) @scanf(ptr @.sc_d, ptr %tmp)\n  %bad = icmp eq i32 %rc, 0\n  br i1 %bad, label %err, label %chk_eof\nchk_eof:\n  %is_eof = icmp slt i32 %rc, 0\n  br i1 %is_eof, label %ok, label %chk_tail\nchk_tail:\n  %nc = call i32 @getchar()\n  %e1 = icmp slt i32 %nc, 0\n  %w1 = icmp eq i32 %nc, 32\n  %w2 = icmp eq i32 %nc, 9\n  %w3 = icmp eq i32 %nc, 10\n  %w4 = icmp eq i32 %nc, 13\n  %wa = or i1 %e1, %w1\n  %wb = or i1 %w2, %w3\n  %wc = or i1 %wa, %wb\n  %wd = or i1 %wc, %w4\n  br i1 %wd, label %put_back, label %err\nput_back:\n  %si = load ptr, ptr @stdin\n  call i32 @ungetc(i32 %nc, ptr %si)\n  br label %ok\nerr:\n  call i32 @fflush(ptr null)\n  call i64 @write(i32 2, ptr @.str_read_err_i, i64 29)\n  call void @exit(i32 1)\n  unreachable\nok:\n  %lv = load i32, ptr %tmp\n  ret i32 %lv\n}\n"
+    }
+    if (str_find(body, "@__read_i64_chk") >= 0) {
+        rt = rt + "define internal i64 @__read_i64_chk() {\nentry:\n  %tmp = alloca i64\n  store i64 0, ptr %tmp\n  %rc = call i32 (ptr, ...) @scanf(ptr @.sc_lld, ptr %tmp)\n  %bad = icmp eq i32 %rc, 0\n  br i1 %bad, label %err, label %chk_eof\nchk_eof:\n  %is_eof = icmp slt i32 %rc, 0\n  br i1 %is_eof, label %ok, label %chk_tail\nchk_tail:\n  %nc = call i32 @getchar()\n  %e1 = icmp slt i32 %nc, 0\n  %w1 = icmp eq i32 %nc, 32\n  %w2 = icmp eq i32 %nc, 9\n  %w3 = icmp eq i32 %nc, 10\n  %w4 = icmp eq i32 %nc, 13\n  %wa = or i1 %e1, %w1\n  %wb = or i1 %w2, %w3\n  %wc = or i1 %wa, %wb\n  %wd = or i1 %wc, %w4\n  br i1 %wd, label %put_back, label %err\nput_back:\n  %si = load ptr, ptr @stdin\n  call i32 @ungetc(i32 %nc, ptr %si)\n  br label %ok\nerr:\n  call i32 @fflush(ptr null)\n  call i64 @write(i32 2, ptr @.str_read_err_i, i64 29)\n  call void @exit(i32 1)\n  unreachable\nok:\n  %lv = load i64, ptr %tmp\n  ret i64 %lv\n}\n"
+    }
+    if (str_find(body, "@__read_f64_chk") >= 0) {
+        rt = rt + "define internal double @__read_f64_chk() {\nentry:\n  %tmp = alloca double\n  store double 0.0, ptr %tmp\n  %rc = call i32 (ptr, ...) @scanf(ptr @.sc_lf, ptr %tmp)\n  %bad = icmp eq i32 %rc, 0\n  br i1 %bad, label %err, label %chk_eof\nchk_eof:\n  %is_eof = icmp slt i32 %rc, 0\n  br i1 %is_eof, label %ok, label %chk_tail\nchk_tail:\n  %nc = call i32 @getchar()\n  %e1 = icmp slt i32 %nc, 0\n  %w1 = icmp eq i32 %nc, 32\n  %w2 = icmp eq i32 %nc, 9\n  %w3 = icmp eq i32 %nc, 10\n  %w4 = icmp eq i32 %nc, 13\n  %wa = or i1 %e1, %w1\n  %wb = or i1 %w2, %w3\n  %wc = or i1 %wa, %wb\n  %wd = or i1 %wc, %w4\n  br i1 %wd, label %put_back, label %err\nput_back:\n  %si = load ptr, ptr @stdin\n  call i32 @ungetc(i32 %nc, ptr %si)\n  br label %ok\nerr:\n  call i32 @fflush(ptr null)\n  call i64 @write(i32 2, ptr @.str_read_err_f, i64 27)\n  call void @exit(i32 1)\n  unreachable\nok:\n  %lv = load double, ptr %tmp\n  ret double %lv\n}\n"
+    }
     if (need_dyn == 1 || str_find(body, "@__read_i128") >= 0) {
-        rt = rt + "define internal i128 @__read_i128() {\nentry:\n  %buf = alloca [128 x i8]\n  store i8 0, ptr %buf\n  call i32 (ptr, ...) @scanf(ptr @.sc_s, ptr %buf)\n  %c0 = load i8, ptr %buf\n  %isn = icmp eq i8 %c0, 45\n  %isp = icmp eq i8 %c0, 43\n  %hs = or i1 %isn, %isp\n  %st = select i1 %hs, i64 1, i64 0\n  br label %lp\nlp:\n  %i = phi i64 [ %st, %entry ], [ %ni, %sb ]\n  %acc = phi i128 [ 0, %entry ], [ %nacc, %sb ]\n  %cp = getelementptr inbounds [128 x i8], ptr %buf, i64 0, i64 %i\n  %ch = load i8, ptr %cp\n  %ge0 = icmp uge i8 %ch, 48\n  %le9 = icmp ule i8 %ch, 57\n  %dig = and i1 %ge0, %le9\n  br i1 %dig, label %sb, label %dn\nsb:\n  %d8 = sub i8 %ch, 48\n  %d128 = zext i8 %d8 to i128\n  %a10 = mul i128 %acc, 10\n  %nacc = add i128 %a10, %d128\n  %ni = add i64 %i, 1\n  br label %lp\ndn:\n  %nv = sub i128 0, %acc\n  %res = select i1 %isn, i128 %nv, i128 %acc\n  ret i128 %res\n}\n"
+        rt = rt + "define internal i128 @__read_i128() {\nentry:\n  %buf = alloca [128 x i8]\n  store i8 0, ptr %buf\n  %rc = call i32 (ptr, ...) @scanf(ptr @.sc_s, ptr %buf)\n  %is_ok = icmp eq i32 %rc, 1\n  br i1 %is_ok, label %parse, label %ret0\nret0:\n  ret i128 0\nparse:\n  %c0 = load i8, ptr %buf\n  %isn = icmp eq i8 %c0, 45\n  %isp = icmp eq i8 %c0, 43\n  %hs = or i1 %isn, %isp\n  %st = select i1 %hs, i64 1, i64 0\n  %fp = getelementptr inbounds [128 x i8], ptr %buf, i64 0, i64 %st\n  %fc = load i8, ptr %fp\n  %f0 = icmp uge i8 %fc, 48\n  %f9 = icmp ule i8 %fc, 57\n  %fdig = and i1 %f0, %f9\n  br i1 %fdig, label %lp, label %err\nlp:\n  %i = phi i64 [ %st, %parse ], [ %ni, %sb ]\n  %acc = phi i128 [ 0, %parse ], [ %nacc, %sb ]\n  %cp = getelementptr inbounds [128 x i8], ptr %buf, i64 0, i64 %i\n  %ch = load i8, ptr %cp\n  %ge0 = icmp uge i8 %ch, 48\n  %le9 = icmp ule i8 %ch, 57\n  %dig = and i1 %ge0, %le9\n  br i1 %dig, label %sb, label %dn\nsb:\n  %d8 = sub i8 %ch, 48\n  %d128 = zext i8 %d8 to i128\n  %a10 = mul i128 %acc, 10\n  %nacc = add i128 %a10, %d128\n  %ni = add i64 %i, 1\n  br label %lp\ndn:\n  %endz = icmp eq i8 %ch, 0\n  br i1 %endz, label %ok, label %err\nok:\n  %nv = sub i128 0, %acc\n  %res = select i1 %isn, i128 %nv, i128 %acc\n  ret i128 %res\nerr:\n  call i32 @fflush(ptr null)\n  call i64 @write(i32 2, ptr @.str_read_err_i, i64 29)\n  call void @exit(i32 1)\n  unreachable\n}\n"
     }
     if (str_find(body, "@__print_u128") >= 0) {
         rt = rt + "define internal void @__print_u128(i128 %v) {\nentry:\n  %buf = alloca [48 x i8]\n  %idx = alloca i32\n  store i32 47, ptr %idx\n  %p47 = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 47\n  store i8 0, ptr %p47\n  %iz = icmp eq i128 %v, 0\n  br i1 %iz, label %zr, label %lp\nzr:\n  store i32 46, ptr %idx\n  %p46 = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 46\n  store i8 48, ptr %p46\n  br label %out\nlp:\n  %cur = phi i128 [ %v, %entry ], [ %q, %ln ]\n  %dn = icmp eq i128 %cur, 0\n  br i1 %dn, label %out, label %ln\nln:\n  %q = udiv i128 %cur, 10\n  %rm = urem i128 %cur, 10\n  %r8 = trunc i128 %rm to i8\n  %ch = add i8 %r8, 48\n  %ci = load i32, ptr %idx\n  %ni = sub i32 %ci, 1\n  store i32 %ni, ptr %idx\n  %cp = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 %ni\n  store i8 %ch, ptr %cp\n  br label %lp\nout:\n  %fi = load i32, ptr %idx\n  %fp = getelementptr inbounds [48 x i8], ptr %buf, i32 0, i32 %fi\n  call i32 (ptr, ...) @printf(ptr @.fmt_s, ptr %fp)\n  ret void\n}\n"
@@ -951,26 +1047,53 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         rt = rt + "define internal ptr @__thread_trampoline(ptr %bx) {\n  %fp = getelementptr inbounds { i64, ptr }, ptr %bx, i32 0, i32 1\n  %fn = load ptr, ptr %fp\n  call void %fn()\n  ret ptr null\n}\n"
     }
     if (need_dyn == 1) {
-        rt = rt + "define internal %__Dyn @__dyn_make_int(i64 %v) alwaysinline {\n  %v128 = sext i64 %v to i128\n  %d0 = insertvalue %__Dyn undef, i8 0, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %v128, 1\n  ret %__Dyn %d1\n}\n"
-        rt = rt + "define internal %__Dyn @__dyn_make_bi(i128 %v) alwaysinline {\n  %d0 = insertvalue %__Dyn undef, i8 4, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %v, 1\n  ret %__Dyn %d1\n}\n"
+        rt = rt + "define internal %__Dyn @__dyn_pack_int(i128 %v) {\n  %ge8 = icmp sge i128 %v, -128\n  %le8 = icmp sle i128 %v, 127\n  %is8 = and i1 %ge8, %le8\n  br i1 %is8, label %t8, label %c16\nt8:\n  %d8 = insertvalue %__Dyn undef, i8 10, 0\n  %r8 = insertvalue %__Dyn %d8, i128 %v, 1\n  ret %__Dyn %r8\nc16:\n  %ge16 = icmp sge i128 %v, -32768\n  %le16 = icmp sle i128 %v, 32767\n  %is16 = and i1 %ge16, %le16\n  br i1 %is16, label %t16, label %c24\nt16:\n  %d16 = insertvalue %__Dyn undef, i8 11, 0\n  %r16 = insertvalue %__Dyn %d16, i128 %v, 1\n  ret %__Dyn %r16\nc24:\n  %ge24 = icmp sge i128 %v, -8388608\n  %le24 = icmp sle i128 %v, 8388607\n  %is24 = and i1 %ge24, %le24\n  br i1 %is24, label %t24, label %c32\nt24:\n  %d24 = insertvalue %__Dyn undef, i8 13, 0\n  %r24 = insertvalue %__Dyn %d24, i128 %v, 1\n  ret %__Dyn %r24\nc32:\n  %ge32 = icmp sge i128 %v, -2147483648\n  %le32 = icmp sle i128 %v, 2147483647\n  %is32 = and i1 %ge32, %le32\n  br i1 %is32, label %t32, label %c48\nt32:\n  %d32 = insertvalue %__Dyn undef, i8 12, 0\n  %r32 = insertvalue %__Dyn %d32, i128 %v, 1\n  ret %__Dyn %r32\nc48:\n  %ge48 = icmp sge i128 %v, -140737488355328\n  %le48 = icmp sle i128 %v, 140737488355327\n  %is48 = and i1 %ge48, %le48\n  br i1 %is48, label %t48, label %c64\nt48:\n  %d48 = insertvalue %__Dyn undef, i8 14, 0\n  %r48 = insertvalue %__Dyn %d48, i128 %v, 1\n  ret %__Dyn %r48\nc64:\n  %ge64 = icmp sge i128 %v, -9223372036854775808\n  %le64 = icmp sle i128 %v, 9223372036854775807\n  %is64 = and i1 %ge64, %le64\n  br i1 %is64, label %t64, label %c96\nt64:\n  %d64 = insertvalue %__Dyn undef, i8 0, 0\n  %r64 = insertvalue %__Dyn %d64, i128 %v, 1\n  ret %__Dyn %r64\nc96:\n  %ge96 = icmp sge i128 %v, -39614081257132168796771975168\n  %le96 = icmp sle i128 %v, 39614081257132168796771975167\n  %is96 = and i1 %ge96, %le96\n  br i1 %is96, label %t96, label %tbi\nt96:\n  %d96 = insertvalue %__Dyn undef, i8 15, 0\n  %r96 = insertvalue %__Dyn %d96, i128 %v, 1\n  ret %__Dyn %r96\ntbi:\n  %dbi = insertvalue %__Dyn undef, i8 4, 0\n  %rbi = insertvalue %__Dyn %dbi, i128 %v, 1\n  ret %__Dyn %rbi\n}\n"
+        rt = rt + "define internal %__Dyn @__dyn_make_int(i64 %v) alwaysinline {\n  %v128 = sext i64 %v to i128\n  %d = call %__Dyn @__dyn_pack_int(i128 %v128)\n  ret %__Dyn %d\n}\n"
+        rt = rt + "define internal %__Dyn @__dyn_make_bi(i128 %v) alwaysinline {\n  %d = call %__Dyn @__dyn_pack_int(i128 %v)\n  ret %__Dyn %d\n}\n"
         rt = rt + "define internal %__Dyn @__dyn_make_flt(double %v) alwaysinline {\n  %bits = bitcast double %v to i64\n  %b128 = zext i64 %bits to i128\n  %d0 = insertvalue %__Dyn undef, i8 1, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %b128, 1\n  ret %__Dyn %d1\n}\n"
         rt = rt + "define internal %__Dyn @__dyn_make_bool(i1 %v) alwaysinline {\n  %z = zext i1 %v to i128\n  %d0 = insertvalue %__Dyn undef, i8 2, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %z, 1\n  ret %__Dyn %d1\n}\n"
         rt = rt + "define internal %__Dyn @__dyn_make_str(ptr %s) alwaysinline {\n  %p = ptrtoint ptr %s to i128\n  %d0 = insertvalue %__Dyn undef, i8 5, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %p, 1\n  ret %__Dyn %d1\n}\n"
+        rt = rt + "define internal %__Dyn @__dyn_make_ptr(ptr %s) alwaysinline {\n  %p = ptrtoint ptr %s to i128\n  %d0 = insertvalue %__Dyn undef, i8 6, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %p, 1\n  ret %__Dyn %d1\n}\n"
         rt = rt + "define internal ptr @__dyn_to_str(%__Dyn %d) alwaysinline {\n  %val = extractvalue %__Dyn %d, 1\n  %p = inttoptr i128 %val to ptr\n  ret ptr %p\n}\n"
         rt = rt + "define internal ptr @__dyn_tostr_any(%__Dyn %d) {\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %iss = icmp eq i8 %tag, 5\n  br i1 %iss, label %ps, label %cf\nps:\n  %sp = inttoptr i128 %val to ptr\n  ret ptr %sp\ncf:\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %pf, label %cb\npf:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  %fs = call ptr @__str_from_f64(double %fv)\n  ret ptr %fs\ncb:\n  %isb = icmp eq i8 %tag, 2\n  br i1 %isb, label %pb, label %pi\npb:\n  %b1 = icmp ne i128 %val, 0\n  %bs = select i1 %b1, ptr @.str_true, ptr @.str_false\n  ret ptr %bs\npi:\n  %iv = trunc i128 %val to i64\n  %is = call ptr @__str_from_i64(i64 %iv)\n  ret ptr %is\n}\n"
-        rt = rt + "define internal i128 @__dyn_to_i128(%__Dyn %d) {\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %fl, label %ok\nfl:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  %iv = fptosi double %fv to i128\n  ret i128 %iv\nok:\n  ret i128 %val\n}\n"
-        rt = rt + "define internal double @__dyn_to_f64(%__Dyn %d) {\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %fl, label %cv\nfl:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  ret double %fv\ncv:\n  %r = sitofp i128 %val to double\n  ret double %r\n}\n"
-        rt = rt + "define internal %__Dyn @__dyn_bin(i32 %op, %__Dyn %a, %__Dyn %b) {\nentry:\n  %va = call i128 @__dyn_to_i128(%__Dyn %a)\n  %vb = call i128 @__dyn_to_i128(%__Dyn %b)\n  %isd = icmp eq i32 %op, 3\n  %isr = icmp eq i32 %op, 4\n  %isdr = or i1 %isd, %isr\n  br i1 %isdr, label %dchk, label %schk0\ndchk:\n  %vbz = icmp eq i128 %vb, 0\n  br i1 %vbz, label %dz, label %dov\ndz:\n  call void @__vira_rt_raise(ptr @.rt_name_div0)\n  unreachable\ndov:\n  %vbm1 = icmp eq i128 %vb, -1\n  %vamin = icmp eq i128 %va, -170141183460469231731687303715884105728\n  %vov = and i1 %vbm1, %vamin\n  br i1 %vov, label %dovf, label %is0b\ndovf:\n  call void @__vira_rt_raise(ptr @.rt_name_ovf)\n  unreachable\nschk0:\n  %issh8 = icmp eq i32 %op, 8\n  %issh9 = icmp eq i32 %op, 9\n  %issh10 = icmp eq i32 %op, 10\n  %issha = or i1 %issh8, %issh9\n  %issh = or i1 %issha, %issh10\n  br i1 %issh, label %schk, label %is0b\nschk:\n  %vbneg = icmp slt i128 %vb, 0\n  %vbbig = icmp sge i128 %vb, 128\n  %vbad = or i1 %vbneg, %vbbig\n  br i1 %vbad, label %sraises, label %is0b\nsraises:\n  call void @__vira_rt_raise(ptr @.rt_name_shift)\n  unreachable\nis0b:\n  %is0 = icmp eq i32 %op, 0\n  br i1 %is0, label %op0, label %c1\nop0:\n  %r0 = add i128 %va, %vb\n  br label %ret_b\nc1:\n  %is1 = icmp eq i32 %op, 1\n  br i1 %is1, label %op1, label %c2\nop1:\n  %r1 = sub i128 %va, %vb\n  br label %ret_b\nc2:\n  %is2 = icmp eq i32 %op, 2\n  br i1 %is2, label %op2, label %c3\nop2:\n  %r2 = mul i128 %va, %vb\n  br label %ret_b\nc3:\n  %is3 = icmp eq i32 %op, 3\n  br i1 %is3, label %op3, label %c4\nop3:\n  %r3 = sdiv i128 %va, %vb\n  br label %ret_b\nc4:\n  %is4 = icmp eq i32 %op, 4\n  br i1 %is4, label %op4, label %c5\nop4:\n  %r4 = srem i128 %va, %vb\n  br label %ret_b\nc5:\n  %is5 = icmp eq i32 %op, 5\n  br i1 %is5, label %op5, label %c6\nop5:\n  %r5 = and i128 %va, %vb\n  br label %ret_b\nc6:\n  %is6 = icmp eq i32 %op, 6\n  br i1 %is6, label %op6, label %c7\nop6:\n  %r6 = or i128 %va, %vb\n  br label %ret_b\nc7:\n  %is7 = icmp eq i32 %op, 7\n  br i1 %is7, label %op7, label %c8\nop7:\n  %r7 = xor i128 %va, %vb\n  br label %ret_b\nc8:\n  %is8 = icmp eq i32 %op, 8\n  br i1 %is8, label %op8, label %c9\nop8:\n  %r8 = shl i128 %va, %vb\n  br label %ret_b\nc9:\n  %is9 = icmp eq i32 %op, 9\n  br i1 %is9, label %op9, label %op10\nop9:\n  %r9 = ashr i128 %va, %vb\n  br label %ret_b\nop10:\n  %r10 = lshr i128 %va, %vb\n  br label %ret_b\nret_b:\n  %res = phi i128 [ %r0, %op0 ], [ %r1, %op1 ], [ %r2, %op2 ], [ %r3, %op3 ], [ %r4, %op4 ], [ %r5, %op5 ], [ %r6, %op6 ], [ %r7, %op7 ], [ %r8, %op8 ], [ %r9, %op9 ], [ %r10, %op10 ]\n  %d0 = insertvalue %__Dyn undef, i8 0, 0\n  %d1 = insertvalue %__Dyn %d0, i128 %res, 1\n  ret %__Dyn %d1\n}\n"
+        rt = rt + "define internal i128 @__dyn_to_i128(%__Dyn %d) {\nentry:\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %fl, label %cs\nfl:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  %iv = fptosi double %fv to i128\n  ret i128 %iv\ncs:\n  %iss = icmp eq i8 %tag, 5\n  br i1 %iss, label %ps, label %ok\nps:\n  %sp = inttoptr i128 %val to ptr\n  %ep = alloca ptr\n  store ptr null, ptr %ep\n  %sv = call i64 @strtoll(ptr %sp, ptr %ep, i32 10)\n  %se = load ptr, ptr %ep\n  %sno = icmp eq ptr %se, %sp\n  br i1 %sno, label %sbad, label %schk\nschk:\n  %sc = load i8, ptr %se\n  %sok = icmp eq i8 %sc, 0\n  br i1 %sok, label %sret, label %sbad\nsret:\n  %s128 = sext i64 %sv to i128\n  ret i128 %s128\nsbad:\n  call void @__vira_rt_raise(ptr @.rt_name_parse_i)\n  unreachable\nok:\n  ret i128 %val\n}\n"
+        rt = rt + "define internal double @__dyn_to_f64(%__Dyn %d) {\nentry:\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %fl, label %cs\nfl:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  ret double %fv\ncs:\n  %iss = icmp eq i8 %tag, 5\n  br i1 %iss, label %ps, label %cv\nps:\n  %sp = inttoptr i128 %val to ptr\n  %sf = call double @__vira_str_to_f(ptr %sp)\n  ret double %sf\ncv:\n  %r = sitofp i128 %val to double\n  ret double %r\n}\n"
+        rt = rt + "define internal %__Dyn @__dyn_bin(i32 %op, %__Dyn %a, %__Dyn %b) {\nentry:\n  %ta = extractvalue %__Dyn %a, 0\n  %tb = extractvalue %__Dyn %b, 0\n  %fa = icmp eq i8 %ta, 1\n  %fb = icmp eq i8 %tb, 1\n  %anyf = or i1 %fa, %fb\n  %isle4 = icmp sle i32 %op, 4\n  %doflt = and i1 %anyf, %isle4\n  br i1 %doflt, label %flt_path, label %int_path\nflt_path:\n  %dfa = call double @__dyn_to_f64(%__Dyn %a)\n  %dfb = call double @__dyn_to_f64(%__Dyn %b)\n  %f_isd = icmp eq i32 %op, 3\n  %f_isr = icmp eq i32 %op, 4\n  %f_isdr = or i1 %f_isd, %f_isr\n  br i1 %f_isdr, label %f_dchk, label %f_op0\nf_dchk:\n  %f_bz = fcmp oeq double %dfb, 0.0\n  br i1 %f_bz, label %dz, label %f_op0\nf_op0:\n  %f0 = icmp eq i32 %op, 0\n  br i1 %f0, label %fa0, label %f1\nfa0:\n  %fr0 = fadd double %dfa, %dfb\n  br label %ret_f\nf1:\n  %f1c = icmp eq i32 %op, 1\n  br i1 %f1c, label %fa1, label %f2\nfa1:\n  %fr1 = fsub double %dfa, %dfb\n  br label %ret_f\nf2:\n  %f2c = icmp eq i32 %op, 2\n  br i1 %f2c, label %fa2, label %f3\nfa2:\n  %fr2 = fmul double %dfa, %dfb\n  br label %ret_f\nf3:\n  %f3c = icmp eq i32 %op, 3\n  br i1 %f3c, label %fa3, label %fa4\nfa3:\n  %fr3 = fdiv double %dfa, %dfb\n  br label %ret_f\nfa4:\n  %fr4 = frem double %dfa, %dfb\n  br label %ret_f\nret_f:\n  %fres = phi double [ %fr0, %fa0 ], [ %fr1, %fa1 ], [ %fr2, %fa2 ], [ %fr3, %fa3 ], [ %fr4, %fa4 ]\n  %df = call %__Dyn @__dyn_make_flt(double %fres)\n  ret %__Dyn %df\nint_path:\n  %va = call i128 @__dyn_to_i128(%__Dyn %a)\n  %vb = call i128 @__dyn_to_i128(%__Dyn %b)\n  %isd = icmp eq i32 %op, 3\n  %isid = icmp eq i32 %op, 11\n  %isr = icmp eq i32 %op, 4\n  %isd2 = or i1 %isd, %isid\n  %isdr = or i1 %isd2, %isr\n  br i1 %isdr, label %dchk, label %schk0\ndchk:\n  %vbz = icmp eq i128 %vb, 0\n  br i1 %vbz, label %dz, label %dov\ndz:\n  call void @__vira_rt_raise(ptr @.rt_name_div0)\n  unreachable\ndov:\n  %vbm1 = icmp eq i128 %vb, -1\n  %vamin = icmp eq i128 %va, -170141183460469231731687303715884105728\n  %vov = and i1 %vbm1, %vamin\n  br i1 %vov, label %dovf, label %is0b\ndovf:\n  call void @__vira_rt_raise(ptr @.rt_name_ovf)\n  unreachable\nschk0:\n  %issh8 = icmp eq i32 %op, 8\n  %issh9 = icmp eq i32 %op, 9\n  %issh10 = icmp eq i32 %op, 10\n  %issha = or i1 %issh8, %issh9\n  %issh = or i1 %issha, %issh10\n  br i1 %issh, label %schk, label %is0b\nschk:\n  %vbneg = icmp slt i128 %vb, 0\n  %vbbig = icmp sge i128 %vb, 128\n  %vbad = or i1 %vbneg, %vbbig\n  br i1 %vbad, label %sraises, label %is0b\nsraises:\n  call void @__vira_rt_raise(ptr @.rt_name_shift)\n  unreachable\nis0b:\n  %is0 = icmp eq i32 %op, 0\n  br i1 %is0, label %op0, label %c1\nop0:\n  %r0 = add i128 %va, %vb\n  br label %ret_b\nc1:\n  %is1 = icmp eq i32 %op, 1\n  br i1 %is1, label %op1, label %c2\nop1:\n  %r1 = sub i128 %va, %vb\n  br label %ret_b\nc2:\n  %is2 = icmp eq i32 %op, 2\n  br i1 %is2, label %op2, label %c3\nop2:\n  %r2 = mul i128 %va, %vb\n  br label %ret_b\nc3:\n  %is3 = icmp eq i32 %op, 3\n  br i1 %is3, label %op3_flt, label %c3b\nc3b:\n  %is11 = icmp eq i32 %op, 11\n  br i1 %is11, label %op3, label %c4\nop3_flt:\n  %ida = sitofp i128 %va to double\n  %idb = sitofp i128 %vb to double\n  %idq = fdiv double %ida, %idb\n  %idd = call %__Dyn @__dyn_make_flt(double %idq)\n  ret %__Dyn %idd\nop3:\n  %r3 = sdiv i128 %va, %vb\n  br label %ret_b\nc4:\n  %is4 = icmp eq i32 %op, 4\n  br i1 %is4, label %op4, label %c5\nop4:\n  %r4 = srem i128 %va, %vb\n  br label %ret_b\nc5:\n  %is5 = icmp eq i32 %op, 5\n  br i1 %is5, label %op5, label %c6\nop5:\n  %r5 = and i128 %va, %vb\n  br label %ret_b\nc6:\n  %is6 = icmp eq i32 %op, 6\n  br i1 %is6, label %op6, label %c7\nop6:\n  %r6 = or i128 %va, %vb\n  br label %ret_b\nc7:\n  %is7 = icmp eq i32 %op, 7\n  br i1 %is7, label %op7, label %c8\nop7:\n  %r7 = xor i128 %va, %vb\n  br label %ret_b\nc8:\n  %is8 = icmp eq i32 %op, 8\n  br i1 %is8, label %op8, label %c9\nop8:\n  %r8 = shl i128 %va, %vb\n  br label %ret_b\nc9:\n  %is9 = icmp eq i32 %op, 9\n  br i1 %is9, label %op9, label %op10\nop9:\n  %r9 = ashr i128 %va, %vb\n  br label %ret_b\nop10:\n  %r10 = lshr i128 %va, %vb\n  br label %ret_b\nret_b:\n  %res = phi i128 [ %r0, %op0 ], [ %r1, %op1 ], [ %r2, %op2 ], [ %r3, %op3 ], [ %r4, %op4 ], [ %r5, %op5 ], [ %r6, %op6 ], [ %r7, %op7 ], [ %r8, %op8 ], [ %r9, %op9 ], [ %r10, %op10 ]\n  %dp = call %__Dyn @__dyn_pack_int(i128 %res)\n  ret %__Dyn %dp\n}\n"
         rt = rt + "define internal i1 @__dyn_to_i1(%__Dyn %d) {\n  %val = extractvalue %__Dyn %d, 1\n  %r = icmp ne i128 %val, 0\n  ret i1 %r\n}\n"
         rt = rt + "define internal i1 @__dyn_cmp(i32 %pred, %__Dyn %a, %__Dyn %b) {\n  %va = call i128 @__dyn_to_i128(%__Dyn %a)\n  %vb = call i128 @__dyn_to_i128(%__Dyn %b)\n  %p0 = icmp eq i32 %pred, 0\n  br i1 %p0, label %c0, label %n1\nc0:\n  %r0 = icmp eq i128 %va, %vb\n  ret i1 %r0\nn1:\n  %p1 = icmp eq i32 %pred, 1\n  br i1 %p1, label %c1, label %n2\nc1:\n  %r1 = icmp ne i128 %va, %vb\n  ret i1 %r1\nn2:\n  %p2 = icmp eq i32 %pred, 2\n  br i1 %p2, label %c2, label %n3\nc2:\n  %r2 = icmp slt i128 %va, %vb\n  ret i1 %r2\nn3:\n  %p3 = icmp eq i32 %pred, 3\n  br i1 %p3, label %c3, label %n4\nc3:\n  %r3 = icmp sgt i128 %va, %vb\n  ret i1 %r3\nn4:\n  %p4 = icmp eq i32 %pred, 4\n  br i1 %p4, label %c4, label %c5\nc4:\n  %r4 = icmp sle i128 %va, %vb\n  ret i1 %r4\nc5:\n  %r5 = icmp sge i128 %va, %vb\n  ret i1 %r5\n}\n"
-        rt = rt + "define internal %__Dyn @__dyn_read() {\n  %v = call i128 @__read_i128()\n  %ge8 = icmp sge i128 %v, -128\n  %le8 = icmp sle i128 %v, 127\n  %is8 = and i1 %ge8, %le8\n  br i1 %is8, label %t8, label %c16\nt8:\n  %d8 = insertvalue %__Dyn undef, i8 10, 0\n  %r8 = insertvalue %__Dyn %d8, i128 %v, 1\n  ret %__Dyn %r8\nc16:\n  %ge16 = icmp sge i128 %v, -32768\n  %le16 = icmp sle i128 %v, 32767\n  %is16 = and i1 %ge16, %le16\n  br i1 %is16, label %t16, label %c24\nt16:\n  %d16 = insertvalue %__Dyn undef, i8 11, 0\n  %r16 = insertvalue %__Dyn %d16, i128 %v, 1\n  ret %__Dyn %r16\nc24:\n  %ge24 = icmp sge i128 %v, -8388608\n  %le24 = icmp sle i128 %v, 8388607\n  %is24 = and i1 %ge24, %le24\n  br i1 %is24, label %t24, label %c32\nt24:\n  %d24 = insertvalue %__Dyn undef, i8 13, 0\n  %r24 = insertvalue %__Dyn %d24, i128 %v, 1\n  ret %__Dyn %r24\nc32:\n  %ge32 = icmp sge i128 %v, -2147483648\n  %le32 = icmp sle i128 %v, 2147483647\n  %is32 = and i1 %ge32, %le32\n  br i1 %is32, label %t32, label %c48\nt32:\n  %d32 = insertvalue %__Dyn undef, i8 12, 0\n  %r32 = insertvalue %__Dyn %d32, i128 %v, 1\n  ret %__Dyn %r32\nc48:\n  %ge48 = icmp sge i128 %v, -140737488355328\n  %le48 = icmp sle i128 %v, 140737488355327\n  %is48 = and i1 %ge48, %le48\n  br i1 %is48, label %t48, label %c64\nt48:\n  %d48 = insertvalue %__Dyn undef, i8 14, 0\n  %r48 = insertvalue %__Dyn %d48, i128 %v, 1\n  ret %__Dyn %r48\nc64:\n  %ge64 = icmp sge i128 %v, -9223372036854775808\n  %le64 = icmp sle i128 %v, 9223372036854775807\n  %is64 = and i1 %ge64, %le64\n  br i1 %is64, label %t64, label %c96\nt64:\n  %d64 = insertvalue %__Dyn undef, i8 0, 0\n  %r64 = insertvalue %__Dyn %d64, i128 %v, 1\n  ret %__Dyn %r64\nc96:\n  %ge96 = icmp sge i128 %v, -39614081257132168796771975168\n  %le96 = icmp sle i128 %v, 39614081257132168796771975167\n  %is96 = and i1 %ge96, %le96\n  br i1 %is96, label %t96, label %tbi\nt96:\n  %d96 = insertvalue %__Dyn undef, i8 15, 0\n  %r96 = insertvalue %__Dyn %d96, i128 %v, 1\n  ret %__Dyn %r96\ntbi:\n  %dbi = insertvalue %__Dyn undef, i8 4, 0\n  %rbi = insertvalue %__Dyn %dbi, i128 %v, 1\n  ret %__Dyn %rbi\n}\n"
+        rt = rt + "define internal %__Dyn @__dyn_read() {\nentry:\n  %buf = alloca [128 x i8]\n  %p0 = getelementptr inbounds [128 x i8], ptr %buf, i32 0, i32 0\n  store i8 0, ptr %p0\n  %nr = call i32 (ptr, ...) @scanf(ptr @.sc_s, ptr %buf)\n  %eof = icmp ne i32 %nr, 1\n  br i1 %eof, label %ret0, label %try_i\nret0:\n  %z = call %__Dyn @__dyn_pack_int(i128 0)\n  ret %__Dyn %z\ntry_i:\n  %ep = alloca ptr\n  store ptr null, ptr %ep\n  %iv = call i64 @strtoll(ptr %buf, ptr %ep, i32 10)\n  %ie = load ptr, ptr %ep\n  %ino = icmp eq ptr %ie, %buf\n  br i1 %ino, label %try_f, label %chk_i\nchk_i:\n  %ic = load i8, ptr %ie\n  %iok = icmp eq i8 %ic, 0\n  br i1 %iok, label %ret_i, label %try_f\nret_i:\n  %i128v = sext i64 %iv to i128\n  %di = call %__Dyn @__dyn_pack_int(i128 %i128v)\n  ret %__Dyn %di\ntry_f:\n  store ptr null, ptr %ep\n  %fv = call double @strtod(ptr %buf, ptr %ep)\n  %fe = load ptr, ptr %ep\n  %fno = icmp eq ptr %fe, %buf\n  br i1 %fno, label %try_b, label %chk_f\nchk_f:\n  %fc = load i8, ptr %fe\n  %fok = icmp eq i8 %fc, 0\n  br i1 %fok, label %ret_f, label %try_b\nret_f:\n  %df = call %__Dyn @__dyn_make_flt(double %fv)\n  ret %__Dyn %df\ntry_b:\n  %ct = call i32 @strcmp(ptr %buf, ptr @.str_true)\n  %ist = icmp eq i32 %ct, 0\n  br i1 %ist, label %ret_t, label %try_bf\nret_t:\n  %dt = call %__Dyn @__dyn_make_bool(i1 true)\n  ret %__Dyn %dt\ntry_bf:\n  %cf = call i32 @strcmp(ptr %buf, ptr @.str_false)\n  %isf = icmp eq i32 %cf, 0\n  br i1 %isf, label %ret_bf, label %ret_s\nret_bf:\n  %dbf = call %__Dyn @__dyn_make_bool(i1 false)\n  ret %__Dyn %dbf\nret_s:\n  %dup = call ptr @strdup(ptr %buf)\n  %ds = call %__Dyn @__dyn_make_str(ptr %dup)\n  ret %__Dyn %ds\n}\n"
         rt = rt + "define internal ptr @__dyn_typeof(%__Dyn %d) {\n  %tag = extractvalue %__Dyn %d, 0\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %tf, label %cb\ntf:\n  ret ptr @.str_ty_flt\ncb:\n  %isb = icmp eq i8 %tag, 2\n  br i1 %isb, label %tb, label %cs\ntb:\n  ret ptr @.str_ty_bool\ncs:\n  %iss = icmp eq i8 %tag, 5\n  br i1 %iss, label %ts, label %cbi\nts:\n  ret ptr @.str_ty_str\ncbi:\n  %isbi = icmp eq i8 %tag, 4\n  br i1 %isbi, label %tbi, label %c8\ntbi:\n  ret ptr @.str_ty_bi\nc8:\n  %is8 = icmp eq i8 %tag, 10\n  br i1 %is8, label %t8, label %c16\nt8:\n  ret ptr @.str_ty_i8\nc16:\n  %is16 = icmp eq i8 %tag, 11\n  br i1 %is16, label %t16, label %c24\nt16:\n  ret ptr @.str_ty_i16\nc24:\n  %is24 = icmp eq i8 %tag, 13\n  br i1 %is24, label %t24, label %c32\nt24:\n  ret ptr @.str_ty_i24\nc32:\n  %is32 = icmp eq i8 %tag, 12\n  br i1 %is32, label %t32, label %c48\nt32:\n  ret ptr @.str_ty_i32\nc48:\n  %is48 = icmp eq i8 %tag, 14\n  br i1 %is48, label %t48, label %c96\nt48:\n  ret ptr @.str_ty_i48\nc96:\n  %is96 = icmp eq i8 %tag, 15\n  br i1 %is96, label %t96, label %ti\nt96:\n  ret ptr @.str_ty_i96\nti:\n  ret ptr @.str_ty_i64\n}\n"
-        rt = rt + "define internal void @__dyn_print(%__Dyn %d) {\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %pf, label %cb\npf:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  call void @__print_f(double %fv)\n  ret void\ncb:\n  %isb = icmp eq i8 %tag, 2\n  br i1 %isb, label %pb, label %cs\npb:\n  %iv32 = trunc i128 %val to i32\n  call i32 (ptr, ...) @printf(ptr @.str_dyn_b, i32 %iv32)\n  ret void\ncs:\n  %iss = icmp eq i8 %tag, 5\n  br i1 %iss, label %ps, label %cbi\nps:\n  %sp = inttoptr i128 %val to ptr\n  call i32 (ptr, ...) @printf(ptr @.fmt_s, ptr %sp)\n  ret void\ncbi:\n  %isbi = icmp eq i8 %tag, 4\n  br i1 %isbi, label %pbi, label %pi\npbi:\n  call void @__print_i128(i128 %val)\n  ret void\npi:\n  %i64v = trunc i128 %val to i64\n  call i32 (ptr, ...) @printf(ptr @.fmt_i, i64 %i64v)\n  ret void\n}\n\n"
+        rt = rt + "define internal void @__dyn_print(%__Dyn %d) {\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %pf, label %cb\npf:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  call void @__print_f(double %fv)\n  ret void\ncb:\n  %isb = icmp eq i8 %tag, 2\n  br i1 %isb, label %pb, label %cs\npb:\n  %iv32 = trunc i128 %val to i32\n  call i32 (ptr, ...) @printf(ptr @.str_dyn_b, i32 %iv32)\n  ret void\ncs:\n  %iss = icmp eq i8 %tag, 5\n  br i1 %iss, label %ps, label %cbi\nps:\n  %sp = inttoptr i128 %val to ptr\n  call i32 (ptr, ...) @printf(ptr @.fmt_s, ptr %sp)\n  ret void\ncbi:\n  %isbi = icmp eq i8 %tag, 4\n  br i1 %isbi, label %pbi, label %pi\npbi:\n  call void @__print_i128(i128 %val)\n  ret void\npi:\n  %i64v = trunc i128 %val to i64\n  call i32 (ptr, ...) @printf(ptr @.fmt_i, i64 %i64v)\n  ret void\n}\n"
+        rt = rt + "define internal void @__dyn_print_fmt(%__Dyn %d, i32 %hasp, i32 %p) {\n  %tag = extractvalue %__Dyn %d, 0\n  %val = extractvalue %__Dyn %d, 1\n  %isf = icmp eq i8 %tag, 1\n  br i1 %isf, label %pf, label %cb\npf:\n  %v64 = trunc i128 %val to i64\n  %fv = bitcast i64 %v64 to double\n  %hp = icmp ne i32 %hasp, 0\n  br i1 %hp, label %pfp, label %pf0\npfp:\n  call void @__print_fp(double %fv, i32 %p)\n  ret void\npf0:\n  call void @__print_f0(double %fv)\n  ret void\ncb:\n  %isb = icmp eq i8 %tag, 2\n  br i1 %isb, label %pb, label %cs\npb:\n  %iv32 = trunc i128 %val to i32\n  call i32 (ptr, ...) @printf(ptr @.fmt_d0, i32 %iv32)\n  ret void\ncs:\n  %iss = icmp eq i8 %tag, 5\n  br i1 %iss, label %ps, label %cbi\nps:\n  %sp = inttoptr i128 %val to ptr\n  call i32 (ptr, ...) @printf(ptr @.fmt_raw_s, ptr %sp)\n  ret void\ncbi:\n  %isbi = icmp eq i8 %tag, 4\n  br i1 %isbi, label %pbi, label %pi\npbi:\n  call void @__print_i128(i128 %val)\n  ret void\npi:\n  %i64v = trunc i128 %val to i64\n  call i32 (ptr, ...) @printf(ptr @.fmt_i0, i64 %i64v)\n  ret void\n}\n\n"
+    }
+    if (str_find(body, "@__obj_") >= 0) {
+        rt = rt + "%__ObjEntry = type { ptr, %__Dyn }\n"
+        rt = rt + "%__Obj = type { ptr, i64, i64 }\n"
+        rt = rt + "define internal ptr @__obj_new() {\nentry:\n  %osz_p = getelementptr inbounds %__Obj, ptr null, i32 1\n  %osz = ptrtoint ptr %osz_p to i64\n  %o = call ptr @malloc(i64 %osz)\n  %esz_p = getelementptr inbounds %__ObjEntry, ptr null, i32 1\n  %esz = ptrtoint ptr %esz_p to i64\n  %eb = mul i64 %esz, 8\n  %arr = call ptr @malloc(i64 %eb)\n  %p0 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 0\n  store ptr %arr, ptr %p0\n  %p1 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 1\n  store i64 0, ptr %p1\n  %p2 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 2\n  store i64 8, ptr %p2\n  ret ptr %o\n}\n"
+        rt = rt + "define internal void @__obj_set(ptr %o, ptr %key, %__Dyn %val) {\nentry:\n  %isn = icmp eq ptr %o, null\n  br i1 %isn, label %bad, label %ok\nbad:\n  call void @__vira_rt_raise(ptr @.rt_name_null)\n  unreachable\nok:\n  %tag = extractvalue %__Dyn %val, 0\n  %iss = icmp eq i8 %tag, 5\n  br i1 %iss, label %cp_s, label %no_s\ncp_s:\n  %raw_i = extractvalue %__Dyn %val, 1\n  %raw_p = inttoptr i128 %raw_i to ptr\n  %dup_s = call ptr @strdup(ptr %raw_p)\n  %dup_d = call %__Dyn @__dyn_make_str(ptr %dup_s)\n  br label %no_s\nno_s:\n  %oval = phi %__Dyn [ %val, %ok ], [ %dup_d, %cp_s ]\n  %p0 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 0\n  %arr = load ptr, ptr %p0\n  %p1 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 1\n  %n = load i64, ptr %p1\n  br label %lp\nlp:\n  %i = phi i64 [ 0, %no_s ], [ %ni, %nx ]\n  %dn = icmp sge i64 %i, %n\n  br i1 %dn, label %ins, label %chk\nchk:\n  %ep = getelementptr inbounds %__ObjEntry, ptr %arr, i64 %i\n  %kp = getelementptr inbounds %__ObjEntry, ptr %ep, i32 0, i32 0\n  %ek = load ptr, ptr %kp\n  %cm = call i32 @strcmp(ptr %ek, ptr %key)\n  %eq = icmp eq i32 %cm, 0\n  br i1 %eq, label %upd, label %nx\nupd:\n  %vp = getelementptr inbounds %__ObjEntry, ptr %ep, i32 0, i32 1\n  %old = load %__Dyn, ptr %vp\n  %otag = extractvalue %__Dyn %old, 0\n  %ois = icmp eq i8 %otag, 5\n  br i1 %ois, label %fr_old, label %st_upd\nfr_old:\n  %oi = extractvalue %__Dyn %old, 1\n  %op = inttoptr i128 %oi to ptr\n  call void @free(ptr %op)\n  br label %st_upd\nst_upd:\n  store %__Dyn %oval, ptr %vp\n  ret void\nnx:\n  %ni = add i64 %i, 1\n  br label %lp\nins:\n  %p2 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 2\n  %cap = load i64, ptr %p2\n  %full = icmp sge i64 %n, %cap\n  br i1 %full, label %grow, label %do_ins\ngrow:\n  %ncap = mul i64 %cap, 2\n  %esz_p = getelementptr inbounds %__ObjEntry, ptr null, i32 1\n  %esz = ptrtoint ptr %esz_p to i64\n  %nb = mul i64 %ncap, %esz\n  %narr = call ptr @realloc(ptr %arr, i64 %nb)\n  store ptr %narr, ptr %p0\n  store i64 %ncap, ptr %p2\n  br label %do_ins\ndo_ins:\n  %farr = phi ptr [ %arr, %ins ], [ %narr, %grow ]\n  %nep = getelementptr inbounds %__ObjEntry, ptr %farr, i64 %n\n  %nkp = getelementptr inbounds %__ObjEntry, ptr %nep, i32 0, i32 0\n  %dk = call ptr @strdup(ptr %key)\n  store ptr %dk, ptr %nkp\n  %nvp = getelementptr inbounds %__ObjEntry, ptr %nep, i32 0, i32 1\n  store %__Dyn %oval, ptr %nvp\n  %nn = add i64 %n, 1\n  store i64 %nn, ptr %p1\n  ret void\n}\n"
+        rt = rt + "define internal %__Dyn @__obj_get_key(ptr %o, ptr %key) {\nentry:\n  %isn = icmp eq ptr %o, null\n  br i1 %isn, label %bad, label %ok\nbad:\n  call void @__vira_rt_raise(ptr @.rt_name_null)\n  unreachable\nok:\n  %p0 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 0\n  %arr = load ptr, ptr %p0\n  %p1 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 1\n  %n = load i64, ptr %p1\n  br label %lp\nlp:\n  %i = phi i64 [ 0, %ok ], [ %ni, %nx ]\n  %dn = icmp sge i64 %i, %n\n  br i1 %dn, label %miss, label %chk\nchk:\n  %ep = getelementptr inbounds %__ObjEntry, ptr %arr, i64 %i\n  %kp = getelementptr inbounds %__ObjEntry, ptr %ep, i32 0, i32 0\n  %ek = load ptr, ptr %kp\n  %cm = call i32 @strcmp(ptr %ek, ptr %key)\n  %eq = icmp eq i32 %cm, 0\n  br i1 %eq, label %hit, label %nx\nhit:\n  %vp = getelementptr inbounds %__ObjEntry, ptr %ep, i32 0, i32 1\n  %v = load %__Dyn, ptr %vp\n  ret %__Dyn %v\nnx:\n  %ni = add i64 %i, 1\n  br label %lp\nmiss:\n  call void @__vira_rt_raise(ptr @.rt_name_objkey)\n  unreachable\n}\n"
+        rt = rt + "define internal %__Dyn @__obj_get_idx(ptr %o, i64 %idx) {\nentry:\n  %isn = icmp eq ptr %o, null\n  br i1 %isn, label %bad_n, label %ok\nbad_n:\n  call void @__vira_rt_raise(ptr @.rt_name_null)\n  unreachable\nok:\n  %p1 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 1\n  %n = load i64, ptr %p1\n  %lt = icmp slt i64 %idx, 0\n  %ge = icmp sge i64 %idx, %n\n  %oob = or i1 %lt, %ge\n  br i1 %oob, label %bad_i, label %hit\nbad_i:\n  call void @__vira_rt_raise(ptr @.rt_name_idx)\n  unreachable\nhit:\n  %p0 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 0\n  %arr = load ptr, ptr %p0\n  %ep = getelementptr inbounds %__ObjEntry, ptr %arr, i64 %idx\n  %vp = getelementptr inbounds %__ObjEntry, ptr %ep, i32 0, i32 1\n  %v = load %__Dyn, ptr %vp\n  ret %__Dyn %v\n}\n"
+        rt = rt + "define internal %__Dyn @__obj_get_or(ptr %o, ptr %key, %__Dyn %def) {\nentry:\n  %isn = icmp eq ptr %o, null\n  br i1 %isn, label %miss, label %ok\nok:\n  %p0 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 0\n  %arr = load ptr, ptr %p0\n  %p1 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 1\n  %n = load i64, ptr %p1\n  br label %lp\nlp:\n  %i = phi i64 [ 0, %ok ], [ %ni, %nx ]\n  %dn = icmp sge i64 %i, %n\n  br i1 %dn, label %miss, label %chk\nchk:\n  %ep = getelementptr inbounds %__ObjEntry, ptr %arr, i64 %i\n  %kp = getelementptr inbounds %__ObjEntry, ptr %ep, i32 0, i32 0\n  %ek = load ptr, ptr %kp\n  %cm = call i32 @strcmp(ptr %ek, ptr %key)\n  %eq = icmp eq i32 %cm, 0\n  br i1 %eq, label %hit, label %nx\nhit:\n  %vp = getelementptr inbounds %__ObjEntry, ptr %ep, i32 0, i32 1\n  %v = load %__Dyn, ptr %vp\n  ret %__Dyn %v\nnx:\n  %ni = add i64 %i, 1\n  br label %lp\nmiss:\n  ret %__Dyn %def\n}\n"
+        rt = rt + "define internal i1 @__obj_has(ptr %o, ptr %key) {\nentry:\n  %isn = icmp eq ptr %o, null\n  br i1 %isn, label %no, label %ok\nok:\n  %p0 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 0\n  %arr = load ptr, ptr %p0\n  %p1 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 1\n  %n = load i64, ptr %p1\n  br label %lp\nlp:\n  %i = phi i64 [ 0, %ok ], [ %ni, %nx ]\n  %dn = icmp sge i64 %i, %n\n  br i1 %dn, label %no, label %chk\nchk:\n  %ep = getelementptr inbounds %__ObjEntry, ptr %arr, i64 %i\n  %kp = getelementptr inbounds %__ObjEntry, ptr %ep, i32 0, i32 0\n  %ek = load ptr, ptr %kp\n  %cm = call i32 @strcmp(ptr %ek, ptr %key)\n  %eq = icmp eq i32 %cm, 0\n  br i1 %eq, label %yes, label %nx\nyes:\n  ret i1 true\nnx:\n  %ni = add i64 %i, 1\n  br label %lp\nno:\n  ret i1 false\n}\n"
+        rt = rt + "define internal ptr @__obj_key_at(ptr %o, i64 %idx) {\nentry:\n  %isn = icmp eq ptr %o, null\n  br i1 %isn, label %bad_n, label %ok\nbad_n:\n  call void @__vira_rt_raise(ptr @.rt_name_null)\n  unreachable\nok:\n  %p1 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 1\n  %n = load i64, ptr %p1\n  %lt = icmp slt i64 %idx, 0\n  %ge = icmp sge i64 %idx, %n\n  %oob = or i1 %lt, %ge\n  br i1 %oob, label %bad_i, label %hit\nbad_i:\n  call void @__vira_rt_raise(ptr @.rt_name_idx)\n  unreachable\nhit:\n  %p0 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 0\n  %arr = load ptr, ptr %p0\n  %ep = getelementptr inbounds %__ObjEntry, ptr %arr, i64 %idx\n  %kp = getelementptr inbounds %__ObjEntry, ptr %ep, i32 0, i32 0\n  %k = load ptr, ptr %kp\n  ret ptr %k\n}\n"
+        rt = rt + "define internal i64 @__obj_len(ptr %o) alwaysinline {\nentry:\n  %isn = icmp eq ptr %o, null\n  br i1 %isn, label %zr, label %ok\nzr:\n  ret i64 0\nok:\n  %p1 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 1\n  %n = load i64, ptr %p1\n  ret i64 %n\n}\n"
+        rt = rt + "define internal void @__obj_free(ptr %o) {\nentry:\n  %isn = icmp eq ptr %o, null\n  br i1 %isn, label %dn, label %ok\nok:\n  %p0 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 0\n  %arr = load ptr, ptr %p0\n  %p1 = getelementptr inbounds %__Obj, ptr %o, i32 0, i32 1\n  %n = load i64, ptr %p1\n  br label %lp\nlp:\n  %i = phi i64 [ 0, %ok ], [ %ni, %nx ]\n  %end = icmp sge i64 %i, %n\n  br i1 %end, label %fr_arr, label %fr_e\nfr_e:\n  %ep = getelementptr inbounds %__ObjEntry, ptr %arr, i64 %i\n  %kp = getelementptr inbounds %__ObjEntry, ptr %ep, i32 0, i32 0\n  %ek = load ptr, ptr %kp\n  call void @free(ptr %ek)\n  %vp = getelementptr inbounds %__ObjEntry, ptr %ep, i32 0, i32 1\n  %dv = load %__Dyn, ptr %vp\n  %tg = extractvalue %__Dyn %dv, 0\n  %iss = icmp eq i8 %tg, 5\n  br i1 %iss, label %fr_s, label %nx\nfr_s:\n  %si = extractvalue %__Dyn %dv, 1\n  %sp = inttoptr i128 %si to ptr\n  call void @free(ptr %sp)\n  br label %nx\nnx:\n  %ni = add i64 %i, 1\n  br label %lp\nfr_arr:\n  call void @free(ptr %arr)\n  call void @free(ptr %o)\n  br label %dn\ndn:\n  ret void\n}\n"
+        rt = rt + "define ptr @vira_obj_new() {\n  %o = call ptr @__obj_new()\n  ret ptr %o\n}\n"
+        rt = rt + "define void @vira_obj_set_i64(ptr %o, ptr %k, i64 %v) {\n  %d = call %__Dyn @__dyn_make_int(i64 %v)\n  call void @__obj_set(ptr %o, ptr %k, %__Dyn %d)\n  ret void\n}\n"
+        rt = rt + "define void @vira_obj_set_f64(ptr %o, ptr %k, double %v) {\n  %d = call %__Dyn @__dyn_make_flt(double %v)\n  call void @__obj_set(ptr %o, ptr %k, %__Dyn %d)\n  ret void\n}\n"
+        rt = rt + "define void @vira_obj_set_str(ptr %o, ptr %k, ptr %v) {\n  %d = call %__Dyn @__dyn_make_str(ptr %v)\n  call void @__obj_set(ptr %o, ptr %k, %__Dyn %d)\n  ret void\n}\n"
+        rt = rt + "define i64 @vira_obj_get_i64(ptr %o, ptr %k) {\n  %d = call %__Dyn @__obj_get_key(ptr %o, ptr %k)\n  %v128 = call i128 @__dyn_to_i128(%__Dyn %d)\n  %v64 = trunc i128 %v128 to i64\n  ret i64 %v64\n}\n"
+        rt = rt + "define double @vira_obj_get_f64(ptr %o, ptr %k) {\n  %d = call %__Dyn @__obj_get_key(ptr %o, ptr %k)\n  %v = call double @__dyn_to_f64(%__Dyn %d)\n  ret double %v\n}\n"
+        rt = rt + "define ptr @vira_obj_get_str(ptr %o, ptr %k) {\n  %d = call %__Dyn @__obj_get_key(ptr %o, ptr %k)\n  %v = call ptr @__dyn_to_str(%__Dyn %d)\n  ret ptr %v\n}\n"
+        rt = rt + "define i64 @vira_obj_len(ptr %o) {\n  %n = call i64 @__obj_len(ptr %o)\n  ret i64 %n\n}\n"
+        rt = rt + "define void @vira_obj_free(ptr %o) {\n  call void @__obj_free(ptr %o)\n  ret void\n}\n"
     }
     if (str_find(body, "@__bi_") >= 0) {
         # bi_runtime.ll целиком не включается — ниже rts_slice_all.
         rt = rt + "define internal ptr @__bi_from_str(ptr %s) {\nentry:\n  %c0 = load i8, ptr %s\n  %isn = icmp eq i8 %c0, 45\n  %isp = icmp eq i8 %c0, 43\n  %hs = or i1 %isn, %isp\n  %st = select i1 %hs, i64 1, i64 0\n  %z0 = call ptr @__bi_from_u64(i64 0)\n  %ten = call ptr @__bi_from_u64(i64 10)\n  br label %lp\nlp:\n  %i = phi i64 [ %st, %entry ], [ %ni, %sb ]\n  %acc = phi ptr [ %z0, %entry ], [ %nacc, %sb ]\n  %cp = getelementptr inbounds i8, ptr %s, i64 %i\n  %ch = load i8, ptr %cp\n  %ge0 = icmp uge i8 %ch, 48\n  %le9 = icmp ule i8 %ch, 57\n  %dig = and i1 %ge0, %le9\n  br i1 %dig, label %sb, label %dn\nsb:\n  %d8 = sub i8 %ch, 48\n  %d64 = zext i8 %d8 to i64\n  %db = call ptr @__bi_from_u64(i64 %d64)\n  %a10 = call ptr @__bi_mul(ptr %acc, ptr %ten)\n  %nacc = call ptr @__bi_add(ptr %a10, ptr %db)\n  %ni = add i64 %i, 1\n  br label %lp\ndn:\n  br i1 %isn, label %neg, label %pos\nneg:\n  %z1 = call ptr @__bi_from_u64(i64 0)\n  %res = call ptr @__bi_sub(ptr %z1, ptr %acc)\n  ret ptr %res\npos:\n  ret ptr %acc\n}\n"
         rt = rt + "define internal ptr @__bi_read() {\nentry:\n  %buf = alloca [4096 x i8]\n  store i8 0, ptr %buf\n  call i32 (ptr, ...) @scanf(ptr @.sc_bi, ptr %buf)\n  %r = call ptr @__bi_from_str(ptr %buf)\n  ret ptr %r\n}\n"
+        rt = rt + "define internal i64 @__bi_memsize(ptr %p) {\nentry:\n  %isnull = icmp eq ptr %p, null\n  br i1 %isnull, label %z, label %ok\nz:\n  ret i64 0\nok:\n  %lp = getelementptr inbounds i8, ptr %p, i64 8\n  %n = load i64, ptr %lp\n  %lb = mul i64 %n, 4\n  %tot = add i64 %lb, 24\n  ret i64 %tot\n}\n"
+        rt = rt + "define internal ptr @__bi_factorial(i64 %n) {\nentry:\n  %one = call ptr @__bi_from_u64(i64 1)\n  %small = icmp slt i64 %n, 2\n  br i1 %small, label %ret1, label %loop\nret1:\n  ret ptr %one\nloop:\n  %i = phi i64 [ 2, %entry ], [ %in, %loop ]\n  %acc = phi ptr [ %one, %entry ], [ %accn, %loop ]\n  %ib = call ptr @__bi_from_u64(i64 %i)\n  %accn = call ptr @__bi_mul(ptr %acc, ptr %ib)\n  %in = add i64 %i, 1\n  %cont = icmp sle i64 %in, %n\n  br i1 %cont, label %loop, label %done\ndone:\n  ret ptr %accn\n}\n"
     }
     # dec_runtime.ll целиком не включается — ниже rts_slice_all.
     # Рантаймы (sd/bi/dec/arena/net) — только достижимые define-блоки из
@@ -1169,7 +1292,7 @@ i32 compile_file(str path, i32 opt_lvl, i32 keep_ll, str target_triple, i32 emit
         # (через временное имя + атомарный mv), и только потом — hash. Иначе
         # другой процесс увидит новый hash при отсутствующем .bin и упадёт
         # с "cannot open ...bin.o".
-        sys_exec("cp " + out_path + " " + cbin + ".tmp.$$ && chmod +x " + cbin + ".tmp.$$ && mv -f " + cbin + ".tmp.$$ " + cbin)
+        sys_exec("cp \"" + out_path + "\" \"" + cbin + ".tmp." + "$" + "$\" && chmod +x \"" + cbin + ".tmp." + "$" + "$\" && mv -f \"" + cbin + ".tmp." + "$" + "$\" \"" + cbin + "\"")
         if (len(fh_str) > 0) { file_write(cdir + "/" + base + ".fhash", fh_str) }
         file_write(cfile, chash)
     }
@@ -1219,7 +1342,7 @@ i32 t2_run_one(str self_bin, str tmpdir, str file) {
         return 1
     }
     i32 rrc = sys_exec("timeout 60 \"" + binp + "\" > \"" + outp + "\" 2> \"" + errp + "\"")
-    i32 ecode = rrc / 256
+    i32 ecode = rrc // 256
     if (ecode == 124) {
         print("FAIL", base, "timeout")
         return 1
@@ -1533,15 +1656,15 @@ i64 lsp_pl_find(str name) {
 }
 
 dyn str[] lsp_keywords() {
-    return str_split("also, any, async, await, break, case, catch, class, clear, const, cont, cswitch, defer, dict, do, dyn, elif, else, explicit, false, fix, for, global, heap, if, implicit, in, import, interface, implements, let, list, lock, mall, match, module, new, object, operator, out, params, print, private, protected, ptr, pub, public, raw, read, readonly, reall, ref, return, scope, stack, static, str, string, struct, switch, this, threadlocal, throw, true, try, var, var_dyn_type, var_type, void, volatile, wait, weak, when, while, yield", ", ")
+    return str_split("also, async, await, break, case, catch, class, clear, const, cont, cswitch, defer, dict, do, dyn, elif, else, explicit, false, fix, for, global, heap, if, implicit, in, import, interface, implements, let, list, lock, mall, match, module, new, object, operator, out, params, print, private, protected, ptr, pub, public, raw, read, readonly, reall, ref, return, scope, stack, static, str, string, struct, switch, this, threadlocal, throw, true, try, var, var_dyn_type, var_type, void, volatile, wait, weak, when, while, yield", ", ")
 }
 
 dyn str[] lsp_types() {
-    return str_split("void, i1, bool, i8, i16, i24, i32, i48, i64, i96, i128, u8, u16, u24, u32, u48, u64, u96, u128, usize, isize, bi, float, double, decimal, bdecimal, char, str, string, ptr, dyn, list, dict, object, any, Thread, var_type, var_dyn_type, var_int, var_dyn_int", ", ")
+    return str_split("void, i1, bool, i8, i16, i24, i32, i48, i64, i96, i128, u, u8, u16, u24, u32, u48, u64, u96, u128, usize, isize, iint, bi, f32, f64, flt, d32, d64, d128, dec, float, double, decimal, bdecimal, char, chr, str, string, ptr, dyn, list, dict, object, obj, Thread, var_type, var_dyn_type, var_int, var_dyn_int, var_float, var_dyn_float", ", ")
 }
 
 dyn str[] lsp_builtins() {
-    return str_split("print, read, typeof, mall, reall, clear, len, push, pop, resize, min, max, abs, swap, sqrt, floor, ceil, round, fabs, sin, cos, tan, log, exp, pow, str_to_i, str_to_f, str_sub, str_at, str_split, str_join, str_trim, str_find, str_replace, str_to_upper, str_to_lower, strbuf_new, strbuf_append, strbuf_str, rand, srand, time, exit, sort, sizeof, nameof, get_fields, map_new, map_set, map_get, map_has, dict_new, dict_set, dict_get, dict_has, list_new, pq_new, pq_push, pq_pop, pq_top, pq_len, isqrt, factorial, sign, popcount, clz, ctz, byteswap, gcd, lcm, ipow, pmod, rotl, rotr, clamp, asin, acos, atan, trunc, fract, log10, log2, exp2, sinh, cosh, tanh, deg2rad, rad2deg, hypot, atan2, minf, maxf, signf, clampf, lerp, absf, powf, min3, max3, str_repeat, str_reverse, str_count, str_starts_with, str_ends_with, str_pad_left, str_pad_right, str_capitalize, str_swapcase, str_is_digit, str_is_alpha, str_is_alnum, chr, ord, str_hex, str_bin, str_oct, basename, dirname, str_replace_all, arr_sum, arr_max, arr_min, arr_contains, arr_index_of, arr_count, arr_reverse, arr_fill, arr_binsearch, arr_unique, arr_rotate, arr_concat, arr_clone, arr_slice, arr_join, arr_parse, strarr_contains, strarr_index_of, tcp_connect, tcp_listen, tcp_listen_reuseport, tcp_accept, tcp_send, tcp_recv, tcp_close, tcp_recv_request, tcp_recv_request_i, tcp_async_accept, tcp_async_write, net_wait_fd, net_set_nonblock, net_set_nodelay, num_cores, epoll_create, epoll_add, epoll_wait, http_get, http_post, http_reply, http_reply_json, http_reply_status, http_reply_keepalive, http_method, http_path, http_body, json_get, arena_new, arena_alloc, arena_handle, arena_at, arena_reset, arena_free, arena_contains, file_read, file_write, now_ms, sys_exec, remove_file, llvm_compile", ", ")
+    return str_split("print, read, read_line, typeof, mall, reall, clear, len, push, pop, resize, min, max, abs, swap, sqrt, floor, ceil, round, fabs, sin, cos, tan, log, exp, pow, str_to_i, str_to_f, str_sub, str_at, str_split, str_join, str_trim, str_find, str_replace, str_to_upper, str_to_lower, strbuf_new, strbuf_append, strbuf_str, rand, srand, time, exit, sort, sizeof, memsize, nameof, get_fields, map_new, map_set, map_get, map_has, dict_new, dict_set, dict_get, dict_has, list_new, pq_new, pq_push, pq_pop, pq_top, pq_len, isqrt, factorial, sign, popcount, clz, ctz, byteswap, gcd, lcm, ipow, pmod, rotl, rotr, clamp, asin, acos, atan, trunc, fract, log10, log2, exp2, sinh, cosh, tanh, deg2rad, rad2deg, hypot, atan2, minf, maxf, signf, clampf, lerp, absf, powf, min3, max3, str_repeat, str_reverse, str_count, str_starts_with, str_ends_with, str_pad_left, str_pad_right, str_capitalize, str_swapcase, str_is_digit, str_is_alpha, str_is_alnum, chr, ord, str_hex, str_bin, str_oct, basename, dirname, str_replace_all, arr_sum, arr_max, arr_min, arr_contains, arr_index_of, arr_count, arr_reverse, arr_fill, arr_binsearch, arr_unique, arr_rotate, arr_concat, arr_clone, arr_slice, arr_join, arr_parse, strarr_contains, strarr_index_of, tcp_connect, tcp_listen, tcp_listen_reuseport, tcp_accept, tcp_send, tcp_recv, tcp_close, tcp_recv_request, tcp_recv_request_i, tcp_async_accept, tcp_async_write, net_wait_fd, net_set_nonblock, net_set_nodelay, num_cores, epoll_create, epoll_add, epoll_wait, http_get, http_post, http_reply, http_reply_json, http_reply_status, http_reply_keepalive, http_method, http_path, http_body, json_get, arena_new, arena_alloc, arena_handle, arena_at, arena_reset, arena_free, arena_contains, file_read, file_write, now_ms, sys_exec, remove_file, llvm_compile", ", ")
 }
 
 i32 lsp_in_list(dyn str[] xs, str w) {
@@ -2669,17 +2792,74 @@ void print_usage() {
     print("  vira clean                       Очистить bin/, *.ll, *.o, *.out")
     print("  vira words                       Ключевые слова, типы и встроенные")
     print("  vira zen                         Дзен языка Vira")
+    print("  vira repl                        Интерактивный REPL")
     print("  vira --version | --help          Версия и справка")
     print("Флаги: -o <out>, --fast/--release (-c Release), --debug (-c Debug), --emit-ll, --emit-obj, --target <triple>")
+}
+
+i32 run_repl(str self_exe) {
+    print("Vira v2.0 REPL (exit/quit — выход, reset — очистить, :help — справка)")
+    str hist_decls = ""
+    str tmp_va = "/tmp/vira_repl_session.va"
+    i32 empty_streak = 0
+    while (1 == 1) {
+        write_stdout(">>> ")
+        stdout_flush()
+        str ln = read_line()
+        str tr = str_trim(ln)
+        if (len(tr) == 0) {
+            empty_streak++
+            if (empty_streak >= 3) { break }
+            cont
+        }
+        empty_streak = 0
+        if (tr == "exit" || tr == "quit") { break }
+        if (tr == "reset" || tr == "clear") { hist_decls = ""; print("[reset]"); cont }
+        if (tr == ":help" || tr == "help") {
+            print("Вводите выражения (например: 2 + 2, print(fib(10))), объявления (x = 42, import math) или reset/exit.")
+            cont
+        }
+        # Решаем, нужно ли оборачивать строку в print(...)
+        i32 is_stmt = 0
+        str stmt_line = tr
+        if (str_find(tr, "print(") == 0 || str_find(tr, "import ") == 0 || str_find(tr, "if ") == 0 || str_find(tr, "if(") == 0 || str_find(tr, "for ") == 0 || str_find(tr, "while ") == 0 || str_find(tr, "def ") == 0 || str_find(tr, "void ") == 0 || str_find(tr, "class ") == 0 || str_find(tr, "struct ") == 0 || str_find(tr, "read(") == 0) {
+            is_stmt = 1
+        }
+        if (is_stmt == 0 && str_find(tr, " = ") >= 0 && str_find(tr, "==") < 0) {
+            is_stmt = 1
+            i32 eqp = str_find(tr, " = ")
+            str lhs = str_trim(str_sub(tr, 0, eqp))
+            # Если слева просто имя без типа (например, x = 40), объявляем через var
+            if (str_find(lhs, " ") < 0 && str_find(lhs, "[") < 0 && str_find(lhs, ".") < 0 && str_find(hist_decls, "var " + lhs + " = ") < 0) {
+                stmt_line = "var " + tr
+            }
+        }
+        if (is_stmt == 0 && len(tr) > 0 && tr[len(tr) - 1] == 125) { is_stmt = 1 }
+        str code = hist_decls
+        if (is_stmt == 1) {
+            code = code + stmt_line + "\n"
+        } else {
+            code = code + "print(" + tr + ")\n"
+        }
+        file_write(tmp_va, code)
+        i32 rc = sys_exec(self_exe + " run " + tmp_va)
+        if (rc == 0 && is_stmt == 1 && str_find(tr, "print(") != 0 && str_find(tr, "read(") != 0) {
+            hist_decls = hist_decls + stmt_line + "\n"
+        }
+    }
+    remove_file(tmp_va)
+    return 0
 }
 
 i32 main(i32 argc, str* argv) {
     g_argv0 = argv[0]
     if (argc < 2) {
-        print_usage()
-        return 1
+        return run_repl(argv[0])
     }
     str cmd = argv[1]
+    if (cmd == "repl") {
+        return run_repl(argv[0])
+    }
     if (cmd == "--help" || cmd == "-h" || cmd == "help") {
         print_usage()
         return 0
@@ -2811,9 +2991,9 @@ i32 main(i32 argc, str* argv) {
         return 0
     }
     if (cmd == "words") {
-        print("Ключевые слова: also, any, async, await, break, case, catch, class, clear, const, cont, cswitch, defer, dict, do, dyn, elif, else, explicit, false, fix, for, global, heap, if, implicit, in, import, interface, implements, let, list, lock, mall, match, module, new, object, operator, out, params, print, private, protected, ptr, pub, public, raw, read, readonly, reall, ref, return, scope, stack, static, str, string, struct, switch, this, threadlocal, throw, true, try, var, var_dyn_type, var_type, void, volatile, wait, weak, when, while, yield")
-        print("Типы: void, i1, bool, i8, i16, i24, i32, i48, i64, i96, i128, u8, u16, u24, u32, u48, u64, u96, u128, usize, isize, bi, float, double, decimal, bdecimal, char, str, string, ptr, dyn, list, dict, object, any, Thread, var_type, var_dyn_type, var_int, var_dyn_int")
-        print("Встроенные: print, read, typeof, mall, reall, clear, len, push, pop, resize, min, max, abs, swap, sqrt, floor, ceil, round, fabs, sin, cos, tan, log, exp, pow, str_to_i, str_to_f, str_sub, str_at, str_split, str_join, str_trim, str_find, str_replace, str_to_upper, str_to_lower, strbuf_new, strbuf_append, strbuf_str, rand, srand, time, exit, sort, sizeof, nameof, get_fields, map_new, map_set, map_get, map_has, dict_new, dict_set, dict_get, dict_has, list_new, pq_new, pq_push, pq_pop, pq_top, pq_len, isqrt, factorial, sign, popcount, clz, ctz, byteswap, gcd, lcm, ipow, pmod, rotl, rotr, clamp, asin, acos, atan, trunc, fract, log10, log2, exp2, sinh, cosh, tanh, deg2rad, rad2deg, hypot, atan2, minf, maxf, signf, clampf, lerp, absf, powf, min3, max3, str_repeat, str_reverse, str_count, str_starts_with, str_ends_with, str_pad_left, str_pad_right, str_capitalize, str_swapcase, str_is_digit, str_is_alpha, str_is_alnum, chr, ord, str_hex, str_bin, str_oct, basename, dirname, str_replace_all, arr_sum, arr_max, arr_min, arr_contains, arr_index_of, arr_count, arr_reverse, arr_fill, arr_binsearch, arr_unique, arr_rotate, arr_concat, arr_clone, arr_slice, arr_join, arr_parse, strarr_contains, strarr_index_of, tcp_connect, tcp_listen, tcp_listen_reuseport, tcp_accept, tcp_send, tcp_recv, tcp_close, tcp_recv_request, tcp_recv_request_i, tcp_async_accept, tcp_async_write, net_wait_fd, net_set_nonblock, net_set_nodelay, num_cores, epoll_create, epoll_add, epoll_wait, http_get, http_post, http_reply, http_reply_json, http_reply_status, http_reply_keepalive, http_method, http_path, http_body, json_get, arena_new, arena_alloc, arena_handle, arena_at, arena_reset, arena_free, arena_contains, file_read, file_write, now_ms, sys_exec, remove_file, llvm_compile, dict_keys")
+        print("Ключевые слова: also, async, await, break, case, catch, class, clear, const, cont, cswitch, defer, dict, do, dyn, elif, else, explicit, false, fix, for, global, heap, if, implicit, in, import, interface, implements, let, list, lock, mall, match, module, new, object, operator, out, params, print, private, protected, ptr, pub, public, raw, read, readonly, reall, ref, return, scope, stack, static, str, string, struct, switch, this, threadlocal, throw, true, try, var, var_dyn_type, var_type, void, volatile, wait, weak, when, while, yield")
+        print("Типы: void, i1, bool, i8, i16, i24, i32, i48, i64, i96, i128, u, u8, u16, u24, u32, u48, u64, u96, u128, usize, isize, iint, bi, f32, f64, flt, d32, d64, d128, dec, float, double, decimal, bdecimal, char, chr, str, string, ptr, dyn, list, dict, object, obj, Thread, var_type, var_dyn_type, var_int, var_dyn_int, var_float, var_dyn_float")
+        print("Встроенные: print, read, read_line, typeof, mall, reall, clear, len, push, pop, resize, min, max, abs, swap, sqrt, floor, ceil, round, fabs, sin, cos, tan, log, exp, pow, str_to_i, str_to_f, str_sub, str_at, str_split, str_join, str_trim, str_find, str_replace, str_to_upper, str_to_lower, strbuf_new, strbuf_append, strbuf_str, rand, srand, time, exit, sort, sizeof, memsize, nameof, get_fields, map_new, map_set, map_get, map_has, dict_new, dict_set, dict_get, dict_has, list_new, pq_new, pq_push, pq_pop, pq_top, pq_len, isqrt, factorial, sign, popcount, clz, ctz, byteswap, gcd, lcm, ipow, pmod, rotl, rotr, clamp, asin, acos, atan, trunc, fract, log10, log2, exp2, sinh, cosh, tanh, deg2rad, rad2deg, hypot, atan2, minf, maxf, signf, clampf, lerp, absf, powf, min3, max3, str_repeat, str_reverse, str_count, str_starts_with, str_ends_with, str_pad_left, str_pad_right, str_capitalize, str_swapcase, str_is_digit, str_is_alpha, str_is_alnum, chr, ord, str_hex, str_bin, str_oct, basename, dirname, str_replace_all, arr_sum, arr_max, arr_min, arr_contains, arr_index_of, arr_count, arr_reverse, arr_fill, arr_binsearch, arr_unique, arr_rotate, arr_concat, arr_clone, arr_slice, arr_join, arr_parse, strarr_contains, strarr_index_of, tcp_connect, tcp_listen, tcp_listen_reuseport, tcp_accept, tcp_send, tcp_recv, tcp_close, tcp_recv_request, tcp_recv_request_i, tcp_async_accept, tcp_async_write, net_wait_fd, net_set_nonblock, net_set_nodelay, num_cores, epoll_create, epoll_add, epoll_wait, http_get, http_post, http_reply, http_reply_json, http_reply_status, http_reply_keepalive, http_method, http_path, http_body, json_get, arena_new, arena_alloc, arena_handle, arena_at, arena_reset, arena_free, arena_contains, file_read, file_write, now_ms, sys_exec, remove_file, llvm_compile, dict_keys")
         return 0
     }
     if (cmd == "test2") {

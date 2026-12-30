@@ -1,0 +1,17 @@
+# 105: factorial возвращает bi (без переполнения), lcm ловит переполнение (VA415)
+
+int main() {
+    i64 f5 = factorial(5)
+    print(f5)
+    print(factorial(20))
+    print(factorial(21))
+    print(factorial(50))
+    print(lcm(12, 18))
+
+    try {
+        print(lcm(4000000000, 4000000001))
+    } catch (str e) {
+        print("lcm_ovf:", e)
+    }
+    return 0
+}

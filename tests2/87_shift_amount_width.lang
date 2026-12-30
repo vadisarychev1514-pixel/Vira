@@ -15,6 +15,6 @@ i32 main() {
     i64 sh = 63
     print(1 << sh)
     print(one << sh)
-    print(-8 >>> (n / 31))
+    print(-8 >>> (n // 31))
     return 0
 }
